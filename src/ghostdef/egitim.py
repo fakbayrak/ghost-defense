@@ -109,6 +109,41 @@ def yukle(yol: Path, sinif, cihaz="cpu"):
     return model, k
 
 
+def betik_calistir(main) -> None:
+    """`main()`'i çalıştırır ve süreci çıkış koduyla kapatır (betiklerin `__main__` bloğu için).
+
+    Windows'ta cuDNN'in katmanlar arası dropout'lu LSTM eğitiminden sonra Python kapanırken süreç
+    0xC0000409 ile çöküyor (Git Bash'te 127): cuDNN'in statik dropout durumu, DLL'ler boşaltılırken yok
+    ediliyor. İş bitmiş, dosyalar yazılmış oluyor; yalnız çıkış kodu bozuk. Çare: CUDA kullanıldıysa
+    akışlar boşaltılıp süreç `TerminateProcess` ile kapatılır (DLL kapanışı atlanır). Diğer durumda
+    normal `sys.exit`. Hata olursa traceback basılır, çıkış kodu 1.
+    """
+    import sys
+    import traceback
+    try:
+        main()
+        kod = 0
+    except SystemExit as e:
+        if e.code is None or isinstance(e.code, int):
+            kod = e.code or 0
+        else:
+            print(e.code, file=sys.stderr)
+            kod = 1
+    except BaseException:
+        traceback.print_exc()
+        kod = 1
+    if sys.platform == "win32" and torch.cuda.is_initialized():
+        import ctypes
+        torch.cuda.synchronize()
+        sys.stdout.flush()
+        sys.stderr.flush()
+        k32 = ctypes.WinDLL("kernel32")
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        k32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+        k32.TerminateProcess(k32.GetCurrentProcess(), kod)
+    sys.exit(kod)
+
+
 def _csv_yaz(yol: Path, satirlar: list):
     import csv
     yol.parent.mkdir(parents=True, exist_ok=True)

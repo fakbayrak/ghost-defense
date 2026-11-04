@@ -110,6 +110,9 @@ Kat başına ADE, LSTM-B şablon: 1,09–1,25.
 - **Varsayılan bundan sonra şablon yuvaları.** Transformer ve sonrası şablonla eğitilir; eski sıra yalnız
   karşılaştırma için.
 
-**Bilinen zararsız sorun:** GPU eğitimi yapan `lstm_egit.py` süreçleri işi bitirip CSV'yi yazdıktan sonra çıkış kodu
-127 ile kapanıyor (basit CUDA betiği 0 ile kapanıyor; neden bilinmiyor). Betikleri zincirlerken `&&` yerine `;` kullan.
+**Çıkış kodu 127 — çözüldü 2026-11-04:** gerçek kod 0xC0000409 (Windows fail-fast; Git Bash 127 gösteriyor). Neden:
+cuDNN'in katmanlar arası dropout'lu LSTM **eğitimi** (dropout=0 veya yalnız eval → sorun yok); Python kapanırken
+cuDNN'in statik dropout durumu yok edilirken çöküyor (`os._exit` de çöküyor). Çare `ghostdef.egitim.betik_calistir(main)`:
+CUDA kullanıldıysa akışları boşaltıp `TerminateProcess` ile çıkar; başarı 0, hata 1. GPU eğiten yeni betikler de
+`__main__`'de bunu kullanmalı. Artık `&&` ile zincirlenebilir.
 Arka plandaki iki koşu, oturum boştayken Claude Code'un bellek baskısı korumasıyla durduruldu; `--devam` ile sürdürüldü.

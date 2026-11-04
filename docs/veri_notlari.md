@@ -138,6 +138,35 @@ oyuncu eşiği okuyucu planında belirlenecek.
   transfer için ortak rol sözlüğü kararı model planında.
 - Mini harita: `scripts/mini_harita.py <id> --kaynak pff` (tahmin konumlar içi boş daire).
 
+## Metrica örnek verisi — incelendi 2026-11-04 (işlenmedi)
+
+**Kaynak:** github.com/metrica-sports/sample-data → `data/raw/metrica/` (175 MB). Lisans dosyası yok; README:
+"sorumlu kullan, herkese açık kullanımda kaynağı belirt". Takım/oyuncu/lig anonim.
+- 3 maç: Oyun 1–2 CSV (ev/deplasman ayrı, koordinat [0,1], (0,0) sol üst, saha 105×68), Oyun 3 EPTS (FIFA) +
+  JSON olay; kloppy `metrica.load_tracking_csv` / `load_tracking_epts` okuyor.
+- 25 Hz, maç başına ≈95 dk ham (ölü top dahil); **her karede 22 oyuncu** (%100) → tam saha. Kadraj dışı
+  oyuncular tahminle mi doldurulmuş, **doğrulanmadı** (görünürlük alanı yok).
+- Akıl sağlığı (bizim ölçüm): oyuncu hızı p99,9 8,0–8,1 m/s (IDSSE 8,1–8,4), 12 m/s aşımı <%0,04, ardışık aynı
+  konum %0,5–0,7 → IDSSE düzeyinde temiz. Oyuncu x −3,8…110 m (saha dışına birkaç metre, normal).
+- **Top z YOK**, top durum (oyunda/ölü) YOK (Oyun 3'te `ball_state` boş) → ölü top olaydan (BALL OUT, SET
+  PIECE) çıkarılmalı. Top olan kare %59–68. Pozisyon kodu yok → yalnız şablon yuvaları (kaleci konumdan).
+- Olay: 1745–1935/maç (PASS, RECOVERY, BALL LOST, CHALLENGE, SET PIECE, SHOT…), tracking ile senkron.
+
+## StatsBomb Open Data 360 — incelendi 2026-11-04 (işlenmedi)
+
+**Kaynak:** github.com/statsbomb/open-data → `data/raw/statsbomb/` (competitions + WC 2022 maç listesi + 3 maç).
+User Agreement: ticari kullanım ve yeniden dağıtım yok, yayında StatsBomb logosu.
+- 360 olan turnuvalar: WC 2022 (**64/64 maç**, PFF ile aynı maçlar), Euro 2020/2024, 1. Bundesliga 2023/24,
+  La Liga 2020/21, Ligue 1 2021/22–2022/23, MLS 2023, AFCON 2023, kadın Euro 2022/2025, kadın WC 2023.
+- **Tracking değil, olay anı fotoğrafı:** olayların %84–93'ünde bir kare (Pass, Ball Receipt, Carry, Pressure…),
+  kareler arası medyan 1 s ama sürekli zaman serisi yok.
+- Karede yalnız yayın kadrajındaki oyuncular: medyan 13–18 (p10 9–13, maks 21; **22 oyunculu kare %0**),
+  rakip takımdan medyan 6–9. `visible_area` poligonu = sahanın medyan %24–34'ü.
+- Oyuncu alanları yalnız `teammate`, `actor`, `keeper`, `location` → **kimlik yok**, kareler arası eşleme yapılamaz.
+- Sonuç: 5 s yörünge penceresi kurulamaz → hayalet modelinin eğitim/test verisi olamaz. Kullanılabilecek yerler:
+  (1) gerçek yayın kamerası görünür alan poligonları (AS3 kamera maskesi), (2) aynı 64 maçta PFF konumlarının
+  bağımsız kontrolü, (3) pas modeli (planlı, 11. hafta).
+
 ## Açık kontroller
 - PFF: 35 oyunculu maçlar (6. değişiklik + olası forma kimliği hataları) incelenebilir.
 - PFF: Dataset'e `gorunur` desteği (eşik, maskeli kayıp, giriş kanalı) → ön eğitim planı.

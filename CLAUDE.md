@@ -98,10 +98,12 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `scripts/sonuc_tablosu.py`) ve plan dışı **şablon eşleştirme** (`ghostdef.data.sablon`; yuva = kaleci + 10
   mekânsal rol, şablon kat başına yalnız eğitim maçlarından). Şablon artık varsayılan (`--sablon`).
   ADE (son 3 s): A topa göre rol ort. 9,85 → LSTM 5,84; B sabit hız 1,80 → LSTM 1,15. Ayrıntı `docs/deney_notlari.md`.
-  Not: GPU eğitim süreçleri bitince çıkış kodu 127 veriyor (sonuç etkilenmiyor) → zincirde `;` kullan.
+  GPU eğiten betiklerin `__main__`'i `ghostdef.egitim.betik_calistir(main)` kullanır (cuDNN dropout kapanış çökmesi, çözüldü).
 - Sırada: Transformer (6. hafta, şablon yuvalarıyla, aynı eğitim altyapısı). PFF ön eğitimi için Dataset'e
-  `gorunur` (şablon PFF'ye de uygulanacak). StatsBomb 360 → 11. hafta; Metrica = PFF'de sorun çıkarsa B planı.
+  `gorunur` (şablon PFF'ye de uygulanacak). Karar (2026-11-05): Metrica = sıfır atış (eğitimde görülmeyen) test
+  verisi; StatsBomb 360 = AS3 için gerçek kamera alanı maskeleri + PFF–360 konum karşılaştırması (ZORUNLU) +
+  pas modeli (11. hafta). Ayrıntı `docs/veri_notlari.md`.
   GSR kontrolü bitti (NDA yok, top etiketli) → taslak v0.4'te düzeltildi (v0.3 arşivde).
 
 ## Bekleyen işler
-- Taslak belgedeki [Ad Soyad] ve [Danışman] yer tutucuları doldurulacak.
+- Metrica / StatsBomb 360 entegrasyon planı (`docs/plans/2026-11-05-metrica-statsbomb.md`) yazılıyor.

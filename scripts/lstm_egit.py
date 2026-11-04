@@ -19,7 +19,7 @@ from ghostdef.data.bolme import mac_disari_katlar
 from ghostdef.data.idsse import MACLAR
 from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
-from ghostdef.egitim import EgitimAyari, cihaza, degerlendir, egit, kaydet
+from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet
 from ghostdef.modeller.lstm import RolLSTM
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
@@ -105,4 +105,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    betik_calistir(main)
