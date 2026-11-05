@@ -110,6 +110,57 @@ Kat başına ADE, LSTM-B şablon: 1,09–1,25.
 - **Varsayılan bundan sonra şablon yuvaları.** Transformer ve sonrası şablonla eğitilir; eski sıra yalnız
   karşılaştırma için.
 
+## PFF–StatsBomb 360 karşılaştırması (P1) — 2026-11-05
+
+Plan: `docs/plans/2026-11-05-metrica-statsbomb.md` · modül `ghostdef.data.pff_sb` · betik `scripts/pff_sb_karsilastir.py`
+· sonuçlar `outputs/sonuclar/pff_sb360*.csv`, şekil `pff_sb360.png`. 64 maç, 200 bin 360 karesi, **2,78 M eşleşen
+nokta**. Fark = iki yayın tabanlı ölçümün farkı (StatsBomb'un kendi hatası bilinmiyor), mutlak PFF hatası değil.
+
+**Hizalama ve yön (sağlık kontrolleri):** zaman kayması δ (t_pff = t_sb + δ) maç/dönem başına veriden; medyan
+−0,4 / −0,5 s (aralık −1,9…+0,5), eğri keskin (δ±2 s'deki medyan en iyinin 1,3–2,2 katı). Yön hipotez testi her
+dönemde doğru dönüşümü seçiyor (doğru ≈3 m, 180° ≈35 m, ayna ≈15 m). Uzatma etiket hatası bu testle bulundu
+(veri notları → PFF). Eşleşmeyen SB noktası (10 m eşik) maç medyanı %8.
+
+| Grup | n | Medyan (m) | p90 (m) |
+|---|---|---|---|
+| VISIBLE | 2,59 M | **2,76** | 5,74 |
+| ESTIMATED | 192 bin | **4,47** | 8,46 |
+| VISIBLE, sabit kayma düzeltilmiş | | **2,50** | 5,08 |
+| ESTIMATED, sabit kayma düzeltilmiş | | 4,34 | 8,27 |
+| VISIBLE, PFF ham (yumuşatılmamış) konum | | 2,58 | 5,50 |
+| Kaleci, kimlik kesin, VISIBLE | 54 bin | 2,37 | 5,07 |
+| Kaleci, kimlik kesin, ESTIMATED | 3,9 bin | 3,33 | 7,32 |
+| VISIBLE, PFF hızı < 2 / 2–5 / > 5 m/s | | 2,67 / 2,86 / 3,21 | |
+
+**Bulgular:**
+1. **Sabit kayma:** maç başına (SB − PFF) medyan vektörü x −0,23 m, **y +1,54 m** (maç aralığı 0,3–2,2 m); iki dönemde
+   ve iki takımda aynı → kamera/anotasyon kuralı farkı (ör. konumun gövdeden mi ayaktan mı zemine izdüşürüldüğü),
+   yön hatası değil. Çıkarılınca VISIBLE farkı 2,76 → 2,50 m.
+2. **Kalan VISIBLE farkı ≈2,5 m ve hıza zayıf bağlı** (durağan 2,67 → hızlı 3,21 m): fark çoğunlukla uzamsal
+   (iki sistemin konum gürültüsü), zamanlama payı küçük. Topa uzaklıktan bağımsız (2,75–2,76 m).
+3. **ESTIMATED ≈1,7 m daha kötü** (4,47 vs 2,76; kimlik kesin kalecide 3,33 vs 2,37). Topa uzaklıktan bağımsız.
+4. **Ham PFF konumu SB'ye yumuşatılmıştan yakın** (2,58 vs 2,76) → Kalman yumuşatması küçük bir gecikme/sapma
+   ekliyor olabilir; eğitimde yumuşatılmış konum kararı (hız sıçramaları) değişmiyor, not.
+5. **Önemli sınırlılık:** SB yalnız kadrajdaki oyuncuları verdiği için çiftlerin %93'ü PFF'de VISIBLE; ESTIMATED
+   çiftler kadraj kenarındaki (iki sistemin kamerayı farklı yorumladığı) oyuncular. **Kadrajın tamamen dışındaki
+   ESTIMATED konumların hatası 360 ile ölçülemiyor**; 4,5 m o grup için alt sınır olarak okunmalı.
+
+**Kullanım:** (i) PFF ön eğitiminde ESTIMATED konumlar VISIBLE'dan belirgin kötü → maskeli kayıp / görünürlük eşiği
+ablasyonu gerekçeli (6. hafta). (ii) AS3 gürültü büyüklüğü: yayın tabanlı konum gürültüsü ölçeği ≈2,5 m medyan
+(VISIBLE, kayma düzeltilmiş), kadraj kenarı tahmininde ≈4,3 m; OU gürültüsünün varyansı buradan kalibre edilecek
+(zaman bağıntısı 360'tan ölçülemiyor, kimlik yok).
+
+## Kamera alanı kütüphanesi (P2) — 2026-11-05
+
+Betik `scripts/kamera_alanlari.py` → `data/processed/statsbomb/kamera_alanlari.npz` (200 222 geçerli poligon,
+64 maç, PFF mutlak koordinatı ve saati), `outputs/sonuclar/kamera_alanlari*.csv`, şekil `kamera_alanlari.png`.
+- Alan medyan sahanın %28,5'i (p10 %18,9, p90 %41,1); top karelerin %94,8'inde poligon içinde; poligon merkezi
+  topa göre medyan (+0,1; +1,1) m. Ardışık kareler (medyan 1 s arayla) arası merkez kayması medyan 3,3 m/s, p90 17 m/s.
+- **Doğrulama:** savunan takımda "kadrajda olma – topa uzaklık" eğrisi iki kaynakta neredeyse üst üste
+  (PFF VISIBLE / SB alanında: 0–5 m %92/%90, 20–25 m %72/%74, 30–35 m %51/%52, 45–50 m %22/%21, ≥60 m %0/%2).
+  → 360 poligonları yayın kamerasının kapsamını sadık temsil ediyor; AS3'te IDSSE'ye uygulanacak maskeler için
+  dayanak. Kapsama haritası kamera tarafı (y≈0 kenarı) yakınında daha dar.
+
 **Çıkış kodu 127 — çözüldü 2026-11-04:** gerçek kod 0xC0000409 (Windows fail-fast; Git Bash 127 gösteriyor). Neden:
 cuDNN'in katmanlar arası dropout'lu LSTM **eğitimi** (dropout=0 veya yalnız eval → sorun yok); Python kapanırken
 cuDNN'in statik dropout durumu yok edilirken çöküyor (`os._exit` de çöküyor). Çare `ghostdef.egitim.betik_calistir(main)`:

@@ -75,6 +75,26 @@ def test_pff_yukle(kok):
     assert ham.sahip.tolist() == [0, 0, 0, 0, 1]
 
 
+def test_pff_ters_donem_dislanir(kok, monkeypatch):
+    """TAKIM_TERS_DONEMLER'deki dönemin kareleri okunmaz; olay durumu yine işlenir."""
+    kareler = [kare(0, olay("FIRSTKICKOFF", True)),
+               kare(1, olay("OTB", False), period=3),
+               kare(2, period=4)]
+    with bz2.open(kok / "Tracking Data" / "1.jsonl.bz2", "wt", encoding="utf-8") as fh:
+        for k in kareler:
+            fh.write(json.dumps(k) + "\n")
+    monkeypatch.setitem(pff.TAKIM_TERS_DONEMLER, "1", {3})
+    ham = pff.yukle("1", kok)
+    assert ham.period.tolist() == [1, 4]
+    assert ham.sahip.tolist() == [0, 1]           # dönem 3'teki home_ball=False olayı işlendi
+
+
+def test_pff_meta_yon():
+    assert pff.meta_yon({}) == {}
+    assert pff.meta_yon({"homeTeamStartLeft": True, "homeTeamStartLeftExtraTime": False}) == \
+        {1: True, 2: False, 3: False, 4: True}
+
+
 def test_pff_rol_kodlari_idsse_indislerini_korur():
     assert roller.ROL_KODLARI[:len(roller.DFL_GRUP) + 1] == ["?"] + sorted(roller.DFL_GRUP)
     assert roller.grup("GK") == roller.KALECI and roller.grup("RWB") == roller.DEFANS

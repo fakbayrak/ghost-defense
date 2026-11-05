@@ -103,7 +103,12 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `gorunur` (şablon PFF'ye de uygulanacak). Karar (2026-11-05): Metrica = sıfır atış (eğitimde görülmeyen) test
   verisi; StatsBomb 360 = AS3 için gerçek kamera alanı maskeleri + PFF–360 konum karşılaştırması (ZORUNLU) +
   pas modeli (11. hafta). Ayrıntı `docs/veri_notlari.md`.
-  GSR kontrolü bitti (NDA yok, top etiketli) → taslak v0.4'te düzeltildi (v0.3 arşivde).
+- Bitti (2026-11-05): StatsBomb WC 2022 (64 maç) indirildi + `ghostdef.data.statsbomb`; **P1** PFF–360 karşılaştırması
+  (`ghostdef.data.pff_sb`, `scripts/pff_sb_karsilastir.py`): VISIBLE medyan 2,76 m, ESTIMATED 4,47 m, y'de +1,5 m sabit
+  kayma; kadraj dışı ESTIMATED ölçülemiyor. **P2** kamera alanı kütüphanesi (`scripts/kamera_alanlari.py`, 200 bin
+  poligon). Bulunan hata: PFF 10506/10517 uzatmalarında takım listeleri ters → `pff.TAKIM_TERS_DONEMLER` ile dışlandı,
+  PFF artık 3534 dk / 17 051 segment. Açık: şablon kalecisi PFF'de "GK" kodunu tanımıyor (ön eğitim planında).
+- GSR kontrolü bitti (NDA yok, top etiketli) → taslak v0.4'te düzeltildi (v0.3 arşivde).
 
 ## Bekleyen işler
-- Metrica / StatsBomb 360 entegrasyon planı (`docs/plans/2026-11-05-metrica-statsbomb.md`) yazılıyor.
+- Metrica / StatsBomb planı (`docs/plans/2026-11-05-metrica-statsbomb.md`): P1, P2 bitti; P3 (Metrica sıfır atış) 7–8. hafta.

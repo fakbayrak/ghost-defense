@@ -138,6 +138,17 @@ oyuncu eşiği okuyucu planında belirlenecek.
   transfer için ortak rol sözlüğü kararı model planında.
 - Mini harita: `scripts/mini_harita.py <id> --kaynak pff` (tahmin konumlar içi boş daire).
 
+**Uzatma etiket hatası (2026-11-05, PFF–StatsBomb 360 karşılaştırmasıyla bulundu):** 10506 Japonya–Hırvatistan
+ve 10517 Arjantin–Fransa'nın **uzatma dönemlerinde (3–4) tracking takım listeleri ters.** Kanıt: SB noktaları
+ancak PFF takımları değiştirilip 180° çevrilince ~3 m'de örtüşüyor (değiştirmeden ≥7 m); kalecilerden çıkan yön
+meta'nın `homeTeamStartLeftExtraTime`'ı ile çelişiyor (diğer 62 maçın 1–2. dönemlerinde ve 10508'in uzatmasında
+uyumlu); SB olay takımları kadrolarla tutarlı. `home_ball` da aynı ters etiketle tutarlı (topa en yakın = sahip
+%83) → eski npz'lerde hücum/savunma ayrımı doğruydu, **oyuncu kimlikleri ve rol kodları yanlıştı**. Forma
+numaraları listenin kendi kadrosundan atanmış görünüyor (takımlar çevrilince kadroda olmayan formalar çıkıyor:
+Japonya #4 Itakura cezalı, #11 Kubo oynamadı) → kimlik kurtarılamıyor. **Karar: bu dönemler okuyucuda
+dışlanır** (`pff.TAKIM_TERS_DONEMLER`); iki maç yeniden işlendi. PFF toplamı 3567,1 → **3533,9 dk**, segment
+17 253 → **17 051**. Okuyucu artık kaleci yönü meta ile çelişirse uyarı veriyor.
+
 ## Metrica örnek verisi — incelendi 2026-11-04 (işlenmedi)
 
 **Kaynak:** github.com/metrica-sports/sample-data → `data/raw/metrica/` (175 MB). Lisans dosyası yok; README:
@@ -152,9 +163,10 @@ oyuncu eşiği okuyucu planında belirlenecek.
   PIECE) çıkarılmalı. Top olan kare %59–68. Pozisyon kodu yok → yalnız şablon yuvaları (kaleci konumdan).
 - Olay: 1745–1935/maç (PASS, RECOVERY, BALL LOST, CHALLENGE, SET PIECE, SHOT…), tracking ile senkron.
 
-## StatsBomb Open Data 360 — incelendi 2026-11-04 (işlenmedi)
+## StatsBomb Open Data 360 — incelendi 2026-11-04, işlendi 2026-11-05
 
-**Kaynak:** github.com/statsbomb/open-data → `data/raw/statsbomb/` (competitions + WC 2022 maç listesi + 3 maç).
+**Kaynak:** github.com/statsbomb/open-data → `data/raw/statsbomb/` (`scripts/veri_statsbomb_indir.py`: WC 2022'nin
+64 maçı için events + lineups + three-sixty, 661 MB).
 User Agreement: ticari kullanım ve yeniden dağıtım yok, yayında StatsBomb logosu.
 - 360 olan turnuvalar: WC 2022 (**64/64 maç**, PFF ile aynı maçlar), Euro 2020/2024, 1. Bundesliga 2023/24,
   La Liga 2020/21, Ligue 1 2021/22–2022/23, MLS 2023, AFCON 2023, kadın Euro 2022/2025, kadın WC 2023.
@@ -167,7 +179,19 @@ User Agreement: ticari kullanım ve yeniden dağıtım yok, yayında StatsBomb l
   (1) gerçek yayın kamerası görünür alan poligonları (AS3 kamera maskesi), (2) aynı 64 maçta PFF konumlarının
   bağımsız kontrolü, (3) pas modeli (planlı, 11. hafta).
 
+**Okuyucu (`ghostdef.data.statsbomb`):** 360 dosyaları ham JSON'dan (kloppy'nin olay okuyucusu `visible_area`'yı
+dönüştürmüyor); koordinat dönüşümü kloppy'nin standart saha → IFAB bölge eşlemesi (eksen başına parça parça
+doğrusal, kırılma noktalarından vektörel; kloppy ile fark 1e-14 m). 120×80, sol üst, y aşağı → 105×68 m, sol alt,
+y yukarı (y = 68 − f(y)). Kareler olay takımı bakışında (hücum +x); mutlak koordinata PFF'nin dönem yönüyle
+(`pff_sb.sb_mutlak`). Maç eşleme (tarih + takım adı) 64/64, ad benzerliği 1,0, ev/dep tersliği yok.
+
+**İşlenmiş:** `data/processed/pff_sb/<pff_id>.npz` (eşleşen nokta çiftleri, görünürlük sayaçları, mutlak
+koordinatlı 360 kareleri) ve `data/processed/statsbomb/kamera_alanlari.npz` (P2 kütüphanesi). Sonuçlar
+`docs/deney_notlari.md` → "PFF–StatsBomb 360".
+
 ## Açık kontroller
+- **Şablon kalecisi PFF'de kodla bulunmuyor:** `sablon.TW` yalnız DFL'nin "TW" kodu; PFF'de kod "GK" → her zaman
+  yedek yol (kendi kalesine en yakın). PFF ön eğitim planında düzeltilmeli (6. hafta).
 - PFF: 35 oyunculu maçlar (6. değişiklik + olası forma kimliği hataları) incelenebilir.
 - PFF: Dataset'e `gorunur` desteği (eşik, maskeli kayıp, giriş kanalı) → ön eğitim planı.
 - SoccerNet-GSR: top konumu ve kapısız indirme.
