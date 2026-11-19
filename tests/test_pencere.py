@@ -102,3 +102,15 @@ def test_tembel_yigin_ayni_batch(tmp_path):
     idx = torch.tensor([4, 0, 2])
     a, b = dilim(t, idx), dilim(tam, idx)
     assert a.keys() == b.keys() and all(torch.equal(a[k], b[k]) for k in a)
+
+
+def test_tembel_yigin_birlesik(tmp_path):
+    from ghostdef.egitim import TembelYigin, boyut, dilim
+    sentetik_npz(tmp_path, "M1")
+    sentetik_npz(tmp_path, "M2", seg_uzunluk=[70])
+    d1, d2 = PencereVeriSeti(["M1"], klasor=tmp_path), PencereVeriSeti(["M2"], klasor=tmp_path)
+    t = TembelYigin([d1, d2], "cpu")
+    assert boyut(t) == len(d1) + len(d2) == 5 + 5
+    b = dilim(t, torch.tensor([7, 1]))
+    beklenen = {k: torch.cat([d1.yigin([1])[k], d2.yigin([2])[k]]) for k in b}
+    assert all(torch.equal(b[k], beklenen[k]) for k in b)

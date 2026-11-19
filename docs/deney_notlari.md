@@ -225,3 +225,45 @@ Karşılaştırma (IDSSE, A, son 3 s): topa göre rol ort. 9,85 · LSTM 5,84 · 
 3. Eşik 0,7 sabır 4 ile epoch 8'de durdu; daha az veriyle daha erken aşırı öğrenme.
 4. Açık: P1'deki PFF y +1,5 m sabit kayma düzeltilmedi; ince ayarda bu sapma kısmen öğrenilecektir, ince ayarsız
    sayılar bu kaymayı içeriyor. Düzeltme ablasyonu transfer planına.
+
+## Transfer deneyi (AS2, koşullar A–D) — 2026-11-20
+
+Plan `docs/plans/2026-11-19-transfer-hayalet-harita.md` · betik `scripts/transfer.py` → `outputs/sonuclar/transfer_idsse.csv`
+· grafik `scripts/transfer_grafik.py` → `outputs/sonuclar/transfer_grafik.png`. Transformer, kurulum A, IDSSE 7 kat (her katta
+1 test + 1 doğrulama maçı), tüm koşullarda aynı PFF şablonu (`onegitim/A_esik0.pt`). Eğitim maçı alt kümesi: katın eğitim listesi
+kat indisi kadar döndürülmüş ilk n maç. Tek tohum. Ayarlar: A = Transformer ayarları (lr 3e-4, ısınma 2, ≤60 epoch, sabır 8);
+C = ön eğitimli modelden lr 1e-4, ısınma yok, ≤30 epoch, sabır 6; D = PFF (adım 20, eşik 0, 56 maç) + IDSSE birlikte sıfırdan,
+≤12 epoch, sabır 4, kayıp yalnız VISIBLE.
+
+| Koşul | Eğitim maçı (IDSSE) | ADE (7 kat) | C − A eşleştirilmiş | C daha iyi |
+|---|---|---|---|---|
+| B · yalnız PFF | 0 | 6,01 ± 0,26 | | |
+| A · yalnız IDSSE | 1 | 6,10 ± 0,36 | | |
+| A | 3 | 5,83 ± 0,35 | | |
+| A | 5 | 5,70 ± 0,34 | | |
+| C · PFF ön eğitim + ince ayar | 1 | **5,76 ± 0,33** | −0,34 ± 0,11 | 7/7 |
+| C | 3 | **5,57 ± 0,36** | −0,26 ± 0,06 | 7/7 |
+| C | 5 | **5,54 ± 0,37** | −0,16 ± 0,07 | 7/7 |
+| D · PFF + IDSSE birlikte | 5 | **5,47 ± 0,31** | (D − C: −0,07, 7/7; D − A: −0,23, 7/7) | |
+
+FDE (5 maç): A 5,78 · C 5,60 · D 5,53. Süre: A kat başına 5–13 dk, C 1–5 dk (en iyi epoch çoğunlukla 0–1), D ~29 dk.
+
+**Bulgular:**
+1. **AS2 olumlu:** PFF ön eğitimi her veri miktarında ve her katta (21/21) IDSSE'de sıfırdan eğitimden iyi. **Fayda temiz veri
+   azaldıkça artıyor** (−0,16 → −0,26 → −0,34 m); taslaktaki hipotezin tam öngördüğü biçim. Pratik okuma: 1 maçla ince ayar
+   (5,76) ≈ 3 maçla sıfırdan (5,83); 3 maçla ince ayar (5,57) 5 maçla sıfırdan (5,70) iyi.
+2. **En iyi koşul D** (5,47; C'den 7/7 katta iyi ama fark küçük, −0,07 m). Bedeli ~6× eğitim süresi ve her yeni temiz veri
+   kümesinde PFF'yi baştan dolaşmak; C ön eğitimi bir kez yapıp ucuz uyarlıyor. Raporda ikisi birlikte verilmeli.
+3. B (6,01) A-1 maçtan iyi, A-3 maçtan kötü: alan farkı (lig/turnuva, yayın/çok kamera, PFF y kayması) ≈ 2 temiz maçlık veri.
+4. **Şablon kaynağının etkisi yok:** A-5 PFF şablonuyla 5,70 vs IDSSE şablonuyla 5,68 (önceki koşu; fark +0,02, 3/7) → koşullar
+   arası karşılaştırma şablondan bağımsız.
+5. C'de en iyi doğrulama çoğunlukla ince ayarın 0–1. epoch'unda → lr 1e-4 hâlâ yüksek olabilir / katmanları dondurma denenebilir
+   (ayar turu adayı). Ayrıca A'nın 1 maçlık katlarında en iyi epoch 12–42 → az veride sıfırdan eğitim yavaş ve oynak.
+6. Sınırlılık: tek tohum; katlar arası std (0,3–0,4) maç zorluğundan, eşleştirilmiş farkın std'si küçük (0,06–0,11) → sonuç
+   tohumdan bağımsız görünüyor ama 1 maçlık koşulların 3 tohumla tekrarı önerilir.
+
+## Mini harita hayalet katmanı — 2026-11-19
+
+`scripts/hayalet_harita.py <maç> [--segment]` → `outputs/mini_harita/<maç>_seg<no>_hayalet.gif/.mp4`. Maçın test olduğu katın
+Transformer-A modeli (sızıntı yok), 5 s pencere 1 s adım, kare başına kapsayan pencerelerin ortalaması. Gerçek savunma dolu,
+hayalet açık turkuaz kesikli, aradaki fark çizgisi ve anlık ortalama sapma. Örnek J03WMX segment 107 (23 s atak): sapma 6,8–7,8 m.

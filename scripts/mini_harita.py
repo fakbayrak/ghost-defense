@@ -5,7 +5,9 @@ Kullanım:
     .venv/Scripts/python scripts/mini_harita.py J03WMX --segment 42
     .venv/Scripts/python scripts/mini_harita.py 3840 --kaynak pff   # tahmin konumlar içi boş
 Çıktı: outputs/mini_harita/<maç>_seg<no>.gif (ffmpeg varsa .mp4 de).
-Hayalet katmanı: ciz(..., hayalet=[N, 11, 2]) verildiğinde savunmanın yanında içi boş çizilir.
+Hayalet katmanı: ciz(..., hayalet=[N, 11, 2]) verildiğinde (savunma yuvalarıyla aynı sırada) hayalet içi boş
+çizilir, gerçek savunmacıyla arası ince çizgiyle bağlanır, köşede anlık ortalama sapma yazılır
+(bkz. scripts/hayalet_harita.py).
 """
 import argparse
 import shutil
@@ -16,10 +18,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.animation import FFMpegWriter, FuncAnimation, PillowWriter
+from matplotlib.collections import LineCollection
 from mplsoccer import Pitch
 
 KOK = Path(__file__).resolve().parents[1]
-HUCUM, SAVUNMA, TOP_R, HAYALET = "#d1495b", "#00798c", "#f2f2f2", "#00798c"
+HUCUM, SAVUNMA, TOP_R, HAYALET = "#d1495b", "#00798c", "#f2f2f2", "#8fd3e0"
 
 
 def segment_sec(d, min_s=15.0, maks_s=25.0) -> int:
@@ -51,6 +54,9 @@ def ciz(d, s: int, cikis: Path, hayalet=None) -> list:
         ax.scatter([], [], s=140, facecolors="none", edgecolors="#888888", linewidths=2, label="Tahmin")
     g = ax.scatter([], [], s=140, facecolors="none", edgecolors=HAYALET, linestyles="--",
                    zorder=2, label="Hayalet") if hayalet is not None else None
+    fark = LineCollection([], colors=HAYALET, linewidths=1, alpha=0.7, zorder=1)
+    ax.add_collection(fark)
+    sapma = ax.text(1, 1, "", color="white", fontsize=11, ha="left", va="bottom", zorder=5)
     b = ax.scatter([], [], s=50, c=TOP_R, edgecolors="black", zorder=4)
     baslik = ax.set_title("", color="black")
     ax.legend(loc="upper left", bbox_to_anchor=(0, 1.08), ncol=4, frameon=False)
@@ -63,7 +69,11 @@ def ciz(d, s: int, cikis: Path, hayalet=None) -> list:
         b.set_offsets(pos[i, 22:23])
         b.set_sizes([50 + 12 * z[i]])  # top yüksekliği boyutla
         if g is not None:
-            g.set_offsets(hayalet[i])
+            var = mask[i, 11:22]
+            g.set_offsets(hayalet[i][var])
+            fark.set_segments(np.stack([pos[i, 11:22][var], hayalet[i][var]], axis=1))
+            uz = np.linalg.norm(pos[i, 11:22][var] - hayalet[i][var], axis=-1)
+            sapma.set_text(f"Gerçek–hayalet ort. sapma: {uz.mean():.1f} m")
         baslik.set_text(f"{d['mac_id']} · segment {s} · {int(d['period'][k][0])}. yarı "
                         f"{int(t[i] // 60):02d}:{t[i] % 60:04.1f} · top z={z[i]:.1f} m")
         return h, v, th, tv, b

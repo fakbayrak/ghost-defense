@@ -9,6 +9,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+import numpy as np
 import torch
 
 from . import metrikler
@@ -35,14 +36,27 @@ def cihaza(yigin: dict, cihaz) -> dict:
 
 
 class TembelYigin:
-    """Pencereleri batch başına `ds.yigin(idx)` ile CPU'da kesip cihaza aktaran yığın (büyük kümeler)."""
+    """Pencereleri batch başına `ds.yigin(idx)` ile CPU'da kesip cihaza aktaran yığın (büyük kümeler).
+
+    Birden çok veri kümesi verilirse (ör. PFF + IDSSE) uç uca eklenmiş tek küme gibi davranır;
+    hepsinin `yigin()` anahtarları aynı olmalı (aynı kurulum)."""
 
     def __init__(self, ds, cihaz):
-        self.ds, self.cihaz = ds, torch.device(cihaz)
+        self.dslar = list(ds) if isinstance(ds, (list, tuple)) else [ds]
+        self.sinir = np.cumsum([0] + [len(d) for d in self.dslar])
+        self.cihaz = torch.device(cihaz)
+
+    def __len__(self):
+        return int(self.sinir[-1])
 
     def dilim(self, idx) -> dict:
-        idx = idx.cpu().numpy() if torch.is_tensor(idx) else idx
-        return cihaza(self.ds.yigin(idx), self.cihaz)
+        idx = np.asarray(idx.cpu() if torch.is_tensor(idx) else idx)
+        if len(self.dslar) == 1:
+            return cihaza(self.dslar[0].yigin(idx), self.cihaz)
+        kume = np.searchsorted(self.sinir, idx, side="right") - 1
+        parcalar = [d.yigin(idx[kume == i] - self.sinir[i]) for i, d in enumerate(self.dslar)
+                    if (kume == i).any()]
+        return cihaza({k: torch.cat([p[k] for p in parcalar]) for k in parcalar[0]}, self.cihaz)
 
 
 def dilim(yigin, idx) -> dict:
@@ -52,7 +66,7 @@ def dilim(yigin, idx) -> dict:
 
 
 def boyut(yigin) -> int:
-    return len(yigin.ds) if isinstance(yigin, TembelYigin) else len(yigin["top"])
+    return len(yigin) if isinstance(yigin, TembelYigin) else len(yigin["top"])
 
 
 def hedef_maskesi(yigin, gorunur: bool = False) -> torch.Tensor:

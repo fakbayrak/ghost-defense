@@ -113,7 +113,12 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   → A'daki kazanç etkileşimden değil. Batch 64 + bf16 (fp32 batch 128 8 GB'yi aşıyor). **PFF ön eğitim hattı**
   (`scripts/onegitim.py`, 56/8 maç, kayıp yalnız VISIBLE, Dataset `gorunur` + `gorunur_esik`, `TembelYigin`): ince ayarsız
   IDSSE ADE eşik 0/0,5/0,7 → 6,01/5,97/5,89; PFF doğrulaması eşik 0'ı seçer. Ayrıntı `docs/deney_notlari.md`.
-- Sırada: Metrica sıfır atış (P3) ve transfer koşulları A–D + 1/3/6 maç ince ayar (8–9. hafta, PFF şablonu, eşik 0).
+- Bitti (2026-11-19/20): **Transfer deneyi** (`scripts/transfer.py`, `scripts/transfer_grafik.py`; plan
+  `docs/plans/2026-11-19-transfer-hayalet-harita.md`): ortak PFF şablonu, IDSSE eğitim maçı 1/3/5. ADE (5 maç) A 5,70 · B 6,01 ·
+  C 5,54 · D 5,47; C − A = −0,34/−0,26/−0,16 m (1/3/5 maç, her biri 7/7 katta) → AS2 olumlu, fayda az veride büyük.
+  **Mini harita hayalet katmanı** (`scripts/hayalet_harita.py`). Ayrıntı `docs/deney_notlari.md`.
+- Sırada: CVAE (8–9. hafta), Metrica sıfır atış (P3). Ayar turu adayları: Transformer boyut/dropout/lr (3 tohum), C'de daha
+  düşük lr / katman dondurma, 1 maçlık transfer koşularına 3 tohum.
 
 ## Bekleyen işler
 - Metrica / StatsBomb planı (`docs/plans/2026-11-05-metrica-statsbomb.md`): P1, P2 bitti; P3 (Metrica sıfır atış) 7–8. hafta.
