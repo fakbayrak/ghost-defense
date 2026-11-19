@@ -94,3 +94,29 @@ def test_dataset_sablonlu_ve_sablonsuz(tmp_path):
     assert len(eski) == len(yeni)
     # aynı oyuncular, farklı sıra: kare başına konum kümesi aynı
     np.testing.assert_allclose(np.sort(yeni.pos[:, 11:22, 0], 1), np.sort(eski.pos[:, 11:22, 0], 1))
+
+
+def test_pff_gk_kodu_kaleci_yuvasina(tmp_path):
+    d = mac([D442], tohum=2, karistir=True)
+    gk = roller.kod_id("GK")
+    # Kaleciyi savunmada eski 5. yuvaya taşı ve PFF kodu ver; x'i en yakın-kale yedek yolunu yanıltacak yerde.
+    for k in ("pos", "mask"):
+        d[k][:, [11, 16]] = d[k][:, [16, 11]]
+    d["rol"][:, [11, 16]] = d["rol"][:, [16, 11]]
+    d["rol"][:, 16] = gk
+    d["rol"][:, 0] = gk
+    d["pos"][:, 16] = [60, 34]                # TW değil, kaleye en yakın da değil → yalnız kod tanırsa bulunur
+    _, _, _, kaleci = segment_sekilleri(d["pos"], d["mask"], d["rol"], d["segment_id"], 1)
+    assert kaleci[0] == 5
+
+
+def test_gorunur_yeniden_siralanir(tmp_path):
+    kaydet(tmp_path, "E", mac([D442] * 4))
+    sab = Sablon.ogren(["E"], tmp_path)
+    d = mac([D442], tohum=3, karistir=True)
+    gor = d["mask"].copy()
+    gor[:, 11 + 7] = False                   # savunmada eski 7. yuva ESTIMATED
+    pos2, mask2, _, gor2 = sab.yeniden_sirala(d["pos"], d["mask"], d["rol"], d["segment_id"], gor)
+    yeni = int(np.flatnonzero((pos2[0] == d["pos"][0, 11 + 7]).all(1))[0])
+    assert not gor2[:, yeni].any() and gor2.sum() == gor.sum()
+    assert len(sab.yeniden_sirala(d["pos"], d["mask"], d["rol"], d["segment_id"])) == 3

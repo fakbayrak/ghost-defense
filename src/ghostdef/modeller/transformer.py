@@ -1,0 +1,143 @@
+"""Ayrışık (factorized) dikkatli deterministik hayalet Transformer.
+
+Jeton = (ajan, kare); ajanlar 0–10 hücum, 11–21 savunma yuvası, 22 top (ortak format sırası), L kare.
+Her blok: zaman katmanı (ajan başına, L kare üzerinde, çift yönlü) + sosyal katman (kare başına, 23 ajan
+üzerinde); her katman Pre-LN dikkat + ileri besleme. baller2vec / AgentFormer / FootBots'un ayrışık fikri.
+
+Jeton girdisi (5): x, y [0,1] · top z/10 · "veri var" biti · "görünür" biti (PFF ESTIMATED; yığında
+`gorunur` yoksa = mask) → doğrusal gömme + ajan gömmesi (23) + kare gömmesi (L).
+Savunma jetonları: A'da hiç veri yok (yalnız yuva + kare gömmesi; sorgu), B'de ilk H kare gözlenen konum.
+Savunma maskesi A'da / B'nin gelecek karelerinde modele GİRMEZ (sızıntı olmasın).
+Sosyal dikkatte eksik hücum oyuncusu / top anahtar olarak maskelenir; savunma jetonları hep geçerli.
+
+`savunma_etkilesim=False` (ablasyon): savunmacı yalnız hücum + top + kendini görür; hücum ve top da
+savunmayı görmez (aksi halde bilgi hücum üzerinden dolaylı akar). LSTM'in bilgi kümesine eşdeğer.
+
+Çıkış başlığı ve arayüz `RolLSTM` ile aynı: [B,1,L,11,2] metre; B'de sabit hız tabanı + kayma.
+"""
+import torch
+import torch.nn.functional as F
+from torch import nn
+
+from ..baseline.basit import SabitHiz
+from ..data.ortak_format import N_TAKIM, TOP
+from ..data.pencere import denormalize, normalize
+from .lstm import TOP_Z_OLCEK
+
+N_AJAN = TOP + 1
+SAV = slice(N_TAKIM, TOP)
+OZELLIK = 5
+
+
+def jeton_ozellikleri(yigin, kurulum: str) -> torch.Tensor:
+    """[B,L,23,5]: x, y, z, veri var, görünür. Savunma maskesi yalnız B'nin ilk H karesinde kullanılır."""
+    top, hucum, mask = yigin["top"], yigin["hucum"], yigin["mask"]
+    B, L = top.shape[:2]
+    dt = top.dtype
+    gor = yigin.get("gorunur", mask)
+    oz = torch.zeros(B, L, N_AJAN, OZELLIK, dtype=dt, device=top.device)
+    m_h = mask[..., :N_TAKIM].to(dt)
+    oz[:, :, :N_TAKIM, :2] = normalize(hucum) * m_h[..., None]
+    oz[:, :, :N_TAKIM, 3] = m_h
+    oz[:, :, :N_TAKIM, 4] = gor[..., :N_TAKIM].to(dt) * m_h
+    m_t = mask[..., TOP].to(dt)
+    oz[:, :, TOP, :2] = normalize(top[..., :2]) * m_t[..., None]
+    oz[:, :, TOP, 2] = top[..., 2] / TOP_Z_OLCEK * m_t
+    oz[:, :, TOP, 3] = m_t
+    oz[:, :, TOP, 4] = gor[..., TOP].to(dt) * m_t
+    if kurulum == "B":
+        g = yigin["savunma_gecmis"]
+        H = g.shape[1]
+        m_s = mask[:, :H, SAV].to(dt)
+        oz[:, :H, SAV, :2] = normalize(g) * m_s[..., None]
+        oz[:, :H, SAV, 3] = m_s
+        oz[:, :H, SAV, 4] = gor[:, :H, SAV].to(dt) * m_s
+    return oz
+
+
+class Dikkat(nn.Module):
+    def __init__(self, d: int, baslik: int, dropout: float):
+        super().__init__()
+        self.baslik, self.dropout = baslik, dropout
+        self.qkv = nn.Linear(d, 3 * d)
+        self.cikis = nn.Linear(d, d)
+
+    def forward(self, x, izin=None):
+        """x [N,S,d]; izin [N,1,S,S] veya [S,S] bool (True = dikkat edilebilir)."""
+        N, S, d = x.shape
+        q, k, v = self.qkv(x).view(N, S, 3, self.baslik, d // self.baslik).permute(2, 0, 3, 1, 4)
+        y = F.scaled_dot_product_attention(q, k, v, attn_mask=izin,
+                                           dropout_p=self.dropout if self.training else 0.0)
+        return self.cikis(y.transpose(1, 2).reshape(N, S, d))
+
+
+class Katman(nn.Module):
+    """Pre-LN: x + dikkat(LN(x)); x + FF(LN(x))."""
+
+    def __init__(self, d, baslik, ff, dropout):
+        super().__init__()
+        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
+        self.dikkat = Dikkat(d, baslik, dropout)
+        self.ff = nn.Sequential(nn.Linear(d, ff), nn.GELU(), nn.Dropout(dropout), nn.Linear(ff, d))
+        self.drop = nn.Dropout(dropout)
+
+    def forward(self, x, izin=None):
+        x = x + self.drop(self.dikkat(self.ln1(x), izin))
+        return x + self.drop(self.ff(self.ln2(x)))
+
+
+class HayaletTransformer(nn.Module):
+    def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
+                 dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True):
+        super().__init__()
+        if kurulum not in ("A", "B"):
+            raise ValueError(f"kurulum 'A' veya 'B' olmalı, {kurulum!r} verildi")
+        if d % baslik:
+            raise ValueError("d başlık sayısına bölünmeli")
+        self.kurulum, self.savunma_etkilesim = kurulum, savunma_etkilesim
+        self.ayar = dict(kurulum=kurulum, d=d, baslik=baslik, blok=blok, ff=ff, dropout=dropout,
+                         kare=kare, savunma_etkilesim=savunma_etkilesim)
+        self.girdi = nn.Linear(OZELLIK, d)
+        self.ajan = nn.Embedding(N_AJAN, d)
+        self.kare = nn.Embedding(kare, d)
+        self.zaman = nn.ModuleList(Katman(d, baslik, ff, dropout) for _ in range(blok))
+        self.sosyal = nn.ModuleList(Katman(d, baslik, ff, dropout) for _ in range(blok))
+        self.son_ln = nn.LayerNorm(d)
+        self.cikis = nn.Linear(d, 2)
+        nn.init.zeros_(self.cikis.weight)
+        nn.init.constant_(self.cikis.bias, 0.5 if kurulum == "A" else 0.0)  # A: saha ortası
+        izin = torch.ones(N_AJAN, N_AJAN, dtype=torch.bool)
+        if not savunma_etkilesim:
+            izin[:, SAV] = False                    # kimse savunmayı görmez …
+            izin[SAV, SAV] = torch.eye(N_TAKIM, dtype=torch.bool)  # … savunmacı yalnız kendini
+        self.register_buffer("yapisal_izin", izin, persistent=False)
+
+    def sosyal_izin(self, yigin) -> torch.Tensor:
+        """[B*L,1,23,23]: yapısal izin ∧ anahtar geçerli (hücum/top maskesi; savunma hep geçerli)."""
+        mask = yigin["mask"]
+        B, L = mask.shape[:2]
+        gecerli = torch.ones(B, L, N_AJAN, dtype=torch.bool, device=mask.device)
+        gecerli[..., :N_TAKIM] = mask[..., :N_TAKIM]
+        gecerli[..., TOP] = mask[..., TOP]
+        izin = self.yapisal_izin[None] & gecerli.reshape(B * L, 1, N_AJAN)
+        # Her satırda en az kendisi: tamamen maskeli satır NaN üretmesin (çıktısı zaten kullanılmaz).
+        izin = izin | torch.eye(N_AJAN, dtype=torch.bool, device=mask.device)[None]
+        return izin[:, None]
+
+    def forward(self, yigin) -> torch.Tensor:
+        oz = jeton_ozellikleri(yigin, self.kurulum)              # [B,L,23,5]
+        B, L, N, _ = oz.shape
+        x = self.girdi(oz) + self.ajan.weight[None, None] + self.kare.weight[:L, None][None]
+        d = x.shape[-1]
+        izin = self.sosyal_izin(yigin)
+        for zaman, sosyal in zip(self.zaman, self.sosyal):
+            x = zaman(x.transpose(1, 2).reshape(B * N, L, d)).view(B, N, L, d).transpose(1, 2)
+            x = sosyal(x.reshape(B * L, N, d), izin).view(B, L, N, d)
+        with torch.autocast(x.device.type, enabled=False):      # başlık fp32 (bf16 eğitimde de)
+            y = self.cikis(self.son_ln(x[:, :, SAV].float()))    # [B,L,11,2] normalize
+        if self.kurulum == "A":
+            return denormalize(y)[:, None]
+        g = yigin["savunma_gecmis"]
+        H = g.shape[1]
+        gelecek = SabitHiz().tahmin(yigin)[:, 0, H:] + denormalize(y[:, H:])
+        return torch.cat([g, gelecek], dim=1)[:, None]

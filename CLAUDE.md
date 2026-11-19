@@ -99,16 +99,21 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   mekânsal rol, şablon kat başına yalnız eğitim maçlarından). Şablon artık varsayılan (`--sablon`).
   ADE (son 3 s): A topa göre rol ort. 9,85 → LSTM 5,84; B sabit hız 1,80 → LSTM 1,15. Ayrıntı `docs/deney_notlari.md`.
   GPU eğiten betiklerin `__main__`'i `ghostdef.egitim.betik_calistir(main)` kullanır (cuDNN dropout kapanış çökmesi, çözüldü).
-- Sırada: Transformer (6. hafta, şablon yuvalarıyla, aynı eğitim altyapısı). PFF ön eğitimi için Dataset'e
-  `gorunur` (şablon PFF'ye de uygulanacak). Karar (2026-11-05): Metrica = sıfır atış (eğitimde görülmeyen) test
+- Karar (2026-11-05): Metrica = sıfır atış (eğitimde görülmeyen) test
   verisi; StatsBomb 360 = AS3 için gerçek kamera alanı maskeleri + PFF–360 konum karşılaştırması (ZORUNLU) +
   pas modeli (11. hafta). Ayrıntı `docs/veri_notlari.md`.
 - Bitti (2026-11-05): StatsBomb WC 2022 (64 maç) indirildi + `ghostdef.data.statsbomb`; **P1** PFF–360 karşılaştırması
   (`ghostdef.data.pff_sb`, `scripts/pff_sb_karsilastir.py`): VISIBLE medyan 2,76 m, ESTIMATED 4,47 m, y'de +1,5 m sabit
   kayma; kadraj dışı ESTIMATED ölçülemiyor. **P2** kamera alanı kütüphanesi (`scripts/kamera_alanlari.py`, 200 bin
   poligon). Bulunan hata: PFF 10506/10517 uzatmalarında takım listeleri ters → `pff.TAKIM_TERS_DONEMLER` ile dışlandı,
-  PFF artık 3534 dk / 17 051 segment. Açık: şablon kalecisi PFF'de "GK" kodunu tanımıyor (ön eğitim planında).
+  PFF artık 3534 dk / 17 051 segment. Şablon kalecisi artık PFF "GK" kodunu da tanıyor (2026-11-17).
 - GSR kontrolü bitti (NDA yok, top etiketli) → taslak v0.4'te düzeltildi (v0.3 arşivde).
+- Bitti (2026-11-17/18): **Transformer** (`ghostdef.modeller.transformer`, `scripts/transformer_egit.py`; plan
+  `docs/plans/2026-11-05-transformer-onegitim.md`): ADE A 5,68 / B 0,99 m (LSTM 5,84 / 1,15); etkileşimsiz ablasyon A 5,70
+  → A'daki kazanç etkileşimden değil. Batch 64 + bf16 (fp32 batch 128 8 GB'yi aşıyor). **PFF ön eğitim hattı**
+  (`scripts/onegitim.py`, 56/8 maç, kayıp yalnız VISIBLE, Dataset `gorunur` + `gorunur_esik`, `TembelYigin`): ince ayarsız
+  IDSSE ADE eşik 0/0,5/0,7 → 6,01/5,97/5,89; PFF doğrulaması eşik 0'ı seçer. Ayrıntı `docs/deney_notlari.md`.
+- Sırada: Metrica sıfır atış (P3) ve transfer koşulları A–D + 1/3/6 maç ince ayar (8–9. hafta, PFF şablonu, eşik 0).
 
 ## Bekleyen işler
 - Metrica / StatsBomb planı (`docs/plans/2026-11-05-metrica-statsbomb.md`): P1, P2 bitti; P3 (Metrica sıfır atış) 7–8. hafta.

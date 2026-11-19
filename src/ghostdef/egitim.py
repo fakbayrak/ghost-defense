@@ -1,7 +1,8 @@
 """Genel eğitim döngüsü: maskeli Öklid kaybı, AdamW + kosinüs, doğrulama ADE'sinde erken durdurma.
 
 Veri `PencereVeriSeti.yigin()` sözlükleri olarak bir kez cihaza alınır; batch'ler indisle kesilir
-(DataLoader işçisi yok). Model arayüzü: `model(yigin) → [B,K,L,11,2]` metre.
+(DataLoader işçisi yok). GPU'ya sığmayan eğitim kümesi (PFF) `TembelYigin` ile batch başına CPU'da
+kesilip aktarılır. Model arayüzü: `model(yigin) → [B,K,L,11,2]` metre.
 """
 import copy
 import time
@@ -24,68 +25,121 @@ class EgitimAyari:
     tohum: int = 0
     kayip_bas: int = 0          # kaybın başladığı kare (A: 0, B: geçmiş uzunluğu)
     metrik_bas: int = 20        # doğrulama ADE'sinin başladığı kare (son 3 s)
+    isinma: int = 0             # doğrusal ısınma (epoch); >0 ise lr adım başına güncellenir
+    bf16: bool = False          # eğitim ileri geçişinde bf16 autocast (yalnız CUDA; değerlendirme fp32)
+    kayip_gorunur: bool = False  # kayıp + doğrulama yalnız görünür savunma konumlarında (PFF ESTIMATED dışı)
 
 
 def cihaza(yigin: dict, cihaz) -> dict:
     return {k: v.to(cihaz) for k, v in yigin.items()}
 
 
-def dilim(yigin: dict, idx) -> dict:
+class TembelYigin:
+    """Pencereleri batch başına `ds.yigin(idx)` ile CPU'da kesip cihaza aktaran yığın (büyük kümeler)."""
+
+    def __init__(self, ds, cihaz):
+        self.ds, self.cihaz = ds, torch.device(cihaz)
+
+    def dilim(self, idx) -> dict:
+        idx = idx.cpu().numpy() if torch.is_tensor(idx) else idx
+        return cihaza(self.ds.yigin(idx), self.cihaz)
+
+
+def dilim(yigin, idx) -> dict:
+    if isinstance(yigin, TembelYigin):
+        return yigin.dilim(idx)
     return {k: v[idx] for k, v in yigin.items()}
 
 
-def boyut(yigin: dict) -> int:
-    return len(yigin["top"])
+def boyut(yigin) -> int:
+    return len(yigin.ds) if isinstance(yigin, TembelYigin) else len(yigin["top"])
 
 
-def kayip(tahmin, yigin, bas: int = 0, eps: float = 1e-6) -> torch.Tensor:
+def hedef_maskesi(yigin, gorunur: bool = False) -> torch.Tensor:
+    """[B,L,11] savunma hedeflerinden hangileri kayba/metriğe girer (gorunur=True: yalnız VISIBLE)."""
+    m = yigin["mask"][..., N_TAKIM:TOP]
+    if gorunur and "gorunur" in yigin:
+        m = m & yigin["gorunur"][..., N_TAKIM:TOP]
+    return m
+
+
+def kayip(tahmin, yigin, bas: int = 0, eps: float = 1e-6, gorunur: bool = False) -> torch.Tensor:
     """Maskeli ortalama Öklid uzaklığı (metre). Sıfır uzaklıkta türev NaN olmasın diye eps."""
     gercek = yigin["hedef"][:, bas:]
-    mask = yigin["mask"][:, bas:, N_TAKIM:TOP].to(gercek.dtype)
+    mask = hedef_maskesi(yigin, gorunur)[:, bas:].to(gercek.dtype)
     fark = tahmin[:, :, bas:] - gercek[:, None]
     d = torch.sqrt((fark ** 2).sum(-1) + eps) * mask[:, None]
     return d.sum() / (mask.sum() * tahmin.shape[1]).clamp_min(1)
 
 
 @torch.no_grad()
-def tahmin_et(model, yigin, batch: int = 1024) -> torch.Tensor:
+def tahmin_et(model, yigin, batch: int = 256) -> torch.Tensor:
     model.eval()
     n = boyut(yigin)
     return torch.cat([model(dilim(yigin, slice(i, i + batch))) for i in range(0, n, batch)])
 
 
-def degerlendir(model, yigin, bas: int, son: int | None = None) -> dict:
+def degerlendir(model, yigin, bas: int, son: int | None = None, gorunur: bool = False) -> dict:
     t = tahmin_et(model, yigin)
     son = son or t.shape[2]
-    mask = yigin["mask"][:, bas:son, N_TAKIM:TOP]
+    mask = hedef_maskesi(yigin, gorunur)[:, bas:son]
     return metrikler.hepsi(t[:, :, bas:son], yigin["hedef"][:, bas:son], mask)
 
 
-def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: Path | None = None):
-    """En iyi doğrulama ADE'sine sahip ağırlıklarla modeli ve epoch günlüğünü döndürür."""
+def isinmali_kosinus(opt, isinma_epoch: int, epoch: int, adim_epoch: int):
+    """Adım başına LambdaLR: ilk `isinma_epoch` epoch doğrusal artış, sonra kosinüsle 0'a iniş."""
+    import math
+    w, T = isinma_epoch * adim_epoch, epoch * adim_epoch
+
+    def carpan(s):
+        if s < w:
+            return (s + 1) / w
+        return 0.5 * (1 + math.cos(math.pi * min(s - w, T - w) / max(T - w, 1)))
+    return torch.optim.lr_scheduler.LambdaLR(opt, carpan)
+
+
+def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: Path | None = None,
+         ilerleme: bool = False):
+    """En iyi doğrulama ADE'sine sahip ağırlıklarla modeli ve epoch günlüğünü döndürür.
+    `ilerleme`: her epoch sonunda bir satır basar (uzun koşularda takip için)."""
     torch.manual_seed(ayar.tohum)
     opt = torch.optim.AdamW(model.parameters(), lr=ayar.lr, weight_decay=ayar.weight_decay)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=ayar.epoch)
     gen = torch.Generator().manual_seed(ayar.tohum)
     n = boyut(egitim)
+    cihaz = next(model.parameters()).device
+    bf16 = ayar.bf16 and cihaz.type == "cuda"
+    if ayar.isinma > 0:   # adım başına: doğrusal ısınma + kosinüs (Transformer)
+        sched, adim_basi = isinmali_kosinus(opt, ayar.isinma, ayar.epoch, -(-n // ayar.batch)), True
+    else:                 # epoch başına kosinüs (LSTM; önceki davranış)
+        sched, adim_basi = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=ayar.epoch), False
     en_iyi, en_iyi_durum, en_iyi_epoch, gunluk = float("inf"), None, -1, []
     for ep in range(ayar.epoch):
         t0 = time.time()
         model.train()
-        sira = torch.randperm(n, generator=gen).to(egitim["top"].device)
+        sira = torch.randperm(n, generator=gen)
+        if not isinstance(egitim, TembelYigin):
+            sira = sira.to(cihaz)
         toplam, adim = 0.0, 0
         for i in range(0, n, ayar.batch):
             b = dilim(egitim, sira[i:i + ayar.batch])
-            k = kayip(model(b), b, ayar.kayip_bas)
+            with torch.autocast("cuda", dtype=torch.bfloat16, enabled=bf16):
+                k = kayip(model(b).float(), b, ayar.kayip_bas, gorunur=ayar.kayip_gorunur)
             opt.zero_grad(set_to_none=True)
             k.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
+            if adim_basi:
+                sched.step()
             toplam, adim = toplam + k.item(), adim + 1
-        sched.step()
-        dog = degerlendir(model, dogrulama, ayar.metrik_bas)["ADE"]
+        if not adim_basi:
+            sched.step()
+        dog = degerlendir(model, dogrulama, ayar.metrik_bas, gorunur=ayar.kayip_gorunur)["ADE"]
         gunluk.append(dict(epoch=ep, egitim_kayip=toplam / adim, dogrulama_ADE=dog,
                            lr=opt.param_groups[0]["lr"], sure_s=round(time.time() - t0, 1)))
+        if ilerleme:
+            g = gunluk[-1]
+            print(f"  epoch {ep + 1}/{ayar.epoch}: kayıp {g['egitim_kayip']:.2f} doğrulama ADE {dog:.2f}"
+                  f" ({g['sure_s']:.0f} s)", flush=True)
         if dog < en_iyi:
             en_iyi, en_iyi_durum, en_iyi_epoch = dog, copy.deepcopy(model.state_dict()), ep
         elif ep - en_iyi_epoch >= ayar.sabir:

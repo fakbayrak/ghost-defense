@@ -74,3 +74,31 @@ def test_normalize_tersinir():
     assert torch.allclose(normalize(xy)[1], torch.tensor([1.0, 1.0]))
     assert torch.allclose(denormalize(normalize(xy)), xy)
     np.testing.assert_allclose(denormalize(normalize(xy.numpy())), xy.numpy(), rtol=1e-6)
+
+
+def test_gorunur_yoksa_mask_ve_esik_filtresi(tmp_path):
+    sentetik_npz(tmp_path, "M1", eksik_yuva=13)
+    a = PencereVeriSeti(["M1"], klasor=tmp_path)
+    y = a.yigin()
+    assert torch.equal(y["gorunur"], y["mask"])            # IDSSE: gorunur = mask
+    # PFF benzeri: ilk segmentte savunmanın yarısı ESTIMATED
+    d = dict(np.load(tmp_path / "M1.npz"))
+    gor = d["mask"].copy()
+    gor[:60, 14:19] = False                                # (yuva 13 zaten eksik)
+    np.savez(tmp_path / "M2.npz", gorunur=gor, **d)
+    b = PencereVeriSeti(["M2"], klasor=tmp_path)
+    oran = b.gorunur_orani()
+    np.testing.assert_allclose(oran, [0.5, 0.5, 0.5, 1.0, 1.0])   # 10 veri olan yuvadan 5'i görünür
+    assert len(PencereVeriSeti(["M2"], klasor=tmp_path, gorunur_esik=0.7)) == 2
+    assert len(PencereVeriSeti(["M2"], klasor=tmp_path, gorunur_esik=0.5)) == 5
+
+
+def test_tembel_yigin_ayni_batch(tmp_path):
+    from ghostdef.egitim import TembelYigin, boyut, dilim
+    sentetik_npz(tmp_path, "M1")
+    ds = PencereVeriSeti(["M1"], klasor=tmp_path, kurulum="B")
+    t, tam = TembelYigin(ds, "cpu"), ds.yigin()
+    assert boyut(t) == boyut(tam) == 5
+    idx = torch.tensor([4, 0, 2])
+    a, b = dilim(t, idx), dilim(tam, idx)
+    assert a.keys() == b.keys() and all(torch.equal(a[k], b[k]) for k in a)

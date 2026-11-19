@@ -83,3 +83,13 @@ def test_egitim_kaybi_duser_ve_kayit_yuklenir(tmp_path):
     kaydet(tmp_path / "m.pt", m, ayar)
     m2, _ = yukle(tmp_path / "m.pt", RolLSTM)
     assert torch.allclose(tahmin_et(m, dog), tahmin_et(m2, dog))
+
+
+def test_kayip_gorunur_maskesi():
+    y = sentetik_yigin()
+    tahmin = y["hedef"][:, None].clone()
+    tahmin[:, :, :, 5] += 1000
+    y["gorunur"] = y["mask"].clone()
+    y["gorunur"][:, :, 11 + 5] = False                       # ESTIMATED hedef
+    assert kayip(tahmin, y).item() > 10
+    assert kayip(tahmin, y, gorunur=True).item() == pytest.approx(0.0, abs=1e-2)

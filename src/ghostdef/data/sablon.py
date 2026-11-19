@@ -17,7 +17,7 @@ from . import roller
 from .ortak_format import N_TAKIM
 
 N_SAHA = N_TAKIM - 1
-TW = roller.kod_id("TW")
+KALECI_KODLARI = [roller.kod_id("TW"), roller.kod_id("GK")]   # DFL, PFF
 
 
 def segment_sekilleri(pos, mask, rol, segment_id, taraf: int):
@@ -46,7 +46,7 @@ def segment_sekilleri(pos, mask, rol, segment_id, taraf: int):
         aday = np.flatnonzero(var[s])
         if len(aday) == 0:
             continue
-        tw = aday[rol_seg[s, aday] == TW]
+        tw = aday[np.isin(rol_seg[s, aday], KALECI_KODLARI)]
         if len(tw):
             k = tw[0]
         else:  # yedek yol: kendi kalesine en yakın (hücum −x, savunma +x tarafını savunur)
@@ -123,9 +123,12 @@ class Sablon:
             turlar.append(t)
         return cls(sablonlar[0], sablonlar[1], tuple(turlar))
 
-    def yeniden_sirala(self, pos, mask, rol, segment_id):
-        """Ortak format dizilerini şablon yuvalarına göre yeniden sıralar (yeni kopyalar döner)."""
+    def yeniden_sirala(self, pos, mask, rol, segment_id, gorunur=None):
+        """Ortak format dizilerini şablon yuvalarına göre yeniden sıralar (yeni kopyalar döner).
+
+        `gorunur` [N,23] verilirse o da sıralanır ve 4. eleman olarak döner."""
         pos2, mask2, rol2 = pos.copy(), mask.copy(), rol.copy()
+        gor2 = None if gorunur is None else gorunur.copy()
         for taraf, sab in ((0, self.hucum), (1, self.savunma)):
             b = taraf * N_TAKIM
             harita = yuva_haritasi(pos, mask, rol, segment_id, taraf, sab)[segment_id]  # [N,11]
@@ -135,4 +138,6 @@ class Sablon:
             pos2[:, b:b + N_TAKIM] = np.where(bos[..., None], 0, pos[satir, eski])
             mask2[:, b:b + N_TAKIM] = np.where(bos, False, mask[satir, eski])
             rol2[:, b:b + N_TAKIM] = np.where(bos, 0, rol[satir, eski])
-        return pos2, mask2, rol2
+            if gor2 is not None:
+                gor2[:, b:b + N_TAKIM] = np.where(bos, False, gorunur[satir, eski])
+        return (pos2, mask2, rol2) if gor2 is None else (pos2, mask2, rol2, gor2)

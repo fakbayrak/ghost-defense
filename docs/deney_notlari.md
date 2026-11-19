@@ -167,3 +167,61 @@ cuDNN'in statik dropout durumu yok edilirken çöküyor (`os._exit` de çöküyo
 CUDA kullanıldıysa akışları boşaltıp `TerminateProcess` ile çıkar; başarı 0, hata 1. GPU eğiten yeni betikler de
 `__main__`'de bunu kullanmalı. Artık `&&` ile zincirlenebilir.
 Arka plandaki iki koşu, oturum boştayken Claude Code'un bellek baskısı korumasıyla durduruldu; `--devam` ile sürdürüldü.
+
+## Transformer (ayrışık dikkat, şablon yuvaları) — 2026-11-17
+
+Plan `docs/plans/2026-11-05-transformer-onegitim.md` (Bölüm T). Model `ghostdef.modeller.transformer.HayaletTransformer`
+(d 128, 4 başlık, 4 blok = zaman + sosyal katman, FF 256, Pre-LN, ≈1,05 M parametre), betik `scripts/transformer_egit.py`.
+Eğitim: AdamW lr 3e-4, 2 epoch doğrusal ısınma + adım başına kosinüs, en çok 60 epoch, sabır 8, tek tohum.
+**Plandan sapma:** batch 128 fp32 tepe bellek 8,3 GB (8 GB'yi aşıp Windows paylaşımlı belleğine taşıyor, epoch >10 dk)
+→ **batch 64 + bf16 autocast** (2,9 GB, ~30 s/epoch); çıkış başlığı fp32 (bf16 metre çözünürlüğü ~0,25 m olurdu).
+Kat başına A ~10 dk, B ~25 dk.
+
+| Model (7 kat, son 3 s) | Kurulum | ADE | FDE |
+|---|---|---|---|
+| LSTM (şablon) | A | 5,84 ± 0,38 | 6,03 ± 0,37 |
+| **Transformer** | A | **5,68 ± 0,34** | **5,77 ± 0,31** |
+| Transformer, etkileşimsiz | A | 5,70 ± 0,37 | 5,79 ± 0,37 |
+| Sabit hız | B | 1,80 ± 0,08 | 4,50 ± 0,22 |
+| LSTM (şablon) | B | 1,15 ± 0,05 | 2,68 ± 0,14 |
+| **Transformer** | B | **0,99 ± 0,02** | **2,21 ± 0,05** |
+
+Kat başına A: Transformer 5,57 / 5,62 / 5,20 / 5,98 / 5,59 / 6,33 / 5,48 (LSTM'den 6/7 katta iyi; J03WR9'da +0,03).
+B: 7/7 katta iyi (0,96–1,03).
+
+**Bulgular:**
+1. Başarı ölçütü iki kurulumda da geçildi. **B'de kazanç belirgin** (ADE −%14, FDE −%18, katlar arası std yarıya indi).
+2. **A'da kazanç küçük (−0,16 m) ve savunmacı etkileşiminden gelmiyor:** etkileşimsiz ablasyon 5,70 ≈ tam model 5,68.
+   Yani hayalet kurulumunda savunmacıların birbirini görmesi deterministik modelde işe yaramıyor; fark mimariden
+   (hücum oyuncularının birbirine ve topa dikkati, ortak bağlam yerine jeton başına bağlam). Yorum: hedef ortalama
+   olunca savunmacılar arası koordinasyon bilgisi kayba yansımıyor — ortalamaya çökme (AS1) beklentisiyle tutarlı;
+   etkileşimin değeri üretken modelde (örnekler arası tutarlı diziliş) aranmalı.
+3. Etkileşimsiz B koşulmadı (plan yalnız A); B'deki kazancın kaynağı açık soru.
+
+## PFF ön eğitim hattı + görünürlük eşiği ablasyonu — 2026-11-18
+
+Plan Bölüm Ö. Betik `scripts/onegitim.py`; PFF 64 maç → 56 eğitim / 8 doğrulama (sabit tohum 0, maça göre). Şablon PFF
+eğitim maçlarından (kaleci artık `GK` kodunu da tanıyor), IDSSE testine de aynı şablon. Transformer-A, kayıp ve doğrulama
+ADE'si yalnız VISIBLE savunma konumlarında (`EgitimAyari.kayip_gorunur`); jeton girdisinde "görünür" biti. Eğitim adım 10
+(142 bin pencere; tek yığın GPU'ya sığmadığı için `TembelYigin` ile batch başına CPU'dan), batch 64 + bf16, 1 epoch ısınma,
+en çok 20 epoch, sabır 4. Doğrulama kümesi tüm eşiklerde aynı (eşik 0). Tek tohum.
+
+| Görünürlük eşiği | Eğitim penceresi | PFF doğrulama ADE (VISIBLE) | En iyi epoch | IDSSE ADE (ince ayarsız, 7 maç) | FDE | Süre |
+|---|---|---|---|---|---|---|
+| 0 | 125 295 | **5,11** | 13/18 | 6,01 ± 0,26 | 6,05 | 65 dk |
+| 0,5 | 88 709 | 5,16 | 17/20 | 5,97 ± 0,27 | 6,04 | 51 dk |
+| 0,7 | 52 317 | 5,31 | 8/13 | **5,89 ± 0,29** | 5,94 | 20 dk |
+
+Karşılaştırma (IDSSE, A, son 3 s): topa göre rol ort. 9,85 · LSTM 5,84 · Transformer (IDSSE'de eğitilmiş, 5 maç) 5,68.
+
+**Bulgular:**
+1. **Sıfır atış transfer şimdiden güçlü:** hiç IDSSE görmeden 5,89–6,01 m; IDSSE'de eğitilen LSTM'e (5,84) yakın,
+   Transformer'a 0,2–0,3 m uzak. Farklı lig, farklı tracking sistemi (yayın vs. çok kameralı), farklı şablon.
+   → İnce ayar (8–9. hafta, koşul B/C) için iyi bir başlangıç; AS2'nin yanıtı olumlu çıkma ihtimali yüksek.
+2. **Eşik seçimi (protokol: PFF doğrulaması) → eşik 0.** Ancak IDSSE'de eğilim ters (0,7 en iyi, fark 0,12 m,
+   katlar arası std ~0,27 → anlamlı değil). Yorum: PFF doğrulaması ESTIMATED'ı çok olan pencereleri de içeriyor, eşik
+   0,7 modeli bu "zor" pencerelerde görmediği için PFF'de kötü; IDSSE ise tam görünür. 8. haftada ince ayar
+   koşulları için eşik 0 (protokol) ana koşu, 0,7 ablasyon olarak tutulmalı — IDSSE'ye bakarak eşik seçmek test sızıntısı olur.
+3. Eşik 0,7 sabır 4 ile epoch 8'de durdu; daha az veriyle daha erken aşırı öğrenme.
+4. Açık: P1'deki PFF y +1,5 m sabit kayma düzeltilmedi; ince ayarda bu sapma kısmen öğrenilecektir, ince ayarsız
+   sayılar bu kaymayı içeriyor. Düzeltme ablasyonu transfer planına.
