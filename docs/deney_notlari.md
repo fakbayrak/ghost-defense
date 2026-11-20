@@ -267,3 +267,38 @@ FDE (5 maç): A 5,78 · C 5,60 · D 5,53. Süre: A kat başına 5–13 dk, C 1�
 `scripts/hayalet_harita.py <maç> [--segment]` → `outputs/mini_harita/<maç>_seg<no>_hayalet.gif/.mp4`. Maçın test olduğu katın
 Transformer-A modeli (sızıntı yok), 5 s pencere 1 s adım, kare başına kapsayan pencerelerin ortalaması. Gerçek savunma dolu,
 hayalet açık turkuaz kesikli, aradaki fark çizgisi ve anlık ortalama sapma. Örnek J03WMX segment 107 (23 s atak): sapma 6,8–7,8 m.
+
+## Metrica sıfır atış testi (P3) — 2026-11-20
+
+Plan `docs/plans/2026-11-20-metrica-sifir-atis.md` · betik `scripts/sifir_atis.py` → `outputs/sonuclar/sifiratis_metrica.csv`,
+`outputs/sonuclar/topz0_idsse.csv` · tablo `scripts/sonuc_tablosu.py metrica`. Kayıtlı modeller yeniden eğitilmeden; her IDSSE kat
+modeli (kendi şablonuyla) Metrica'nın 3 maçının hepsinde. Metrica sütunu = kat modeli başına maçların pencere ağırlıklı ortalaması →
+7 kat modelinin ortalaması ± std (std model farkı; aynı 3 maç). Son 3 s, metre.
+
+| Model | Kurulum | IDSSE (7 kat) | Metrica (3 maç) | metrica_1 / 2 / 3 |
+|---|---|---|---|---|
+| Topa göre rol ort. (şablon) | A/B | 9,85 | 9,14 ± 0,05 | 9,62 / 8,70 / 9,14 |
+| Sabit hız | B | 1,80 | 1,60 ± 0,00 | 1,56 / 1,55 / 1,68 |
+| LSTM (şablon) | A | 5,84 | 5,53 ± 0,16 | 5,96 / 4,90 / 5,74 |
+| LSTM (şablon) | B | 1,15 | 0,96 ± 0,02 | 0,94 / 0,91 / 1,03 |
+| Transformer (şablon) | A | 5,68 | 5,39 ± 0,12 | 5,90 / 4,74 / 5,54 |
+| Transformer (şablon) | B | 0,99 | 0,87 ± 0,00 | 0,84 / 0,83 / 0,92 |
+| Transfer B · yalnız PFF (tek model) | A | 6,01 | 5,81 | 6,29 / 4,98 / 6,14 |
+| Transfer C · 5 maç | A | 5,54 | 5,22 ± 0,07 | 5,73 / 4,51 / 5,42 |
+| Transfer D · 5 maç | A | 5,47 | **5,14 ± 0,04** | 5,68 / 4,42 / 5,34 |
+
+**Top z = 0 kontrolü (IDSSE test katları):** Transformer A 5,68 → 5,68, B 0,99 → 0,99, yalnız PFF 6,01 → 6,02, C5 5,54 → 5,54,
+D5 5,47 → 5,48. Modeller top yüksekliğini neredeyse hiç kullanmıyor → Metrica'da z olmaması sonucu etkilemiyor.
+
+**Bulgular:**
+1. **Alan dışında düşüş yok:** her model Metrica'da IDSSE'den 0,2–0,3 m (B'de 0,1–0,2 m) daha düşük hata veriyor. Baseline'lar da
+   aynı ölçüde düşüyor (topa göre rol ort. −0,71, sabit hız −0,20) → bu, modellerin genellemesinden çok Metrica pencerelerinin daha
+   kolay olmasından (olasılıkla daha uzun, olaydan çıkarılmış sahiplik segmentleri; bilinmeyen lig temposu). Baseline'a oran
+   korunuyor: Transformer-A / topa göre rol ort. 0,577 (IDSSE) vs 0,590 (Metrica); Transformer-B / sabit hız 0,55 vs 0,54.
+   → Metrica sayıları mutlak değil göreli okunmalı.
+2. **Sıralama üç maçta da korunuyor:** A'da D < C < Transformer < LSTM < yalnız PFF; B'de Transformer < LSTM < sabit hız.
+3. **PFF ön eğitiminin faydası alan dışına taşınıyor:** Metrica'da C5 − Transformer = −0,17 m, D5 − Transformer = −0,25 m
+   (IDSSE'de −0,14 / −0,21). Dikkat: Transformer satırı kat başına IDSSE şablonuyla, C/D PFF şablonuyla (IDSSE'de şablon farkı
+   +0,02 m, etkisiz bulunmuştu).
+4. Sınırlılık: 3 anonim maç, lig bilinmiyor; maçlar arası fark (4,4–6,3 m) model farklarından büyük. "Üçüncü sağlayıcıda tutarlı"
+   iddiası yapılabilir, "genelleme ölçüldü" iddiası temkinli.

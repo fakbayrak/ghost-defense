@@ -4,6 +4,8 @@ Kullanım:
     .venv/Scripts/python scripts/transformer_egit.py                     # 7 kat × A, B
     .venv/Scripts/python scripts/transformer_egit.py --kurulum A --etkilesimsiz   # ablasyon
     .venv/Scripts/python scripts/transformer_egit.py --kurulum B --kat J03WMX --epoch 2
+    # ayar turu (ayar_turu.py çağırır): hiperparametreler + ayrı CSV + ayrı model klasörü
+    .venv/Scripts/python scripts/transformer_egit.py --kurulum A --kat J03WMX --dropout 0.2 --tohum 1         --etiket a1_dropout0.2 --cikti outputs/sonuclar/ayar/x.csv --model-klasor ayar/a1_dropout0.2/t1
 Çıktılar: outputs/modeller/<transformer|transformer_etkilesimsiz>/<kurulum>/<test_mac>.pt (+ _gunluk.csv),
           outputs/sonuclar/transformer_idsse.csv (aynı model/kurulum/maç satırı varsa üzerine yazılır).
 """
@@ -26,12 +28,18 @@ KOK = Path(__file__).resolve().parents[1] / "outputs"
 SONUC = KOK / "sonuclar" / "transformer_idsse.csv"
 
 
-def varsayilan_ayar(epoch: int) -> EgitimAyari:
+def varsayilan_ayar(epoch: int, lr: float = 3e-4, wd: float = 1e-4, batch: int = 64, bf16: bool = True,
+                    tohum: int = 0) -> EgitimAyari:
     # batch 128 fp32 ≈ 8,3 GB (8 GB'yi aşıp paylaşımlı belleğe taşıyor) → batch 64 + bf16 ≈ 2,6 GB.
-    return EgitimAyari(lr=3e-4, batch=64, epoch=epoch, sabir=8, isinma=2, bf16=True)
+    return EgitimAyari(lr=lr, weight_decay=wd, batch=batch, epoch=epoch, sabir=8, isinma=2, bf16=bf16,
+                       tohum=tohum)
 
 
-def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi):
+def gpu_adi(cihaz) -> str:
+    return torch.cuda.get_device_name() if str(cihaz).startswith("cuda") else "cpu"
+
+
+def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_ayar=None, etiket=""):
     sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
     yiginlar = {}
     for ad, maclar, adim in [("egitim", kat["egitim"], 5), ("dogrulama", kat["dogrulama"], 10),
@@ -44,7 +52,7 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi):
     hedef_klasor = KOK / "modeller" / klasor_adi / kurulum
     t0 = time.time()
     torch.manual_seed(ayar.tohum)
-    model = HayaletTransformer(kurulum, kare=L, savunma_etkilesim=etkilesim).to(cihaz)
+    model = HayaletTransformer(kurulum, kare=L, savunma_etkilesim=etkilesim, **(model_ayar or {})).to(cihaz)
     model, gunluk, en_iyi_ep = egit(model, yiginlar["egitim"], yiginlar["dogrulama"], ayar,
                                     gunluk_yolu=hedef_klasor / f"{test_mac}_gunluk.csv")
     ek = {"kat": kat, "sablon": {"hucum": sab.hucum.tolist(), "savunma": sab.savunma.tolist()}}
@@ -56,18 +64,24 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi):
           f"/{len(gunluk)} | {sure:.0f} s", flush=True)
     return {"model": model_adi, "kurulum": kurulum, "test_mac": test_mac,
             "pencere": len(yiginlar["test"]["top"]), "ADE": g["ADE"], "FDE": g["FDE"],
-            "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure)}
+            "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure),
+            "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
+            "gpu": gpu_adi(cihaz), "torch": torch.__version__}
 
 
-def sonuclari_yaz(yeni):
+def _anahtar(r):
+    return r["model"], r["kurulum"], r["test_mac"], str(r.get("tohum") or 0)
+
+
+def sonuclari_yaz(yeni, yol=SONUC):
     eski = []
-    if SONUC.exists():
-        with open(SONUC, encoding="utf-8") as f:
+    if yol.exists():
+        with open(yol, encoding="utf-8") as f:
             eski = list(csv.DictReader(f))
-    anahtar = {(r["model"], r["kurulum"], r["test_mac"]) for r in yeni}
-    satirlar = [r for r in eski if (r["model"], r["kurulum"], r["test_mac"]) not in anahtar] + yeni
-    SONUC.parent.mkdir(parents=True, exist_ok=True)
-    with open(SONUC, "w", newline="", encoding="utf-8") as f:
+    anahtar = {_anahtar(r) for r in yeni}
+    satirlar = [r for r in eski if _anahtar(r) not in anahtar] + yeni
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    with open(yol, "w", newline="", encoding="utf-8") as f:   # eski satırlarda yeni sütunlar boş kalır
         w = csv.DictWriter(f, fieldnames=list(yeni[0]))
         w.writeheader()
         w.writerows(satirlar)
@@ -80,15 +94,34 @@ def main():
     p.add_argument("--epoch", type=int, default=60)
     p.add_argument("--devam", action="store_true", help="CSV'de sonucu olan kat/kurulumları atla")
     p.add_argument("--etkilesimsiz", action="store_true", help="ablasyon: savunmacılar birbirini görmez")
+    # Ayar turu (plan 2026-11-20-transformer-ayar-turu.md); varsayılanlar mevcut ayarla aynı.
+    p.add_argument("--d", type=int, default=128)
+    p.add_argument("--ff", type=int, default=256)
+    p.add_argument("--blok", type=int, default=4)
+    p.add_argument("--dropout", type=float, default=0.1)
+    p.add_argument("--lr", type=float, default=3e-4)
+    p.add_argument("--wd", type=float, default=1e-4)
+    p.add_argument("--batch", type=int, default=64)
+    p.add_argument("--fp32", action="store_true", help="bf16 autocast kapalı")
+    p.add_argument("--tohum", type=int, default=0)
+    p.add_argument("--etiket", default="", help="model adına eklenir (ayar turu adayı)")
+    p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
+    p.add_argument("--model-klasor", default=None, help="outputs/modeller altındaki klasör")
     a = p.parse_args()
     if a.etkilesimsiz:
         model_adi, klasor_adi = "Transformer (etkileşimsiz, şablon)", "transformer_etkilesimsiz"
     else:
         model_adi, klasor_adi = "Transformer (şablon)", "transformer"
+    if a.etiket:
+        model_adi = f"{model_adi} [{a.etiket}]"
+    if a.model_klasor:
+        klasor_adi = a.model_klasor
+    model_ayar = dict(d=a.d, ff=a.ff, blok=a.blok, dropout=a.dropout)
     bitmis = set()
-    if a.devam and SONUC.exists():
-        with open(SONUC, encoding="utf-8") as f:
-            bitmis = {(r["kurulum"], r["test_mac"]) for r in csv.DictReader(f) if r["model"] == model_adi}
+    if a.devam and a.cikti.exists():
+        with open(a.cikti, encoding="utf-8") as f:
+            bitmis = {(r["kurulum"], r["test_mac"]) for r in csv.DictReader(f)
+                      if r["model"] == model_adi and str(r.get("tohum") or 0) == str(a.tohum)}
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"Cihaz: {cihaz}" + (f" ({torch.cuda.get_device_name()})" if cihaz == "cuda" else ""), flush=True)
     kurulumlar = ["A", "B"] if a.kurulum == "hepsi" else [a.kurulum]
@@ -101,10 +134,11 @@ def main():
             if (kurulum, kat["test"][0]) in bitmis:
                 print(f"{kurulum} {kat['test'][0]}: zaten var, atlandı")
                 continue
-            yeni.append(calistir(kat, kurulum, varsayilan_ayar(a.epoch), cihaz, not a.etkilesimsiz,
-                                 model_adi, klasor_adi))
-            sonuclari_yaz(yeni)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın
-    print(f"CSV: {SONUC}")
+            ayar = varsayilan_ayar(a.epoch, a.lr, a.wd, a.batch, not a.fp32, a.tohum)
+            yeni.append(calistir(kat, kurulum, ayar, cihaz, not a.etkilesimsiz, model_adi, klasor_adi,
+                                 model_ayar, a.etiket))
+            sonuclari_yaz(yeni, a.cikti)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın
+    print(f"CSV: {a.cikti}")
 
 
 if __name__ == "__main__":

@@ -93,7 +93,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("mac")
     ap.add_argument("--segment", type=int)
-    ap.add_argument("--kaynak", choices=["idsse", "pff"], default="idsse")
+    ap.add_argument("--kaynak", choices=["idsse", "pff", "metrica"], default="idsse")
     a = ap.parse_args()
     d = np.load(KOK / "data" / "processed" / a.kaynak / f"{a.mac}.npz")
     s = a.segment if a.segment is not None else segment_sec(d)

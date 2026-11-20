@@ -9,6 +9,8 @@ Plan: docs/plans/2026-11-19-transfer-hayalet-harita.md.
 Kullanım:
     .venv/Scripts/python scripts/transfer.py --devam                    # hepsi (B, C, A, D sırasıyla)
     .venv/Scripts/python scripts/transfer.py --kosul C --mac 1 --kat J03WMX --epoch 2
+    # ayar turu Bölüm 2–3 (ayar_turu.py çağırır): ince ayar varyantı / tohum, ayrı CSV
+    .venv/Scripts/python scripts/transfer.py --kosul C --mac 1 --dondur --etiket C-dondur --tohum 1         --cikti outputs/sonuclar/ayar/x.csv
 Çıktılar: outputs/modeller/transfer/<koşul><n>/<test_mac>.pt (+ _gunluk.csv),
           outputs/sonuclar/transfer_idsse.csv (koşul/n/maç satırı varsa üzerine yazılır).
 """
@@ -26,7 +28,7 @@ from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
 from ghostdef.egitim import (EgitimAyari, TembelYigin, betik_calistir, cihaza, degerlendir, egit,
                              kaydet, yukle)
-from ghostdef.modeller.transformer import HayaletTransformer
+from ghostdef.modeller.transformer import HayaletTransformer, dondur
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
 SONUC = KOK / "sonuclar" / "transfer_idsse.csv"
@@ -34,7 +36,7 @@ ONEGITIM = KOK / "modeller" / "onegitim" / "A_esik0.pt"
 KURULUM = "A"
 
 
-def ayar_sec(kosul: str, epoch: int | None) -> EgitimAyari:
+def ayar_sec(kosul: str, epoch: int | None, lr: float | None = None, tohum: int = 0) -> EgitimAyari:
     if kosul == "C":   # ince ayar: düşük lr, ısınma yok (epoch başına kosinüs)
         a = EgitimAyari(lr=1e-4, batch=64, epoch=30, sabir=6, bf16=True)
     elif kosul == "D":
@@ -43,6 +45,9 @@ def ayar_sec(kosul: str, epoch: int | None) -> EgitimAyari:
         a = EgitimAyari(lr=3e-4, batch=64, epoch=60, sabir=8, isinma=2, bf16=True)
     if epoch:
         a.epoch = epoch
+    if lr:
+        a.lr = lr
+    a.tohum = tohum
     a.kayip_bas, a.metrik_bas = 0, 20
     return a
 
@@ -60,15 +65,17 @@ def calistir(kosul, n, kat_no, kat, sab, pff_egitim, a, cihaz):
     test_y = cihaza(test.yigin(), cihaz)
     if kosul == "B":
         model, _ = yukle(ONEGITIM, HayaletTransformer, cihaz)
-        en_iyi_ep, egitim_maclari = -1, []
+        en_iyi_ep, egitim_maclari, dog_ade = -1, [], np.nan
     else:
         egitim_maclari = egitim_alt_kumesi(kat, kat_no, n)
         idsse = PencereVeriSeti(egitim_maclari, kurulum=KURULUM, adim=5, sablon=sab)
         dog = cihaza(PencereVeriSeti(kat["dogrulama"], kurulum=KURULUM, adim=10, sablon=sab).yigin(), cihaz)
-        ayar = ayar_sec(kosul, a.epoch)
+        ayar = ayar_sec(kosul, a.epoch, a.lr, a.tohum)
         torch.manual_seed(ayar.tohum)
         if kosul == "C":
             model, _ = yukle(ONEGITIM, HayaletTransformer, cihaz)
+            if a.dondur:
+                dondur(model, blok=2)
         else:
             model = HayaletTransformer(KURULUM, kare=L).to(cihaz)
         if kosul == "D":
@@ -76,32 +83,41 @@ def calistir(kosul, n, kat_no, kat, sab, pff_egitim, a, cihaz):
             egitim_y = TembelYigin([pff, idsse], cihaz)
         else:
             egitim_y = cihaza(idsse.yigin(), cihaz)
-        hedef = KOK / "modeller" / "transfer" / f"{kosul}{n}"
+        hedef = KOK / "modeller" / "transfer" / f"{a.etiket or kosul}{n}"
+        if a.tohum:
+            hedef = hedef / f"t{a.tohum}"
         model, gunluk, en_iyi_ep = egit(model, egitim_y, dog, ayar, gunluk_yolu=hedef / f"{test_mac}_gunluk.csv")
         kaydet(hedef / f"{test_mac}.pt", model, ayar,
                {"kat": kat, "egitim_maclari": egitim_maclari, "kosul": kosul,
                 "sablon": {"hucum": sab.hucum.tolist(), "savunma": sab.savunma.tolist()}})
+        dog_ade = gunluk[en_iyi_ep]["dogrulama_ADE"]
     g = degerlendir(model, test_y, H, L)
     tam = degerlendir(model, test_y, 0, L)
     sure = time.time() - t0
     print(f"{kosul} n={n} {test_mac}: ADE {g['ADE']:.2f} FDE {g['FDE']:.2f} | en iyi epoch {en_iyi_ep}"
           f" | {sure:.0f} s", flush=True)
-    return {"model": f"Transfer {kosul} ({n} maç)" if kosul != "B" else "Transfer B (yalnız PFF)",
+    ad = a.etiket or kosul
+    return {"model": f"Transfer {ad} ({n} maç)" if kosul != "B" else "Transfer B (yalnız PFF)",
             "kurulum": KURULUM, "kosul": kosul, "mac_sayisi": n, "test_mac": test_mac,
             "egitim_maclari": " ".join(egitim_maclari), "pencere": len(test_y["top"]),
             "ADE": g["ADE"], "FDE": g["FDE"], "ADE_tam": tam["ADE"], "en_iyi_epoch": en_iyi_ep,
-            "sure_s": round(sure)}
+            "sure_s": round(sure), "dogrulama_ADE": dog_ade, "etiket": a.etiket, "tohum": a.tohum,
+            "gpu": torch.cuda.get_device_name() if str(cihaz).startswith("cuda") else "cpu"}
 
 
-def sonuclari_yaz(yeni):
+def _anahtar(r):
+    return r["kosul"], str(r["mac_sayisi"]), r["test_mac"], r.get("etiket") or "", str(r.get("tohum") or 0)
+
+
+def sonuclari_yaz(yeni, yol=SONUC):
     eski = []
-    if SONUC.exists():
-        with open(SONUC, encoding="utf-8") as f:
+    if yol.exists():
+        with open(yol, encoding="utf-8") as f:
             eski = list(csv.DictReader(f))
-    anahtar = {(r["kosul"], str(r["mac_sayisi"]), r["test_mac"]) for r in yeni}
-    satirlar = [r for r in eski if (r["kosul"], r["mac_sayisi"], r["test_mac"]) not in anahtar] + yeni
-    SONUC.parent.mkdir(parents=True, exist_ok=True)
-    with open(SONUC, "w", newline="", encoding="utf-8") as f:
+    anahtar = {_anahtar(r) for r in yeni}
+    satirlar = [r for r in eski if _anahtar(r) not in anahtar] + yeni
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    with open(yol, "w", newline="", encoding="utf-8") as f:   # eski satırlarda yeni sütunlar boş kalır
         w = csv.DictWriter(f, fieldnames=list(yeni[0]))
         w.writeheader()
         w.writerows(satirlar)
@@ -114,14 +130,21 @@ def main():
     p.add_argument("--kat", default="hepsi", help="test maçı kimliği veya 'hepsi'")
     p.add_argument("--epoch", type=int, default=None, help="koşulun varsayılan epoch sınırını ez (deneme)")
     p.add_argument("--devam", action="store_true", help="CSV'de sonucu olanları atla")
+    # Ayar turu Bölüm 2–3 (plan 2026-11-20-transformer-ayar-turu.md)
+    p.add_argument("--lr", type=float, default=None, help="koşulun lr'sini ez")
+    p.add_argument("--dondur", action="store_true", help="C: gömmeler + ilk 2 blok donuk")
+    p.add_argument("--tohum", type=int, default=0)
+    p.add_argument("--etiket", default="", help="koşul adı yerine (ör. C-dondur); model klasörü ve adı")
+    p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
     a = p.parse_args()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     k = torch.load(ONEGITIM, map_location="cpu", weights_only=True)
     sab = Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"]))
     bitmis = set()
-    if a.devam and SONUC.exists():
-        with open(SONUC, encoding="utf-8") as f:
-            bitmis = {(r["kosul"], int(r["mac_sayisi"]), r["test_mac"]) for r in csv.DictReader(f)}
+    if a.devam and a.cikti.exists():
+        with open(a.cikti, encoding="utf-8") as f:
+            bitmis = {(r["kosul"], int(r["mac_sayisi"]), r["test_mac"]) for r in csv.DictReader(f)
+                      if (r.get("etiket") or "") == a.etiket and str(r.get("tohum") or 0) == str(a.tohum)}
     katlar = [(i, kt) for i, kt in enumerate(mac_disari_katlar(MACLAR)) if a.kat in ("hepsi", kt["test"][0])]
     if not katlar:
         raise SystemExit(f"Bilinmeyen maç: {a.kat}")
@@ -134,8 +157,8 @@ def main():
                 if (kosul, n, kat["test"][0]) in bitmis:
                     continue
                 yeni.append(calistir(kosul, n, kat_no, kat, sab, k["pff_egitim"], a, cihaz))
-                sonuclari_yaz(yeni)
-    print(f"CSV: {SONUC}")
+                sonuclari_yaz(yeni, a.cikti)
+    print(f"CSV: {a.cikti}")
 
 
 if __name__ == "__main__":

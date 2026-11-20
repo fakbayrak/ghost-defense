@@ -1,0 +1,296 @@
+"""Transformer ayar turu + transfer C varyantları + tohum tekrarı (plan docs/plans/2026-11-20-transformer-ayar-turu.md).
+
+Her iş = bir (aday, kurulum, tohum, kat) koşusu; `transformer_egit.py` / `transfer.py` alt süreç olarak çağrılır ve
+kendi CSV'sine yazar (`outputs/sonuclar/ayar/<iş>.csv`). CSV'si olan iş bitmiş sayılır → kesilen oturumda aynı komut
+kaldığı yerden sürer; paralel süreçler aynı dosyaya yazmaz.
+
+Seçim YALNIZ doğrulama ADE'siyle (katın doğrulama maçı, son 3 s): aday, referanstan ortalama ≥ ESIK_M iyi ve
+≥ ESIK_KAT/7 katta iyiyse kazanır. Test ADE yalnız raporlanır.
+
+Kullanım:
+    python scripts/ayar_turu.py --asama 1 --paralel 3     # Bölüm 1, aşama 1: aday 0–9 × 7 kat (A, tohum 0)
+    python scripts/ayar_turu.py --asama 2 --paralel 3     # en iyi iki etkenin birleşimi (gerekirse)
+    python scripts/ayar_turu.py --asama 3 --paralel 3     # kazanan: A tohum 1–2, B tohum 0–2
+    python scripts/ayar_turu.py --asama t2 --paralel 3    # Bölüm 2: C-ref / C-lr3e-5 / C-dondur × n 1/3/5
+    python scripts/ayar_turu.py --asama t3 --paralel 3    # Bölüm 3: A-ref1, C-ref1 (+ kazanan varyant) tohum 0–2
+    python scripts/ayar_turu.py --ozet                    # birleşik CSV + Markdown özet + kararlar
+    python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
+    python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
+"""
+import argparse
+import csv
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from ghostdef.data.idsse import MACLAR
+
+KOK = Path(__file__).resolve().parents[1]
+CIKTI = KOK / "outputs" / "sonuclar" / "ayar"
+GUNLUK = KOK / "outputs" / "ayar_gunluk"
+BIRLESIK = KOK / "outputs" / "sonuclar" / "ayar_turu.csv"
+ESIK_M, ESIK_KAT = 0.05, 5
+
+# (etiket, etken, değişiklik) — varsayılan: d 128, FF 256, 4 blok, dropout 0,1, lr 3e-4, wd 1e-4, batch 64 + bf16
+ADAYLAR_1 = [
+    ("a0_varsayilan", None, {}),
+    ("a1_dropout0.2", "dropout", {"dropout": 0.2}),
+    ("a2_dropout0.3", "dropout", {"dropout": 0.3}),
+    ("a3_lr1e-4", "lr", {"lr": 1e-4}),
+    ("a4_lr6e-4", "lr", {"lr": 6e-4}),
+    ("a5_wd1e-2", "wd", {"wd": 1e-2}),
+    ("a6_d96", "genislik", {"d": 96, "ff": 192}),
+    ("a7_d192", "genislik", {"d": 192, "ff": 384}),
+    ("a8_blok2", "derinlik", {"blok": 2}),
+    ("a9_b128fp32", "batch", {"batch": 128, "fp32": True}),
+]
+REF = "a0_varsayilan"
+# Bölüm 2: (etiket, koşul, ek argümanlar)
+C_VARYANTLARI = [("C-ref", []), ("C-lr3e-5", ["--lr", "3e-5"]), ("C-dondur", ["--dondur"])]
+
+
+# ---------------------------------------------------------------- sonuçlar ve kararlar
+def satirlar() -> list:
+    s = []
+    for d in sorted(CIKTI.glob("*.csv")):
+        with open(d, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                r["is"] = d.stem
+                s.append(r)
+    return s
+
+
+def tablo(rs, etiket, kurulum="A", tohum=0, alan="dogrulama_ADE", n=None) -> dict:
+    """{test_mac: değer} — transformer satırları için `etiket`, transfer satırları için etiket + n."""
+    return {r["test_mac"]: float(r[alan]) for r in rs
+            if r.get("etiket") == etiket and r["kurulum"] == kurulum and str(r.get("tohum") or 0) == str(tohum)
+            and (n is None or str(r.get("mac_sayisi")) == str(n))}
+
+
+def kiyasla(aday: dict, ref: dict):
+    """(ortalama fark, iyi kat sayısı, ortak kat) — negatif fark = aday iyi."""
+    ortak = sorted(set(aday) & set(ref))
+    if not ortak:
+        return np.nan, 0, 0
+    fark = np.array([aday[k] - ref[k] for k in ortak])
+    return float(fark.mean()), int((fark < 0).sum()), len(ortak)
+
+
+def gecer(fark, iyi, n, esik_kat=ESIK_KAT, tam=7) -> bool:
+    return n == tam and fark <= -ESIK_M and iyi >= esik_kat
+
+
+def asama1_kazananlar(rs) -> list:
+    """[(etiket, etken, değişiklik, fark)] eşiği geçenler, farka göre sıralı."""
+    ref = tablo(rs, REF)
+    k = []
+    for etiket, etken, deg in ADAYLAR_1[1:]:
+        fark, iyi, n = kiyasla(tablo(rs, etiket), ref)
+        if gecer(fark, iyi, n):
+            k.append((etiket, etken, deg, fark))
+    return sorted(k, key=lambda x: x[3])
+
+
+def asama2_adayi(rs):
+    """Farklı etkenlerden en iyi iki kazananın birleşimi; yoksa None."""
+    en_iyi = {}
+    for etiket, etken, deg, fark in asama1_kazananlar(rs):
+        en_iyi.setdefault(etken, (etiket, deg, fark))
+    if len(en_iyi) < 2:
+        return None
+    (e1, d1, _), (e2, d2, _) = sorted(en_iyi.values(), key=lambda x: x[2])[:2]
+    return ("b1_" + e1.split("_", 1)[1] + "+" + e2.split("_", 1)[1], "birlesik", {**d1, **d2})
+
+
+def kazanan(rs):
+    """Aşama 1 kazananları + (geçerse) aşama 2 birleşimi arasında doğrulaması en iyi; yoksa varsayılan."""
+    ref = tablo(rs, REF)
+    adaylar = [(e, d) for e, _, d, _ in asama1_kazananlar(rs)]
+    b = asama2_adayi(rs)
+    if b is not None:
+        fark, iyi, n = kiyasla(tablo(rs, b[0]), ref)
+        if gecer(fark, iyi, n):
+            adaylar.append((b[0], b[2]))
+    if not adaylar:
+        return REF, {}
+    return min(adaylar, key=lambda a: np.mean(list(tablo(rs, a[0]).values())))
+
+
+def c_kazanani(rs):
+    """Bölüm 2: C-ref'e göre n 1/3/5 × 7 kat (21 çift) birlikte; eşik ≥15/21 kat ve ≥0,05 m. Yoksa None."""
+    en_iyi = None
+    for etiket, _ in C_VARYANTLARI[1:]:
+        f = [kiyasla(tablo(rs, etiket, n=n), tablo(rs, "C-ref", n=n)) for n in (1, 3, 5)]
+        n_ortak = sum(x[2] for x in f)
+        fark = np.average([x[0] for x in f], weights=[x[2] for x in f]) if n_ortak else np.nan
+        if gecer(fark, sum(x[1] for x in f), n_ortak, esik_kat=15, tam=21):
+            if en_iyi is None or fark < en_iyi[1]:
+                en_iyi = (etiket, fark)
+    return en_iyi and en_iyi[0]
+
+
+# ---------------------------------------------------------------- işler
+def deg_arg(deg: dict) -> list:
+    a = []
+    for k, v in deg.items():
+        a += [f"--{k}"] if v is True else [f"--{k}", str(v)]
+    return a
+
+
+def transformer_isi(etiket, deg, kurulum, tohum, kat, epoch):
+    is_id = f"tr_{etiket}_{kurulum}_t{tohum}_{kat}"
+    k = [sys.executable, str(KOK / "scripts" / "transformer_egit.py"), "--kurulum", kurulum, "--kat", kat,
+         "--tohum", str(tohum), "--etiket", etiket, "--cikti", str(CIKTI / f"{is_id}.csv"),
+         "--model-klasor", f"ayar/{etiket}/t{tohum}", *deg_arg(deg)]
+    return is_id, k + (["--epoch", str(epoch)] if epoch else [])
+
+
+def transfer_isi(etiket, kosul, ek, n, tohum, kat, epoch):
+    is_id = f"tf_{etiket}_{n}_t{tohum}_{kat}"
+    k = [sys.executable, str(KOK / "scripts" / "transfer.py"), "--kosul", kosul, "--mac", str(n), "--kat", kat,
+         "--tohum", str(tohum), "--etiket", etiket, "--cikti", str(CIKTI / f"{is_id}.csv"), *ek]
+    return is_id, k + (["--epoch", str(epoch)] if epoch else [])
+
+
+def eksik(on_asama: str, rs) -> list:
+    """Önceki aşamanın (7 katın tamamıyla) CSV'si olmayan işleri; karar bunlar bitmeden verilmez."""
+    return [i for i, _ in isler(on_asama, rs, MACLAR, None) if not (CIKTI / f"{i}.csv").exists()]
+
+
+def isler(asama: str, rs, katlar, epoch) -> list:
+    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"]}.get(asama, [])
+    for o in on:
+        if eksik(o, rs):
+            raise SystemExit(f"Aşama {asama} için önce aşama {o} bitmeli ({len(eksik(o, rs))} iş eksik)")
+    j = []
+    if asama == "1":
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for k in katlar for e, _, d in ADAYLAR_1]
+    elif asama == "2":
+        b = asama2_adayi(rs)
+        if b is None:
+            print("Aşama 2 gereksiz: farklı etkenlerden en az iki kazanan yok.")
+        else:
+            j = [transformer_isi(b[0], b[2], "A", 0, k, epoch) for k in katlar]
+    elif asama == "3":
+        e, d = kazanan(rs)
+        print(f"Kazanan: {e} {d}")
+        j = [transformer_isi(e, d, "B", t, k, epoch) for t in (0, 1, 2) for k in katlar]
+        j += [transformer_isi(e, d, "A", t, k, epoch) for t in (1, 2) for k in katlar]
+    elif asama == "t2":
+        j = [transfer_isi(e, "C", ek, n, 0, k, epoch) for n in (1, 3, 5) for k in katlar for e, ek in C_VARYANTLARI]
+    elif asama == "t3":
+        j = [transfer_isi("A-ref", "A", [], 1, t, k, epoch) for t in (0, 1, 2) for k in katlar]
+        j += [transfer_isi("C-ref", "C", [], 1, t, k, epoch) for t in (1, 2) for k in katlar]
+        v = c_kazanani(rs)
+        if v:
+            ek = dict(C_VARYANTLARI)[v]
+            j += [transfer_isi(v, "C", ek, 1, t, k, epoch) for t in (1, 2) for k in katlar]
+    return j
+
+
+def kos(is_id, komut) -> tuple:
+    GUNLUK.mkdir(parents=True, exist_ok=True)
+    t0 = time.time()
+    with open(GUNLUK / f"{is_id}.log", "w", encoding="utf-8") as g:
+        ortam = {**os.environ, "PYTHONIOENCODING": "utf-8"}   # günlük dosyası UTF-8 (Windows'ta cp1254 olmasın)
+        kod = subprocess.run(komut, stdout=g, stderr=subprocess.STDOUT, cwd=KOK, env=ortam).returncode
+    durum = "tamam" if kod == 0 and (CIKTI / f"{is_id}.csv").exists() else f"HATA ({kod})"
+    print(f"{time.strftime('%H:%M:%S')} {is_id}: {durum}, {time.time() - t0:.0f} s", flush=True)
+    return is_id, kod
+
+
+# ---------------------------------------------------------------- özet
+def ozet(rs):
+    if not rs:
+        raise SystemExit(f"{CIKTI} altında sonuç yok")
+    alanlar = list(dict.fromkeys(k for r in rs for k in r))
+    with open(BIRLESIK, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=alanlar)
+        w.writeheader()
+        w.writerows(rs)
+    ort = lambda d: f"{np.mean(list(d.values())):.3f}" if d else "—"
+    gpular = sorted({r.get("gpu", "?") for r in rs})
+    if len(gpular) > 1:   # aynı ortam kuralı (plan): farklı GPU'daki koşular kıyaslanmamalı
+        print(f"**UYARI: sonuçlar birden çok GPU türünden: {gpular}**\n")
+
+    print(f"## Aşama 1–2 (A, tohum 0; seçim doğrulama ADE'siyle, eşik ≥{ESIK_M} m ve ≥{ESIK_KAT}/7 kat)\n")
+    print("| Aday | Kat | Doğrulama ADE | Fark (ref) | İyi kat | Geçer | Test ADE |")
+    print("|---|---|---|---|---|---|---|")
+    ref = tablo(rs, REF)
+    b = asama2_adayi(rs)
+    for e in [a[0] for a in ADAYLAR_1] + ([b[0]] if b else []):
+        v = tablo(rs, e)
+        fark, iyi, n = kiyasla(v, ref)
+        print(f"| {e} | {len(v)} | {ort(v)} | {fark:+.3f} | {iyi}/{n} | {'✓' if gecer(fark, iyi, n) else ''} | "
+              f"{ort(tablo(rs, e, alan='ADE'))} |")
+    e, d = kazanan(rs)
+    print(f"\nKazanan: **{e}** {d or '(varsayılan korunur)'}\n")
+
+    print("## Aşama 3 (kazanan, 3 tohum; tohum başına 7 kat ortalaması → ortalama ± std)\n")
+    print("| Kurulum | Tohum | Test ADE | Test FDE | Doğrulama ADE |")
+    print("|---|---|---|---|---|")
+    for kurulum in ("A", "B"):
+        tohumlar = [t for t in (0, 1, 2) if len(tablo(rs, e, kurulum, t)) == 7]
+        if not tohumlar:
+            continue
+        m = lambda alan: [np.mean(list(tablo(rs, e, kurulum, t, alan).values())) for t in tohumlar]
+        f = lambda v: f"{np.mean(v):.2f} ± {np.std(v):.2f}"
+        print(f"| {kurulum} | {','.join(map(str, tohumlar))} | {f(m('ADE'))} | {f(m('FDE'))} | {f(m('dogrulama_ADE'))} |")
+
+    print("\n## Transfer (Bölüm 2–3; A, 7 kat ortalaması)\n")
+    print("| Etiket | n | Tohum | Kat | Doğrulama ADE | Test ADE | Fark (C-ref, test) |")
+    print("|---|---|---|---|---|---|---|")
+    etiketler = list(dict.fromkeys(r["etiket"] for r in rs if r["is"].startswith("tf_")))
+    for et in etiketler:
+        for n in (1, 3, 5):
+            for t in (0, 1, 2):
+                v = tablo(rs, et, tohum=t, n=n)
+                if not v:
+                    continue
+                test = tablo(rs, et, tohum=t, n=n, alan="ADE")
+                fark, iyi, k = kiyasla(test, tablo(rs, "C-ref", tohum=t, n=n, alan="ADE"))
+                fs = f"{fark:+.3f} ({iyi}/{k})" if et != "C-ref" and k else ""
+                print(f"| {et} | {n} | {t} | {len(v)} | {ort(v)} | {ort(test)} | {fs} |")
+    print(f"\nBölüm 2 kazananı (doğrulama, 21 çift): {c_kazanani(rs) or 'yok (C-ref korunur)'}")
+    print(f"Birleşik CSV: {BIRLESIK}")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3"])
+    p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
+    p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
+    p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")
+    p.add_argument("--epoch", type=int, default=None, help="epoch sınırını ez (yalnız duman testi)")
+    p.add_argument("--liste", action="store_true", help="işleri listele, koşma")
+    p.add_argument("--ozet", action="store_true")
+    a = p.parse_args()
+    CIKTI.mkdir(parents=True, exist_ok=True)
+    if a.ozet:
+        return ozet(satirlar())
+    if not a.asama:
+        raise SystemExit("--asama ya da --ozet gerekli")
+    katlar = MACLAR if a.kat == "hepsi" else [a.kat]
+    hepsi = isler(a.asama, satirlar(), katlar, a.epoch)
+    bekleyen = [(i, k) for i, k in hepsi if not (CIKTI / f"{i}.csv").exists()]
+    print(f"Aşama {a.asama}: {len(hepsi)} iş, {len(hepsi) - len(bekleyen)} bitmiş, {len(bekleyen)} bekliyor"
+          + (f", ilk {a.sinir} koşulacak" if a.sinir else "") + f" | paralel {a.paralel}", flush=True)
+    bekleyen = bekleyen[:a.sinir]
+    if a.liste:
+        for i, k in bekleyen:
+            print(i, " ".join(k[1:]))
+        return
+    with ThreadPoolExecutor(max_workers=a.paralel) as ex:
+        sonuc = list(ex.map(lambda x: kos(*x), bekleyen))
+    hatali = [i for i, kod in sonuc if kod != 0]
+    if hatali:
+        raise SystemExit(f"{len(hatali)} iş hatalı (günlük: {GUNLUK}): {hatali}")
+
+
+if __name__ == "__main__":
+    main()

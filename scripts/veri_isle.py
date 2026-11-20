@@ -5,6 +5,7 @@ Kullanım:
     .venv/Scripts/python scripts/veri_isle.py J03WMX
     .venv/Scripts/python scripts/veri_isle.py --kaynak pff        # PFF, 64 maç (6 süreç paralel)
     .venv/Scripts/python scripts/veri_isle.py --kaynak pff 3840
+    .venv/Scripts/python scripts/veri_isle.py --kaynak metrica    # Metrica 3 maç (yalnız sıfır atış testi)
 """
 import argparse
 import json
@@ -14,11 +15,11 @@ from pathlib import Path
 
 import numpy as np
 
-from ghostdef.data import idsse, pff
+from ghostdef.data import idsse, metrica, pff
 from ghostdef.data.ortak_format import kontrol, ortak_formata, segmentler, yeniden_ornekle
 
 KOK = Path(__file__).resolve().parents[1] / "data" / "processed"
-KAYNAKLAR = {"idsse": idsse, "pff": pff}
+KAYNAKLAR = {"idsse": idsse, "pff": pff, "metrica": metrica}
 
 
 def isle(kaynak: str, mac_id: str) -> dict:
@@ -33,7 +34,9 @@ def isle(kaynak: str, mac_id: str) -> dict:
              "donemler": sorted(int(p) for p in np.unique(ham.period)),
              "top_z_var": bool(np.isfinite(ham.top[:, 2]).any()),
              "top_z_maks": float(np.nanmax(ham.top[:, 2])),
-             **kontrol(of), "sure_s": round(time.time() - t0, 1)}
+             **kontrol(of),
+             **(KAYNAKLAR[kaynak].ek_kontrol(ham) if hasattr(KAYNAKLAR[kaynak], "ek_kontrol") else {}),
+             "sure_s": round(time.time() - t0, 1)}
     print(json.dumps(rapor, ensure_ascii=False), flush=True)
     return rapor
 
@@ -41,6 +44,8 @@ def isle(kaynak: str, mac_id: str) -> dict:
 def mevcut_maclar(kaynak: str) -> list[str]:
     if kaynak == "pff":
         return pff.maclar()
+    if kaynak == "metrica":
+        return metrica.MACLAR
     return [m for m in idsse.MACLAR if any(idsse.KOK.glob(f"DFL_04_03*{m}.xml"))]
 
 

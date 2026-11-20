@@ -2,6 +2,11 @@
 
 Kullanım:
     .venv/Scripts/python scripts/sonuc_tablosu.py            # IDSSE
+    .venv/Scripts/python scripts/sonuc_tablosu.py metrica    # sıfır atış (kat modeli × Metrica maçı)
+
+`kat_modeli` sütunu olan satırlarda (sıfır atış) önce her kat modelinin maçları pencere sayısıyla ağırlıklı
+birleştirilir, sonra kat modelleri arasında ortalama ± std alınır. Sütun yoksa kat modeli = test maçı
+(IDSSE: kat başına tek satır, davranış değişmez).
 """
 import csv
 import sys
@@ -29,6 +34,16 @@ def ms(degerler):
     return f"{v.mean():.2f} ± {v.std():.2f}" if len(v) else "—"
 
 
+def kat_ortalamalari(s: list, alan: str) -> list:
+    """Kat modeli başına, maçların pencere ağırlıklı ortalaması."""
+    gruplar = {}
+    for r in s:
+        if r[alan] in ("", "nan"):
+            continue
+        gruplar.setdefault(r.get("kat_modeli") or r["test_mac"], []).append((float(r[alan]), float(r["pencere"])))
+    return [np.average([d for d, _ in g], weights=[w for _, w in g]) for g in gruplar.values()]
+
+
 def main(veri: str = "idsse"):
     satirlar = oku(veri)
     if not satirlar:
@@ -36,21 +51,25 @@ def main(veri: str = "idsse"):
     gruplar = list(dict.fromkeys((r["model"], r["kurulum"]) for r in satirlar))
     maclar = list(dict.fromkeys(r["test_mac"] for r in satirlar))
 
-    print(f"Özet ({len(maclar)} kat, ortalama ± std, metre; ADE/FDE son 3 s):\n")
+    print(f"Özet (kat modelleri arası ortalama ± std, metre; ADE/FDE son 3 s):\n")
     print("| Model | Kurulum | Kat | ADE | FDE | ADE (tam pencere) |")
     print("|---|---|---|---|---|---|")
     for model, kurulum in gruplar:
         s = [r for r in satirlar if r["model"] == model and r["kurulum"] == kurulum]
-        print(f"| {model} | {kurulum} | {len(s)} | {ms(r['ADE'] for r in s)} | "
-              f"{ms(r['FDE'] for r in s)} | {ms(r['ADE_tam'] for r in s)} |")
+        ade = kat_ortalamalari(s, "ADE")
+        print(f"| {model} | {kurulum} | {len(ade)} | {ms(ade)} | {ms(kat_ortalamalari(s, 'FDE'))} | "
+              f"{ms(kat_ortalamalari(s, 'ADE_tam'))} |")
 
-    print("\nKat başına ADE (m):\n")
+    print("\nTest maçı başına ADE (m; birden çok kat modeli varsa ortalaması):\n")
     print("| Model | Kurulum | " + " | ".join(maclar) + " |")
     print("|---|---|" + "---|" * len(maclar))
     for model, kurulum in gruplar:
-        d = {r["test_mac"]: float(r["ADE"]) for r in satirlar
-             if r["model"] == model and r["kurulum"] == kurulum}
-        print(f"| {model} | {kurulum} | " + " | ".join(f"{d[m]:.2f}" if m in d else "—" for m in maclar) + " |")
+        d = {}
+        for r in satirlar:
+            if r["model"] == model and r["kurulum"] == kurulum:
+                d.setdefault(r["test_mac"], []).append(float(r["ADE"]))
+        print(f"| {model} | {kurulum} | " + " | ".join(f"{np.mean(d[m]):.2f}" if m in d else "—" for m in maclar)
+              + " |")
 
 
 if __name__ == "__main__":

@@ -149,7 +149,7 @@ Japonya #4 Itakura cezalı, #11 Kubo oynamadı) → kimlik kurtarılamıyor. **K
 dışlanır** (`pff.TAKIM_TERS_DONEMLER`); iki maç yeniden işlendi. PFF toplamı 3567,1 → **3533,9 dk**, segment
 17 253 → **17 051**. Okuyucu artık kaleci yönü meta ile çelişirse uyarı veriyor.
 
-## Metrica örnek verisi — incelendi 2026-11-04 (işlenmedi)
+## Metrica örnek verisi — incelendi 2026-11-04, işlendi 2026-11-20 (yalnız sıfır atış testi)
 
 **Kaynak:** github.com/metrica-sports/sample-data → `data/raw/metrica/` (175 MB). Lisans dosyası yok; README:
 "sorumlu kullan, herkese açık kullanımda kaynağı belirt". Takım/oyuncu/lig anonim.
@@ -162,6 +162,22 @@ dışlanır** (`pff.TAKIM_TERS_DONEMLER`); iki maç yeniden işlendi. PFF toplam
 - **Top z YOK**, top durum (oyunda/ölü) YOK (Oyun 3'te `ball_state` boş) → ölü top olaydan (BALL OUT, SET
   PIECE) çıkarılmalı. Top olan kare %59–68. Pozisyon kodu yok → yalnız şablon yuvaları (kaleci konumdan).
 - Olay: 1745–1935/maç (PASS, RECOVERY, BALL LOST, CHALLENGE, SET PIECE, SHOT…), tracking ile senkron.
+
+**Okuyucu (`ghostdef.data.metrica`, plan `docs/plans/2026-11-20-metrica-sifir-atis.md`):** maçlar `metrica_1..3`.
+Oyun 1–2 CSV'si pandas ile (kloppy'nin CSV okuyucusu y'yi kendisi çeviriyor, EPTS okuyucusu çevirmiyor → iki yol aynı
+ham koordinatta tutulsun diye), Oyun 3 kloppy EPTS. Ham (0,0) sol üst, y aşağı → `y = (1 − y) × 68`. Yön kontrolü:
+savunmanın en ileri oyuncusu medyan x 96–99 m, hücumun en geri oyuncusu 9–16 m (IDSSE 91–92 / 14–16) → doğru.
+- **Ölü top (olaydan):** dönem başı → ilk SET PIECE; BALL OUT bitişi, gol olan SHOT bitişi ve FAULT RECEIVED
+  başlangıcı → sonraki SET PIECE. Ayrıca top NaN ise segment dışı (ortak format). Planda yalnız BALL OUT vardı;
+  faul ve gol eklendi (aynı kuralın doğal uzantısı). Kural uyumu: top NaN iken olay "ölü" %69–81, olay "ölü" iken
+  top NaN %78–90 → iki kural tam örtüşmüyor (top canlı oyunda da kayboluyor); segment ikisini birden ister, temkinli.
+- **Sahiplik (olaydan):** son PASS/CARRY/SHOT/RECOVERY/SET PIECE'in takımı; BALL LOST/CHALLENGE değiştirmez;
+  dönem başında sıfırlanır. Belirsiz kare %0,1–0,5.
+- Pozisyon kodu hepsinde "?" (Oyun 3'te kloppy GK veriyor ama üç maç aynı kuralla olsun diye kullanılmadı).
+- Oyun 3: 35 farklı oyuncu ama her karede takım başına tam 11 (çok değişiklikli demo maçı).
+- **İşlenmiş:** `data/processed/metrica/*.npz`: 255 / 230 / 267 segment, 49 / 51 / 59 dk, ortalama segment 11,6–13,3 s
+  (IDSSE 7,7–12,0 s; olaydan sahiplik daha az kesiyor olabilir), hız p99,9 8,1–8,3 m/s. Mini harita
+  `outputs/mini_harita/metrica_1_seg184.gif`.
 
 ## StatsBomb Open Data 360 — incelendi 2026-11-04, işlendi 2026-11-05
 

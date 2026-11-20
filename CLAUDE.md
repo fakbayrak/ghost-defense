@@ -117,8 +117,14 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `docs/plans/2026-11-19-transfer-hayalet-harita.md`): ortak PFF şablonu, IDSSE eğitim maçı 1/3/5. ADE (5 maç) A 5,70 · B 6,01 ·
   C 5,54 · D 5,47; C − A = −0,34/−0,26/−0,16 m (1/3/5 maç, her biri 7/7 katta) → AS2 olumlu, fayda az veride büyük.
   **Mini harita hayalet katmanı** (`scripts/hayalet_harita.py`). Ayrıntı `docs/deney_notlari.md`.
-- Sırada: CVAE (8–9. hafta), Metrica sıfır atış (P3). Ayar turu adayları: Transformer boyut/dropout/lr (3 tohum), C'de daha
-  düşük lr / katman dondurma, 1 maçlık transfer koşularına 3 tohum.
+- Bitti (2026-11-20): **Metrica sıfır atış (P3)** (`ghostdef.data.metrica`, `scripts/sifir_atis.py`; plan
+  `docs/plans/2026-11-20-metrica-sifir-atis.md`): Metrica'da düşüş yok (baseline'lar dahil hepsi daha düşük hata → Metrica
+  daha kolay), sıralama korunuyor (A: D 5,14 < C5 5,22 < Transformer 5,39), top z etkisi ≤0,01 m. `sonuc_tablosu.py metrica`.
+- Sürüyor: **Transformer ayar turu Colab'da** (plan `docs/plans/2026-11-20-transformer-ayar-turu.md`): `scripts/ayar_turu.py`
+  (iş başına CSV `outputs/sonuclar/ayar/`, `--paralel`, `--ozet`; seçim yalnız doğrulama ADE'si), defter
+  `notebooks/colab_ayar.ipynb`, veri zip'i `outputs/colab/ghostdef_veri.zip` → Drive `MyDrive/ghost-defense/`. Kıyaslanan
+  koşular aynı GPU türünde; yerelde paralel koşma (8 GB taşıyor).
+- Sırada: CVAE (8–9. hafta).
 
 ## Bekleyen işler
-- Metrica / StatsBomb planı (`docs/plans/2026-11-05-metrica-statsbomb.md`): P1, P2 bitti; P3 (Metrica sıfır atış) 7–8. hafta.
+- Ayar turu Colab koşuları (aşama 1 → 2 + t2 → 3 + t3), sonuçların yerele alınması ve deney notları.

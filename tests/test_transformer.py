@@ -117,3 +117,18 @@ def test_egitim_kaybi_duser_ve_kayit_yuklenir(tmp_path):
     kaydet(tmp_path / "m.pt", m, ayar)
     m2, _ = yukle(tmp_path / "m.pt", HayaletTransformer)
     assert torch.allclose(tahmin_et(m, dog), tahmin_et(m2, dog))
+
+
+def test_dondur_donuk_parametreler_degismez():
+    from ghostdef.modeller.transformer import dondur
+    m = model().train()
+    adlar = dondur(m, blok=1)
+    assert any(a.startswith("zaman.0") for a in adlar) and not any(a.startswith("zaman.1") for a in adlar)
+    once = {n: p.detach().clone() for n, p in m.named_parameters()}
+    y = sentetik_yigin()
+    ayar = EgitimAyari(lr=1e-2, batch=4, epoch=2, sabir=5)
+    egit(m, y, y, ayar)
+    for n, p in m.named_parameters():
+        if n in adlar:
+            assert torch.equal(p, once[n]), n
+    assert not torch.equal(m.cikis.weight, once["cikis.weight"])

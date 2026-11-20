@@ -141,3 +141,16 @@ class HayaletTransformer(nn.Module):
         H = g.shape[1]
         gelecek = SabitHiz().tahmin(yigin)[:, 0, H:] + denormalize(y[:, H:])
         return torch.cat([g, gelecek], dim=1)[:, None]
+
+
+def dondur(model: HayaletTransformer, blok: int = 2) -> list:
+    """İnce ayar için girdi/ajan/kare gömmelerini ve ilk `blok` bloğu (zaman + sosyal katman) dondurur.
+
+    Donuk parametrelerin gradyanı oluşmaz → AdamW onları (ağırlık azaltma dahil) hiç güncellemez.
+    Dönüş: dondurulan parametre adları."""
+    donuk = [model.girdi, model.ajan, model.kare, *model.zaman[:blok], *model.sosyal[:blok]]
+    adlar = {id(p) for m in donuk for p in m.parameters()}
+    for p in model.parameters():
+        if id(p) in adlar:
+            p.requires_grad_(False)
+    return [n for n, p in model.named_parameters() if not p.requires_grad]
