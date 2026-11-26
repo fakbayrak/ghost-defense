@@ -13,6 +13,8 @@ Kullanım:
     python scripts/ayar_turu.py --asama 3 --paralel 3     # kazanan: A tohum 1–2, B tohum 0–2
     python scripts/ayar_turu.py --asama t2 --paralel 3    # Bölüm 2: C-ref / C-lr3e-5 / C-dondur × n 1/3/5
     python scripts/ayar_turu.py --asama t3 --paralel 3    # Bölüm 3: A-ref1, C-ref1 (+ kazanan varyant) tohum 0–2
+    python scripts/ayar_turu.py --asama b --paralel 3     # B denetimi: varsayılan B tohum 0 (kazanan A'da seçildi)
+    python scripts/ayar_turu.py --asama b3 --paralel 3    # B'de varsayılan geçerse onun tohum 1–2'si
     python scripts/ayar_turu.py --ozet                    # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -121,6 +123,16 @@ def kazanan(rs):
     return min(adaylar, key=lambda a: np.mean(list(tablo(rs, a[0]).values())))
 
 
+def b_secimi(rs):
+    """B denetimi (2026-11-26 sapması): kazanan A'da seçildi; B'de varsayılan, kazanandan doğrulamada aynı eşikle
+    (≥ESIK_M, ≥ESIK_KAT/7, tohum 0) iyiyse B için varsayılan kullanılır. Döner (etiket, değişiklik)."""
+    e, d = kazanan(rs)
+    if e == REF:
+        return e, d
+    fark, iyi, n = kiyasla(tablo(rs, REF, "B"), tablo(rs, e, "B"))
+    return (REF, {}) if gecer(fark, iyi, n) else (e, d)
+
+
 def c_kazanani(rs):
     """Bölüm 2: C-ref'e göre n 1/3/5 × 7 kat (21 çift) birlikte; eşik ≥15/21 kat ve ≥0,05 m. Yoksa None."""
     en_iyi = None
@@ -163,7 +175,7 @@ def eksik(on_asama: str, rs) -> list:
 
 
 def isler(asama: str, rs, katlar, epoch) -> list:
-    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"]}.get(asama, [])
+    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"], "b": ["3"], "b3": ["b"]}.get(asama, [])
     for o in on:
         if eksik(o, rs):
             raise SystemExit(f"Aşama {asama} için önce aşama {o} bitmeli ({len(eksik(o, rs))} iş eksik)")
@@ -190,6 +202,14 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         if v:
             ek = dict(C_VARYANTLARI)[v]
             j += [transfer_isi(v, "C", ek, 1, t, k, epoch) for t in (1, 2) for k in katlar]
+    elif asama == "b":
+        if kazanan(rs)[0] != REF:
+            j = [transformer_isi(REF, {}, "B", 0, k, epoch) for k in katlar]
+    elif asama == "b3":
+        e, d = b_secimi(rs)
+        print(f"B seçimi: {e} {d}")
+        if e == REF and kazanan(rs)[0] != REF:
+            j = [transformer_isi(REF, {}, "B", t, k, epoch) for t in (1, 2) for k in katlar]
     return j
 
 
@@ -232,15 +252,22 @@ def ozet(rs):
     print(f"\nKazanan: **{e}** {d or '(varsayılan korunur)'}\n")
 
     print("## Aşama 3 (kazanan, 3 tohum; tohum başına 7 kat ortalaması → ortalama ± std)\n")
-    print("| Kurulum | Tohum | Test ADE | Test FDE | Doğrulama ADE |")
-    print("|---|---|---|---|---|")
-    for kurulum in ("A", "B"):
-        tohumlar = [t for t in (0, 1, 2) if len(tablo(rs, e, kurulum, t)) == 7]
+    print("| Kurulum | Aday | Tohum | Test ADE | Test FDE | Doğrulama ADE |")
+    print("|---|---|---|---|---|---|")
+    for kurulum, et in (("A", e), ("B", e), ("B", REF)):
+        if kurulum == "B" and et == REF and e == REF:
+            continue
+        tohumlar = [t for t in (0, 1, 2) if len(tablo(rs, et, kurulum, t)) == 7]
         if not tohumlar:
             continue
-        m = lambda alan: [np.mean(list(tablo(rs, e, kurulum, t, alan).values())) for t in tohumlar]
+        m = lambda alan: [np.mean(list(tablo(rs, et, kurulum, t, alan).values())) for t in tohumlar]
         f = lambda v: f"{np.mean(v):.2f} ± {np.std(v):.2f}"
-        print(f"| {kurulum} | {','.join(map(str, tohumlar))} | {f(m('ADE'))} | {f(m('FDE'))} | {f(m('dogrulama_ADE'))} |")
+        print(f"| {kurulum} | {et} | {','.join(map(str, tohumlar))} | {f(m('ADE'))} | {f(m('FDE'))} | "
+              f"{f(m('dogrulama_ADE'))} |")
+    if e != REF and tablo(rs, REF, "B"):
+        fark, iyi, n = kiyasla(tablo(rs, REF, "B"), tablo(rs, e, "B"))
+        print(f"\nB denetimi (tohum 0, doğrulama): varsayılan − {e} = {fark:+.3f} m, {iyi}/{n} katta iyi → "
+              f"B seçimi **{b_secimi(rs)[0]}**")
 
     print("\n## Transfer (Bölüm 2–3; A, 7 kat ortalaması)\n")
     print("| Etiket | n | Tohum | Kat | Doğrulama ADE | Test ADE | Fark (C-ref, test) |")
@@ -262,7 +289,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

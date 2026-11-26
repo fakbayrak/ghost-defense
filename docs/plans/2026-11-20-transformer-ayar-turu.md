@@ -108,3 +108,8 @@ yeni ayarla tekrarı; Metrica işleme (yerelde, ayrı plan).
 - Duman testi (yerel, 1 epoch): yerelde 3 paralel süreç 8 GB'yi aşıp paylaşımlı belleğe taştı (iş başına >20 dk, sırayla
   ~20 s) → Colab'da paralel sayısı defterdeki ölçüm hücresiyle seçilmeli. Duman çıktıları silindi.
 - Colab veri zip'i: `outputs/colab/ghostdef_veri.zip` (382 MB; IDSSE 7 + PFF 64 npz + `onegitim/A_esik0.pt`).
+- **Sapma (2026-11-26, B denetimi; kullanıcı onaylı):** kazanan (a3, lr 1e-4) yalnız A'da seçildi; aşama 3'te B 1,08 ± 0,00
+  m (eski yerel lr 3e-4: 0,99), en iyi epoch ~57/60 (eğitim sonunda hâlâ iniyor). Bu fark **test sonuçlarına bakılarak
+  fark edildi**; karar yine yalnız doğrulamayla: `--asama b` varsayılan B tohum 0 × 7 kat (L4); varsayılan a3'ten
+  doğrulamada ≥0,05 m ve ≥5/7 katta iyiyse `--asama b3` tohum 1–2 ve B satırı varsayılanla; değilse a3 kalır.
+  Notlarda B ayarının A'dan ayrı seçildiği ve bulgunun nasıl fark edildiği yazılır.
