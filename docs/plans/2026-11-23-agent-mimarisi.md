@@ -21,5 +21,10 @@ Yolların, test komutunun ve kuralların hiçbiri bu repoya uymuyordu.
 - Three.js oyuncu gözü görünümü başlarsa → `gorsel` agent'ı (`web/` ya da `viz/` klasörü sahipliğiyle).
 - Bir alan sürekli `deney` ile paralel yürümek zorunda kalırsa (ör. pas modeli 11. hafta) → ayrı agent.
 
+## Ek (2026-11-27): `colab` agent'ı
+- Colab koşularını Drive üzerinden **salt okuyarak** izler (biten/bekleyen, kalan süre, GPU ≠ L4, yarım iş, hata).
+  Hücre çalıştırmaz: Colab'ın API'si yok, tarayıcı otomasyonu kırılgan; çalışma zamanı türü ve compute kararı kullanıcıda.
+- Sonnet low; uzun koşuda `/loop` ile çağrılır. Plan `docs/plans/2026-11-27-l4-lstm-metrica.md` Bölüm 4.
+
 ## Doğrulama
 - Yeni oturumda agent listesinde `web`, `belge`, `deney` görünmeli (agent'lar oturum başında yüklenir).

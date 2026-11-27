@@ -8,7 +8,8 @@
 Kullanım:
     .venv/Scripts/python scripts/sifir_atis.py --veri metrica [--devam]
     .venv/Scripts/python scripts/sifir_atis.py --topz0 [--devam]
-Çıktılar: outputs/sonuclar/sifiratis_metrica.csv, outputs/sonuclar/topz0_idsse.csv
+    python scripts/sifir_atis.py --veri metrica --l4 [--devam]   # Colab: L4 modelleri, 3 tohum → *_l4.csv
+Çıktılar: outputs/sonuclar/sifiratis_metrica.csv, outputs/sonuclar/topz0_idsse.csv, sifiratis_metrica_l4.csv
           (model, kurulum, kat_modeli, test_mac, pencere, ADE, FDE, ADE_tam; anahtar satırlar üzerine yazılır).
 """
 import argparse
@@ -44,7 +45,18 @@ SINIR_AGLARI = [
     ("Transfer C (5 maç)", HayaletTransformer, "A", "transfer/C5/{kat}.pt"),
     ("Transfer D (5 maç)", HayaletTransformer, "A", "transfer/D5/{kat}.pt"),
 ]
-TOPZ0_MODELLERI = {"Transformer (şablon)", "Transfer B (yalnız PFF)", "Transfer C (5 maç)", "Transfer D (5 maç)"}
+# --l4: Colab L4'te eğitilen 3 tohumlu modeller (ayar turu + plan 2026-11-27-l4-lstm-metrica.md); tohum model adında
+L4_AGLARI = [
+    (f"{ad} · t{t}", sinif, kurulum, f"ayar/{klasor}/t{t}/{kurulum}/{{kat}}.pt")
+    for t in (0, 1, 2)
+    for ad, sinif, kurulum, klasor in [
+        ("LSTM (şablon, L4)", RolLSTM, "A", "lstm"),
+        ("LSTM (şablon, L4)", RolLSTM, "B", "lstm"),
+        ("Transformer (şablon, L4, lr 1e-4)", HayaletTransformer, "A", "a3_lr1e-4"),
+        ("Transformer (şablon, L4, lr 3e-4)", HayaletTransformer, "B", "a0_varsayilan"),
+    ]
+]
+TOPZ0_MODELLERI ={"Transformer (şablon)", "Transfer B (yalnız PFF)", "Transfer C (5 maç)", "Transfer D (5 maç)"}
 BASELINE = [("Topa göre rol ort. (şablon)", TopaGoreRolOrtalamasi, "A/B"), ("Sabit hız (şablon)", SabitHiz, "B")]
 ANAHTAR = ("model", "kurulum", "kat_modeli", "test_mac")
 
@@ -67,8 +79,8 @@ def satir(model, kurulum, kat_modeli, test_mac, n, g, tam):
             "ADE": g["ADE"], "FDE": g["FDE"], "ADE_tam": tam.get("ADE", np.nan)}
 
 
-def sinir_aglari(veri, ek, katlar, bitmis, cihaz):
-    for ad, sinif, kurulum, yol in SINIR_AGLARI:
+def sinir_aglari(veri, ek, katlar, bitmis, cihaz, aglar=SINIR_AGLARI):
+    for ad, sinif, kurulum, yol in aglar:
         if veri == "topz0" and ad not in TOPZ0_MODELLERI:
             continue
         for kat in katlar:
@@ -129,9 +141,13 @@ def main():
     g.add_argument("--veri", choices=["metrica"])
     g.add_argument("--topz0", action="store_true")
     p.add_argument("--devam", action="store_true", help="CSV'de olan satırları atla")
+    p.add_argument("--l4", action="store_true", help="yalnız Colab L4 modelleri (3 tohum), baseline'sız → *_l4.csv")
     a = p.parse_args()
     veri = "topz0" if a.topz0 else a.veri
-    yol = KOK / "sonuclar" / ("topz0_idsse.csv" if a.topz0 else "sifiratis_metrica.csv")
+    if a.l4 and veri != "metrica":
+        raise SystemExit("--l4 yalnız --veri metrica ile")
+    yol = KOK / "sonuclar" / ("topz0_idsse.csv" if a.topz0 else
+                              "sifiratis_metrica_l4.csv" if a.l4 else "sifiratis_metrica.csv")
     ek = " · top z=0" if a.topz0 else ""
     bitmis = set()
     if a.devam and yol.exists():
@@ -141,8 +157,8 @@ def main():
     katlar = mac_disari_katlar(MACLAR)
     print(f"Cihaz {cihaz} | veri {veri}", flush=True)
     yeni = []
-    kaynaklar = [sinir_aglari(veri, ek, katlar, bitmis, cihaz)]
-    if veri == "metrica":
+    kaynaklar = [sinir_aglari(veri, ek, katlar, bitmis, cihaz, L4_AGLARI if a.l4 else SINIR_AGLARI)]
+    if veri == "metrica" and not a.l4:
         kaynaklar.insert(0, baselinelar(katlar, bitmis))
     for kaynak in kaynaklar:
         for r in kaynak:

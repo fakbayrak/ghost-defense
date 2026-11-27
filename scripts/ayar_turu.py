@@ -15,6 +15,7 @@ Kullanım:
     python scripts/ayar_turu.py --asama t3 --paralel 3    # Bölüm 3: A-ref1, C-ref1 (+ kazanan varyant) tohum 0–2
     python scripts/ayar_turu.py --asama b --paralel 3     # B denetimi: varsayılan B tohum 0 (kazanan A'da seçildi)
     python scripts/ayar_turu.py --asama b3 --paralel 3    # B'de varsayılan geçerse onun tohum 1–2'si
+    python scripts/ayar_turu.py --asama l --paralel 3     # LSTM (şablon) A/B tohum 0–2, ilk koşu ayarları (L4 kıyası)
     python scripts/ayar_turu.py --ozet                    # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -169,6 +170,17 @@ def transfer_isi(etiket, kosul, ek, n, tohum, kat, epoch):
     return is_id, k + (["--epoch", str(epoch)] if epoch else [])
 
 
+LSTM_ETIKET = "lstm"
+
+
+def lstm_isi(kurulum, tohum, kat, epoch):
+    is_id = f"ls_{LSTM_ETIKET}_{kurulum}_t{tohum}_{kat}"
+    k = [sys.executable, str(KOK / "scripts" / "lstm_egit.py"), "--sablon", "--kurulum", kurulum, "--kat", kat,
+         "--tohum", str(tohum), "--etiket", LSTM_ETIKET, "--cikti", str(CIKTI / f"{is_id}.csv"),
+         "--model-klasor", f"ayar/{LSTM_ETIKET}/t{tohum}"]
+    return is_id, k + (["--epoch", str(epoch)] if epoch else [])
+
+
 def eksik(on_asama: str, rs) -> list:
     """Önceki aşamanın (7 katın tamamıyla) CSV'si olmayan işleri; karar bunlar bitmeden verilmez."""
     return [i for i, _ in isler(on_asama, rs, MACLAR, None) if not (CIKTI / f"{i}.csv").exists()]
@@ -210,6 +222,8 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         print(f"B seçimi: {e} {d}")
         if e == REF and kazanan(rs)[0] != REF:
             j = [transformer_isi(REF, {}, "B", t, k, epoch) for t in (1, 2) for k in katlar]
+    elif asama == "l":
+        j = [lstm_isi(kur, t, k, epoch) for t in (0, 1, 2) for kur in ("A", "B") for k in katlar]
     return j
 
 
@@ -254,7 +268,7 @@ def ozet(rs):
     print("## Aşama 3 (kazanan, 3 tohum; tohum başına 7 kat ortalaması → ortalama ± std)\n")
     print("| Kurulum | Aday | Tohum | Test ADE | Test FDE | Doğrulama ADE |")
     print("|---|---|---|---|---|---|")
-    for kurulum, et in (("A", e), ("B", e), ("B", REF)):
+    for kurulum, et in (("A", e), ("B", e), ("B", REF), ("A", LSTM_ETIKET), ("B", LSTM_ETIKET)):
         if kurulum == "B" and et == REF and e == REF:
             continue
         tohumlar = [t for t in (0, 1, 2) if len(tablo(rs, et, kurulum, t)) == 7]
@@ -289,7 +303,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")
