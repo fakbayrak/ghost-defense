@@ -124,10 +124,13 @@ class HayaletTransformer(nn.Module):
         izin = izin | torch.eye(N_AJAN, dtype=torch.bool, device=mask.device)[None]
         return izin[:, None]
 
-    def forward(self, yigin) -> torch.Tensor:
+    def forward(self, yigin, ek=None) -> torch.Tensor:
+        """`ek` [B,d]: her jetona eklenen koşul (CVAE'nin z gömmesi); deterministik modelde yok."""
         oz = jeton_ozellikleri(yigin, self.kurulum)              # [B,L,23,5]
         B, L, N, _ = oz.shape
         x = self.girdi(oz) + self.ajan.weight[None, None] + self.kare.weight[:L, None][None]
+        if ek is not None:
+            x = x + ek[:, None, None]
         d = x.shape[-1]
         izin = self.sosyal_izin(yigin)
         for zaman, sosyal in zip(self.zaman, self.sosyal):

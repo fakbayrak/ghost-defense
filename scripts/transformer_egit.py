@@ -22,6 +22,7 @@ from ghostdef.data.idsse import MACLAR
 from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
 from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet
+from ghostdef.modeller.cvae import HayaletCVAE
 from ghostdef.modeller.transformer import HayaletTransformer
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
@@ -39,7 +40,8 @@ def gpu_adi(cihaz) -> str:
     return torch.cuda.get_device_name() if str(cihaz).startswith("cuda") else "cpu"
 
 
-def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_ayar=None, etiket=""):
+def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_ayar=None, etiket="",
+             sinif=HayaletTransformer):
     sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
     yiginlar = {}
     for ad, maclar, adim in [("egitim", kat["egitim"], 5), ("dogrulama", kat["dogrulama"], 10),
@@ -52,7 +54,7 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
     hedef_klasor = KOK / "modeller" / klasor_adi / kurulum
     t0 = time.time()
     torch.manual_seed(ayar.tohum)
-    model = HayaletTransformer(kurulum, kare=L, savunma_etkilesim=etkilesim, **(model_ayar or {})).to(cihaz)
+    model = sinif(kurulum, kare=L, savunma_etkilesim=etkilesim, **(model_ayar or {})).to(cihaz)
     model, gunluk, en_iyi_ep = egit(model, yiginlar["egitim"], yiginlar["dogrulama"], ayar,
                                     gunluk_yolu=hedef_klasor / f"{test_mac}_gunluk.csv")
     ek = {"kat": kat, "sablon": {"hucum": sab.hucum.tolist(), "savunma": sab.savunma.tolist()}}
@@ -62,11 +64,15 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
     sure = time.time() - t0
     print(f"{kurulum} {test_mac}: ADE {g['ADE']:.2f} FDE {g['FDE']:.2f} | en iyi epoch {en_iyi_ep}"
           f"/{len(gunluk)} | {sure:.0f} s", flush=True)
-    return {"model": model_adi, "kurulum": kurulum, "test_mac": test_mac,
-            "pencere": len(yiginlar["test"]["top"]), "ADE": g["ADE"], "FDE": g["FDE"],
-            "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure),
-            "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
-            "gpu": gpu_adi(cihaz), "torch": torch.__version__}
+    r = {"model": model_adi, "kurulum": kurulum, "test_mac": test_mac,
+         "pencere": len(yiginlar["test"]["top"]), "ADE": g["ADE"], "FDE": g["FDE"],
+         "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure),
+         "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
+         "gpu": gpu_adi(cihaz), "torch": torch.__version__}
+    if sinif is not HayaletTransformer:   # üretken: K örnek metrikleri + seçim günlüğü
+        r.update({k: g[k] for k in ("minADE", "minSADE", "minSFDE", "ortADE", "APD")},
+                 **{k: gunluk[en_iyi_ep][k] for k in ("dogrulama_minSADE", "dogrulama_ortADE", "kl")})
+    return r
 
 
 def _anahtar(r):
@@ -107,9 +113,17 @@ def main():
     p.add_argument("--etiket", default="", help="model adına eklenir (ayar turu adayı)")
     p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
     p.add_argument("--model-klasor", default=None, help="outputs/modeller altındaki klasör")
+    # CVAE (plan 2026-11-27-cvae.md): seçim doğrulama minSADE_K
+    p.add_argument("--cvae", action="store_true")
+    p.add_argument("--z", type=int, default=32)
+    p.add_argument("--beta", type=float, default=1.0)
+    p.add_argument("--kl-esik", type=float, default=0.0, help="KL tabanı (nat, sahne başına toplam)")
+    p.add_argument("--K", type=int, default=20, help="çıkarımda örnek sayısı")
     a = p.parse_args()
     if a.etkilesimsiz:
         model_adi, klasor_adi = "Transformer (etkileşimsiz, şablon)", "transformer_etkilesimsiz"
+    elif a.cvae:
+        model_adi, klasor_adi = "CVAE (şablon)", "cvae"
     else:
         model_adi, klasor_adi = "Transformer (şablon)", "transformer"
     if a.etiket:
@@ -117,6 +131,10 @@ def main():
     if a.model_klasor:
         klasor_adi = a.model_klasor
     model_ayar = dict(d=a.d, ff=a.ff, blok=a.blok, dropout=a.dropout)
+    sinif = HayaletTransformer
+    if a.cvae:
+        sinif = HayaletCVAE
+        model_ayar.update(z=a.z, beta=a.beta, kl_esik=a.kl_esik, K=a.K)
     bitmis = set()
     if a.devam and a.cikti.exists():
         with open(a.cikti, encoding="utf-8") as f:
@@ -135,8 +153,10 @@ def main():
                 print(f"{kurulum} {kat['test'][0]}: zaten var, atlandı")
                 continue
             ayar = varsayilan_ayar(a.epoch, a.lr, a.wd, a.batch, not a.fp32, a.tohum)
+            if a.cvae:
+                ayar.secim_metrik = "minSADE"
             yeni.append(calistir(kat, kurulum, ayar, cihaz, not a.etkilesimsiz, model_adi, klasor_adi,
-                                 model_ayar, a.etiket))
+                                 model_ayar, a.etiket, sinif))
             sonuclari_yaz(yeni, a.cikti)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın
     print(f"CSV: {a.cikti}")
 

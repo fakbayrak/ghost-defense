@@ -16,6 +16,8 @@ Kullanım:
     python scripts/ayar_turu.py --asama b --paralel 3     # B denetimi: varsayılan B tohum 0 (kazanan A'da seçildi)
     python scripts/ayar_turu.py --asama b3 --paralel 3    # B'de varsayılan geçerse onun tohum 1–2'si
     python scripts/ayar_turu.py --asama l --paralel 3     # LSTM (şablon) A/B tohum 0–2, ilk koşu ayarları (L4 kıyası)
+    python scripts/ayar_turu.py --asama c1 --paralel 3    # CVAE β × KL eşiği, A tohum 0 (plan 2026-11-27-cvae.md)
+    python scripts/ayar_turu.py --asama c3 --paralel 3    # CVAE kazananı: A tohum 1–2, B tohum 0–2
     python scripts/ayar_turu.py --ozet                    # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -134,6 +136,24 @@ def b_secimi(rs):
     return (REF, {}) if gecer(fark, iyi, n) else (e, d)
 
 
+# CVAE (plan 2026-11-27-cvae.md): A lr 1e-4 (a3), B varsayılan lr 3e-4 (B denetimi)
+CVAE_ADAYLARI = [(f"cv_b{b}_e{e}", {"cvae": True, "beta": b, "kl-esik": e}) for b in (0.5, 1) for e in (0, 2)]
+CVAE_LR = {"A": {"lr": 1e-4}, "B": {}}
+CVAE_ORT_PAYI = 0.05
+
+
+def cvae_kazanani(rs):
+    """Doğrulama minSADE'si en düşük aday; koşul: doğrulama ortADE ≤ Transformer (a3, A, t0) doğrulama ADE + pay
+    (7 kat ortalaması). Döner (etiket, değişiklik) ya da None."""
+    tr = tablo(rs, kazanan(rs)[0])
+    gecen = []
+    for e, d in CVAE_ADAYLARI:
+        sade, ort = tablo(rs, e, alan="dogrulama_minSADE"), tablo(rs, e, alan="dogrulama_ortADE")
+        if len(sade) == 7 and np.mean(list(ort.values())) <= np.mean(list(tr.values())) + CVAE_ORT_PAYI:
+            gecen.append((np.mean(list(sade.values())), e, d))
+    return min(gecen)[1:] if gecen else None
+
+
 def c_kazanani(rs):
     """Bölüm 2: C-ref'e göre n 1/3/5 × 7 kat (21 çift) birlikte; eşik ≥15/21 kat ve ≥0,05 m. Yoksa None."""
     en_iyi = None
@@ -178,6 +198,7 @@ def lstm_isi(kurulum, tohum, kat, epoch):
     k = [sys.executable, str(KOK / "scripts" / "lstm_egit.py"), "--sablon", "--kurulum", kurulum, "--kat", kat,
          "--tohum", str(tohum), "--etiket", LSTM_ETIKET, "--cikti", str(CIKTI / f"{is_id}.csv"),
          "--model-klasor", f"ayar/{LSTM_ETIKET}/t{tohum}"]
+    epoch = epoch or (60 if kurulum == "B" else None)   # ilk koşuyla aynı: B en çok 60 epoch (LSTM planı)
     return is_id, k + (["--epoch", str(epoch)] if epoch else [])
 
 
@@ -187,7 +208,7 @@ def eksik(on_asama: str, rs) -> list:
 
 
 def isler(asama: str, rs, katlar, epoch) -> list:
-    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"], "b": ["3"], "b3": ["b"]}.get(asama, [])
+    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"], "b": ["3"], "b3": ["b"], "c3": ["c1"]}.get(asama, [])
     for o in on:
         if eksik(o, rs):
             raise SystemExit(f"Aşama {asama} için önce aşama {o} bitmeli ({len(eksik(o, rs))} iş eksik)")
@@ -224,6 +245,16 @@ def isler(asama: str, rs, katlar, epoch) -> list:
             j = [transformer_isi(REF, {}, "B", t, k, epoch) for t in (1, 2) for k in katlar]
     elif asama == "l":
         j = [lstm_isi(kur, t, k, epoch) for t in (0, 1, 2) for kur in ("A", "B") for k in katlar]
+    elif asama == "c1":
+        j = [transformer_isi(e, {**d, **CVAE_LR["A"]}, "A", 0, k, epoch) for k in katlar for e, d in CVAE_ADAYLARI]
+    elif asama == "c3":
+        v = cvae_kazanani(rs)
+        print(f"CVAE kazananı: {v}")
+        if v is None:
+            raise SystemExit("CVAE: ortADE koşulunu geçen aday yok — c3 koşulmaz, sonucu raporla")
+        e, d = v
+        j = [transformer_isi(e, {**d, **CVAE_LR["A"]}, "A", t, k, epoch) for t in (1, 2) for k in katlar]
+        j += [transformer_isi(e, {**d, **CVAE_LR["B"]}, "B", t, k, epoch) for t in (0, 1, 2) for k in katlar]
     return j
 
 
@@ -283,6 +314,22 @@ def ozet(rs):
         print(f"\nB denetimi (tohum 0, doğrulama): varsayılan − {e} = {fark:+.3f} m, {iyi}/{n} katta iyi → "
               f"B seçimi **{b_secimi(rs)[0]}**")
 
+    if any(tablo(rs, c) for c, _ in CVAE_ADAYLARI):
+        tr_dog = np.mean(list(tablo(rs, e).values()))
+        print(f"\n## CVAE (K örnek; seçim doğrulama minSADE, koşul ortADE ≤ Transformer {tr_dog:.3f} + {CVAE_ORT_PAYI})\n")
+        print("| Aday | Kurulum | Tohum | Kat | Doğ. minSADE | Doğ. ortADE | Test ADE | Test ortADE | Test minSADE "
+              "| APD | KL |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        for c, _ in CVAE_ADAYLARI:
+            for kurulum in ("A", "B"):
+                for t in (0, 1, 2):
+                    v = tablo(rs, c, kurulum, t, "dogrulama_minSADE")
+                    if v:
+                        o = lambda alan: ort(tablo(rs, c, kurulum, t, alan))
+                        print(f"| {c} | {kurulum} | {t} | {len(v)} | {ort(v)} | {o('dogrulama_ortADE')} | {o('ADE')} | "
+                              f"{o('ortADE')} | {o('minSADE')} | {o('APD')} | {o('kl')} |")
+        print(f"\nCVAE kazananı: {cvae_kazanani(rs) or 'yok (c1 eksik ya da koşulu geçen yok)'}")
+
     print("\n## Transfer (Bölüm 2–3; A, 7 kat ortalaması)\n")
     print("| Etiket | n | Tohum | Kat | Doğrulama ADE | Test ADE | Fark (C-ref, test) |")
     print("|---|---|---|---|---|---|---|")
@@ -303,7 +350,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

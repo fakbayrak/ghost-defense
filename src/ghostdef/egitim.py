@@ -29,6 +29,7 @@ class EgitimAyari:
     isinma: int = 0             # doğrusal ısınma (epoch); >0 ise lr adım başına güncellenir
     bf16: bool = False          # eğitim ileri geçişinde bf16 autocast (yalnız CUDA; değerlendirme fp32)
     kayip_gorunur: bool = False  # kayıp + doğrulama yalnız görünür savunma konumlarında (PFF ESTIMATED dışı)
+    secim_metrik: str = "ADE"   # erken durdurma / en iyi epoch (CVAE: "minSADE")
 
 
 def cihaza(yigin: dict, cihaz) -> dict:
@@ -130,6 +131,8 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
     for ep in range(ayar.epoch):
         t0 = time.time()
         model.train()
+        if hasattr(model, "epoch_basi"):   # CVAE: KL ısınması
+            model.epoch_basi(ep)
         sira = torch.randperm(n, generator=gen)
         if not isinstance(egitim, TembelYigin):
             sira = sira.to(cihaz)
@@ -138,6 +141,8 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
             b = dilim(egitim, sira[i:i + ayar.batch])
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=bf16):
                 k = kayip(model(b).float(), b, ayar.kayip_bas, gorunur=ayar.kayip_gorunur)
+                if getattr(model, "ek_kayip", None) is not None:   # CVAE: β · KL (bu ileri geçişin)
+                    k = k + model.ek_kayip
             opt.zero_grad(set_to_none=True)
             k.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -147,9 +152,13 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
             toplam, adim = toplam + k.item(), adim + 1
         if not adim_basi:
             sched.step()
-        dog = degerlendir(model, dogrulama, ayar.metrik_bas, gorunur=ayar.kayip_gorunur)["ADE"]
-        gunluk.append(dict(epoch=ep, egitim_kayip=toplam / adim, dogrulama_ADE=dog,
+        m = degerlendir(model, dogrulama, ayar.metrik_bas, gorunur=ayar.kayip_gorunur)
+        dog = m[ayar.secim_metrik]
+        gunluk.append(dict(epoch=ep, egitim_kayip=toplam / adim, dogrulama_ADE=m["ADE"],
                            lr=opt.param_groups[0]["lr"], sure_s=round(time.time() - t0, 1)))
+        if ayar.secim_metrik != "ADE":   # üretken model: seçim metriği + örnek ortalaması + KL
+            gunluk[-1].update(dogrulama_minSADE=m["minSADE"], dogrulama_ortADE=m["ortADE"],
+                              kl=getattr(model, "son_kl", float("nan")))
         if ilerleme:
             g = gunluk[-1]
             print(f"  epoch {ep + 1}/{ayar.epoch}: kayıp {g['egitim_kayip']:.2f} doğrulama ADE {dog:.2f}"

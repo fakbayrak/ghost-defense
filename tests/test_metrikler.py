@@ -45,6 +45,16 @@ def test_min_ade_ve_min_sade_farki():
     assert M.min_sfde(tahmin, gercek, mask).item() == pytest.approx(1.0)
 
 
+def test_ort_ade_ve_apd():
+    """İki örnek ±1 m: ortalama tam isabet (ortADE 0), beklenen hata 1, çiftler arası uzaklık 2."""
+    gercek = torch.zeros(1, 1, 2, 2)
+    tahmin = torch.zeros(1, 2, 1, 2, 2)
+    tahmin[0, 0, ..., 0], tahmin[0, 1, ..., 0] = 1.0, -1.0
+    mask = torch.ones(1, 1, 2, dtype=torch.bool)
+    s = M.hepsi(tahmin, gercek, mask)
+    assert s["ortADE"] == pytest.approx(0.0) and s["ADE"] == pytest.approx(1.0) and s["APD"] == pytest.approx(2.0)
+
+
 def test_k1_icin_min_metrikler_ade_ile_ayni():
     torch.manual_seed(0)
     gercek = torch.randn(4, 5, 11, 2)
@@ -54,3 +64,4 @@ def test_k1_icin_min_metrikler_ade_ile_ayni():
     assert s["minADE"] == pytest.approx(s["ADE"], rel=1e-5)
     assert s["minSADE"] == pytest.approx(s["ADE"], rel=1e-5)
     assert s["minFDE"] == pytest.approx(s["FDE"], rel=1e-5)
+    assert s["ortADE"] == pytest.approx(s["ADE"], rel=1e-5) and s["APD"] == 0.0

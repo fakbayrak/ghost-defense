@@ -7,7 +7,9 @@ gercek [B,T,N,2], mask [B,T,N] bool.
   ortalama (beklenen hata). FDE yalnız son kare.
 - minADE_K / minFDE_K: her oyuncu için en iyi örnek ayrı seçilir (oyuncular farklı örneklerden
   gelebilir → sahne tutarlılığını ölçmez).
-- minSADE_K / minSFDE_K: her pencere için takımın tamamına en iyi TEK örnek (sahne düzeyi).
+- minSADE_K / minSFDE_K: her pencere için takımın tamamına en iyi TEK örnek (sahne düzeyi; Weng vd. 2023 JADE).
+- ortADE: örneklerin ortalamasının ADE'si (üretken modeli deterministikle adil kıyas). K=1'de = ADE.
+- APD: çeşitlilik — örnek çiftleri arası ortalama uzaklık (geçerli oyuncu-kare üzerinden). K=1'de 0.
 """
 import torch
 
@@ -55,11 +57,26 @@ def min_sfde(tahmin, gercek, mask):
     return min_sade(_son(tahmin), gercek[:, -1:], mask[:, -1:])
 
 
+def ort_ade(tahmin, gercek, mask):
+    return ade(tahmin.mean(1) if tahmin.dim() == 5 else tahmin, gercek, mask)
+
+
+def apd(tahmin, gercek, mask):
+    if tahmin.dim() == 4 or tahmin.shape[1] == 1:
+        return torch.zeros(())
+    K = tahmin.shape[1]
+    w = mask.to(tahmin.dtype)                     # [B,T,N]
+    toplam = sum((torch.linalg.norm(tahmin[:, i:i + 1] - tahmin[:, i + 1:], dim=-1) * w[:, None]).sum()
+                 for i in range(K - 1))          # çift başına döngü: [B,K,K,T,N] belleğe sığmaz
+    return _bol(toplam, w.sum() * K * (K - 1) / 2)
+
+
 def _son(tahmin):
     return tahmin[..., -1:, :, :]
 
 
 def hepsi(tahmin, gercek, mask) -> dict:
     """Tüm metrikler, Python float olarak."""
-    fonks = dict(ADE=ade, FDE=fde, minADE=min_ade, minFDE=min_fde, minSADE=min_sade, minSFDE=min_sfde)
+    fonks = dict(ADE=ade, FDE=fde, minADE=min_ade, minFDE=min_fde, minSADE=min_sade, minSFDE=min_sfde,
+                 ortADE=ort_ade, APD=apd)
     return {ad: float(f(tahmin, gercek, mask)) for ad, f in fonks.items()}
