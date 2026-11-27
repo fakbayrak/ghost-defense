@@ -80,7 +80,7 @@ Veriyi yeniden dağıtma, ham verileri git'e ekleme.
 - Haftalık takvim ve ilerleme: `docs/Proje_Takvimi.xlsx` (1. hafta = 5 Ekim 2026, 16 hafta kesintisiz).
   Tek doğru kaynak bu dosya; iş bitince Durum + Tamamlanma tarihi elle/openpyxl ile işlenir.
 
-## Şu anki adım: veri hattı (hafta 1–3)
+## İlerleme kaydı (hafta 1–8) — sıradaki adım en altta
 Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/veri_notlari.md`.
 - Bitti (2026-11-01): IDSSE 7 maç indirildi (`scripts/veri_idsse_indir.py`) ve ortak formata
   işlendi (`scripts/veri_isle.py` → `data/processed/idsse/*.npz`, 2158 segment, 352 dk).
@@ -120,11 +120,13 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
 - Bitti (2026-11-20): **Metrica sıfır atış (P3)** (`ghostdef.data.metrica`, `scripts/sifir_atis.py`; plan
   `docs/plans/2026-11-20-metrica-sifir-atis.md`): Metrica'da düşüş yok (baseline'lar dahil hepsi daha düşük hata → Metrica
   daha kolay), sıralama korunuyor (A: D 5,14 < C5 5,22 < Transformer 5,39), top z etkisi ≤0,01 m. `sonuc_tablosu.py metrica`.
-- Sürüyor: **Transformer ayar turu Colab'da** (plan `docs/plans/2026-11-20-transformer-ayar-turu.md`): `scripts/ayar_turu.py`
-  (iş başına CSV `outputs/sonuclar/ayar/`, `--paralel`, `--ozet`; seçim yalnız doğrulama ADE'si), defter
-  `notebooks/colab_ayar.ipynb`, veri zip'i `outputs/colab/ghostdef_veri.zip` → Drive `MyDrive/ghost-defense/`. Kıyaslanan
-  koşular aynı GPU türünde; yerelde paralel koşma (8 GB taşıyor).
-- Sırada: CVAE (8–9. hafta).
+- Bitti (2026-11-27): **Transformer ayar turu, Colab L4** (plan `docs/plans/2026-11-20-transformer-ayar-turu.md`,
+  `scripts/ayar_turu.py` → `outputs/sonuclar/ayar_turu.csv`, defter `notebooks/colab_ayar.ipynb`). Seçim yalnız doğrulamayla
+  (≥0,05 m, ≥5/7 kat). **A: lr 1e-4 → 5,63 ± 0,01 m; B: varsayılan lr 3e-4 → 0,98 ± 0,00** (3 tohum; B ayrı denetimle, A'nın
+  ayarı B'yi bozuyordu). C varyantları eşik altı (C-ref korunur); transfer 1 maç C − A 3 tohumda −0,29/−0,38/−0,43 (7/7).
+  Colab: kıyaslanan koşular aynı GPU (L4; T4 bf16'da çok yavaş), çalışma zamanı sıfırlanınca hücre 1–4 yeniden; yerelde paralel
+  koşma (8 GB taşıyor).
+- Sırada: **CVAE (8–9. hafta, kritik yol)**; başlangıç ayarı A lr 1e-4, B lr 3e-4.
 
 ## Bekleyen işler
-- Ayar turu Colab koşuları (aşama 1 → 2 + t2 → 3 + t3), sonuçların yerele alınması ve deney notları.
+- CVAE planı (onay bekliyor), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).

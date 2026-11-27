@@ -180,11 +180,18 @@ Kat başına A ~10 dk, B ~25 dk.
 | Model (7 kat, son 3 s) | Kurulum | ADE | FDE |
 |---|---|---|---|
 | LSTM (şablon) | A | 5,84 ± 0,38 | 6,03 ± 0,37 |
-| **Transformer** | A | **5,68 ± 0,34** | **5,77 ± 0,31** |
+| **Transformer** (ayarlı, 3 tohum, L4) | A | **5,63 ± 0,39** | **5,72 ± 0,39** |
+| Transformer (ilk koşu, tek tohum, yerel) | A | 5,68 ± 0,34 | 5,77 ± 0,31 |
 | Transformer, etkileşimsiz | A | 5,70 ± 0,37 | 5,79 ± 0,37 |
 | Sabit hız | B | 1,80 ± 0,08 | 4,50 ± 0,22 |
 | LSTM (şablon) | B | 1,15 ± 0,05 | 2,68 ± 0,14 |
-| **Transformer** | B | **0,99 ± 0,02** | **2,21 ± 0,05** |
+| **Transformer** (varsayılan ayar, 3 tohum, L4) | B | **0,98 ± 0,02** | **2,20 ± 0,04** |
+| Transformer (ilk koşu, tek tohum, yerel) | B | 0,99 ± 0,02 | 2,21 ± 0,05 |
+
+**Güncelleme (2026-11-27, ayar turu):** ana satırlar artık Colab L4'te 3 tohumlu koşular (± = katlar arası std, kat değeri =
+3 tohumun ortalaması; tohumlar arası std A 0,01, B 0,00 m). A: lr 1e-4; B: varsayılan lr 3e-4 (ayrıntı aşağıda "Transformer
+ayar turu"). İlk koşu satırları tarihçe için duruyor. LSTM ve etkileşimsiz satırları yerel GPU'da tek tohum. Metrica, transfer
+ve mini harita bölümleri ilk koşunun modellerini kullanıyor (yeniden koşulmadı).
 
 Kat başına A: Transformer 5,57 / 5,62 / 5,20 / 5,98 / 5,59 / 6,33 / 5,48 (LSTM'den 6/7 katta iyi; J03WR9'da +0,03).
 B: 7/7 katta iyi (0,96–1,03).
@@ -302,3 +309,68 @@ D5 5,47 → 5,48. Modeller top yüksekliğini neredeyse hiç kullanmıyor → Me
    +0,02 m, etkisiz bulunmuştu).
 4. Sınırlılık: 3 anonim maç, lig bilinmiyor; maçlar arası fark (4,4–6,3 m) model farklarından büyük. "Üçüncü sağlayıcıda tutarlı"
    iddiası yapılabilir, "genelleme ölçüldü" iddiası temkinli.
+
+## Transformer ayar turu (Colab L4) — 2026-11-27
+
+Plan `docs/plans/2026-11-20-transformer-ayar-turu.md` · betik `scripts/ayar_turu.py` (iş başına CSV `outputs/sonuclar/ayar/`, Colab
+Drive'da) → birleşik `outputs/sonuclar/ayar_turu.csv` (231 koşu, hepsi NVIDIA L4, torch 2.14.1+cu130) · defter
+`notebooks/colab_ayar.ipynb`. **Seçim yalnız doğrulama ADE'siyle** (katın doğrulama maçı, son 3 s); benimseme eşiği varsayılandan
+ortalama ≥0,05 m iyi **ve** ≥5/7 katta iyi (koşulardan önce sabitlendi). Test ADE yalnız raporlanır. T4'e düşen 3 B işi kıyastan
+çıkarıldı (Drive `outputs/t4_atilan/`), L4'te yeniden koşuldu.
+
+**Aşama 1–2 (kurulum A, tohum 0, 7 kat):**
+
+| Aday | Doğrulama ADE | Fark (ref) | İyi kat | Geçer | Test ADE |
+|---|---|---|---|---|---|
+| a0 varsayılan (lr 3e-4, d 128, 4 blok, dropout 0,1, wd 1e-4) | 5,553 | — | — | | 5,667 |
+| a1 dropout 0,2 | 5,596 | +0,042 | 0/7 | | 5,660 |
+| a2 dropout 0,3 | 5,710 | +0,157 | 0/7 | | 5,819 |
+| **a3 lr 1e-4** | **5,496** | **−0,057** | **6/7** | ✓ | 5,644 |
+| a4 lr 6e-4 | 5,614 | +0,061 | 1/7 | | 5,697 |
+| a5 wd 1e-2 | 5,552 | −0,001 | 5/7 | | 5,642 |
+| a6 d 96 | 5,527 | −0,027 | 6/7 | | 5,639 |
+| a7 d 192 | 5,577 | +0,024 | 2/7 | | 5,681 |
+| a8 2 blok | 5,501 | −0,052 | 6/7 | ✓ | 5,636 |
+| a9 batch 128 fp32 | 5,540 | −0,013 | 6/7 | | 5,688 |
+| b1 lr 1e-4 + 2 blok (aşama 2) | 5,501 | −0,052 | 6/7 | ✓ | 5,614 |
+
+Kazanan **a3 (lr 1e-4)**: geçenler arasında doğrulaması en iyi. b1 testte en iyisi (5,614) ama seçim doğrulamayla.
+
+**Aşama 3 + B denetimi (3 tohum × 7 kat):**
+
+| Kurulum | Ayar | Test ADE (tohum ort. ± std) | Test FDE | Doğrulama ADE | En iyi epoch |
+|---|---|---|---|---|---|
+| A | a3 lr 1e-4 | **5,63 ± 0,01** | 5,72 ± 0,02 | 5,50 ± 0,01 | 11–34 |
+| B | a3 lr 1e-4 | 1,08 ± 0,00 | 2,47 ± 0,01 | 1,08 ± 0,00 | 53–59 / 60 |
+| B | **varsayılan lr 3e-4** | **0,98 ± 0,00** | 2,20 ± 0,01 | 0,98 ± 0,01 | 21–54 |
+
+**B denetimi (plandan sapma, kullanıcı onaylı):** plan kazananı A'da seçip B'ye de uyguluyordu. Aşama 3'te B'nin ilk koşudan
+(0,99) kötü çıktığı **test sonuçlarına bakılarak fark edildi**; karar yine yalnız doğrulamayla verildi: varsayılan B tohum 0 ×
+7 kat → varsayılan − a3 = **−0,089 m, 7/7 katta iyi** → B için varsayılan, ardından tohum 1–2. a3 ile B'de en iyi epoch 60'a
+dayanıyor (eğitim sonunda hâlâ iniyor) → lr 1e-4 B için 60 epoch'ta yetersiz yakınsıyor.
+
+**Transfer C varyantları (A, tohum 0, 7 kat; C-ref = lr 1e-4, ≤30 epoch):**
+
+| Varyant | n = 1 / 3 / 5 test ADE | C-ref'e fark (test) | Doğrulamada (21 çift) |
+|---|---|---|---|
+| C-ref | 5,758 / 5,575 / 5,535 | — | — |
+| C-lr3e-5 | 5,713 / 5,542 / 5,491 | −0,045 / −0,033 / −0,044 (6/7 her biri) | eşik altı |
+| C-dondur | 5,715 / 5,575 / 5,524 | −0,043 / −0,001 / −0,011 | eşik altı |
+
+Bölüm 2 kazananı yok → **C-ref korunur**. C-lr3e-5 her veri miktarında tutarlı biçimde biraz daha iyi ama eşiğin altında;
+eşik sonradan oynatılmadı.
+
+**Transfer tohum tekrarı (n = 1 maç, 7 kat):** C-ref − A-ref (test, eşleştirilmiş) tohum 0 / 1 / 2: **−0,29 ± 0,10 /
+−0,38 ± 0,04 / −0,43 ± 0,08 m, her tohumda 7/7 katta C iyi**. A-ref 6,05 / 6,13 / 6,17 · C-ref 5,76 / 5,74 / 5,74
+(ilk koşu, yerel: A 6,10, C 5,76, fark −0,34).
+
+**Bulgular:**
+1. **Ayar kazancı küçük ama gerçek:** A test 5,68 → 5,63 m (doğrulamada −0,057); tohumlar arası std 0,01 m, yani tohum
+   gürültüsünün çok üstünde. Mimari/düzenlileştirme adaylarının hiçbiri eşiği geçmedi → varsayılan mimari yeterince iyi ayarlı.
+2. **Ayar kuruluma özgü:** A'da en iyi lr B'de 0,09 m kötüleştiriyor. Bundan sonra B için ayrı seçim (doğrulamayla) yapılmalı.
+3. **AS2 tohumdan bağımsız:** 1 maçlık ince ayarın faydası 3 tohumda 0,29–0,43 m, 21/21 eşleştirilmiş katta. Tek tohum sınırlılığı
+   kapandı.
+4. **Ön eğitimli modelde lr azaltmak / dondurmak anlamlı kazanç vermiyor** (≤0,045 m); C'de en iyi epoch'un 0–1 olması
+   daha düşük lr ile ortadan kalkmadığı için aşırı büyük adımdan çok hızlı uyarlama olarak yorumlanabilir (yorum).
+5. Sınırlılık: aynı-GPU kuralı için yalnız L4 koşuları kendi aralarında kıyaslandı; LSTM ve ilk Transformer satırları yerel
+   GPU'da (farklı torch/CUDA) — ortam farkının büyüklüğü ölçülmedi.
