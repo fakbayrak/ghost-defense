@@ -140,18 +140,24 @@ def b_secimi(rs):
 CVAE_ADAYLARI = [(f"cv_b{b}_e{e}", {"cvae": True, "beta": b, "kl-esik": e}) for b in (0.5, 1) for e in (0, 2)]
 CVAE_LR = {"A": {"lr": 1e-4}, "B": {}}
 CVAE_ORT_PAYI = 0.05
+CVAE_KL_TABAN = 0.5   # nat; 7 kat ortalama KL bunun altındaysa sonsal çökmüş → aday seçilmez (onaylı sapma 2026-11-28)
 
 
 def cvae_kazanani(rs):
-    """Doğrulama minSADE'si en düşük aday; koşul: doğrulama ortADE ≤ Transformer (a3, A, t0) doğrulama ADE + pay
-    (7 kat ortalaması). Döner (etiket, değişiklik) ya da None."""
-    tr = tablo(rs, kazanan(rs)[0])
-    gecen = []
+    """Çökmemiş adaylar arasında doğrulama minSADE'si en düşük olan; ortADE koşulunu (doğrulama ortADE ≤ Transformer
+    (a3, A, t0) doğrulama ADE + pay, 7 kat ortalaması) geçen önce gelir. Geçen yoksa yine en düşük minSADE'li çökmemiş
+    aday (fark raporlanır). Döner (etiket, değişiklik, ortADE koşulu geçti mi) ya da None (çökmemiş aday yok)."""
+    tr = np.mean(list(tablo(rs, kazanan(rs)[0]).values()))
+    ortalama = lambda e, alan: np.mean(list(tablo(rs, e, alan=alan).values()))
+    adaylar = []
     for e, d in CVAE_ADAYLARI:
-        sade, ort = tablo(rs, e, alan="dogrulama_minSADE"), tablo(rs, e, alan="dogrulama_ortADE")
-        if len(sade) == 7 and np.mean(list(ort.values())) <= np.mean(list(tr.values())) + CVAE_ORT_PAYI:
-            gecen.append((np.mean(list(sade.values())), e, d))
-    return min(gecen)[1:] if gecen else None
+        if len(tablo(rs, e, alan="dogrulama_minSADE")) < 7 or ortalama(e, "kl") < CVAE_KL_TABAN:
+            continue
+        gecti = bool(ortalama(e, "dogrulama_ortADE") <= tr + CVAE_ORT_PAYI)
+        adaylar.append((not gecti, ortalama(e, "dogrulama_minSADE"), e, d, gecti))
+    if not adaylar:
+        return None
+    return min(adaylar, key=lambda a: a[:2])[2:]
 
 
 def c_kazanani(rs):
@@ -251,8 +257,8 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         v = cvae_kazanani(rs)
         print(f"CVAE kazananı: {v}")
         if v is None:
-            raise SystemExit("CVAE: ortADE koşulunu geçen aday yok — c3 koşulmaz, sonucu raporla")
-        e, d = v
+            raise SystemExit("CVAE: çökmemiş aday yok (hepsinde KL < taban) — c3 koşulmaz, sonucu raporla")
+        e, d, _ = v
         j = [transformer_isi(e, {**d, **CVAE_LR["A"]}, "A", t, k, epoch) for t in (1, 2) for k in katlar]
         j += [transformer_isi(e, {**d, **CVAE_LR["B"]}, "B", t, k, epoch) for t in (0, 1, 2) for k in katlar]
     return j
@@ -316,7 +322,8 @@ def ozet(rs):
 
     if any(tablo(rs, c) for c, _ in CVAE_ADAYLARI):
         tr_dog = np.mean(list(tablo(rs, e).values()))
-        print(f"\n## CVAE (K örnek; seçim doğrulama minSADE, koşul ortADE ≤ Transformer {tr_dog:.3f} + {CVAE_ORT_PAYI})\n")
+        print(f"\n## CVAE (K örnek; seçim doğrulama minSADE, koşul ortADE ≤ Transformer {tr_dog:.3f} + {CVAE_ORT_PAYI}; "
+              f"KL < {CVAE_KL_TABAN} çökmüş, seçilmez)\n")
         print("| Aday | Kurulum | Tohum | Kat | Doğ. minSADE | Doğ. ortADE | Test ADE | Test ortADE | Test minSADE "
               "| APD | KL |")
         print("|---|---|---|---|---|---|---|---|---|---|---|")
@@ -328,7 +335,10 @@ def ozet(rs):
                         o = lambda alan: ort(tablo(rs, c, kurulum, t, alan))
                         print(f"| {c} | {kurulum} | {t} | {len(v)} | {ort(v)} | {o('dogrulama_ortADE')} | {o('ADE')} | "
                               f"{o('ortADE')} | {o('minSADE')} | {o('APD')} | {o('kl')} |")
-        print(f"\nCVAE kazananı: {cvae_kazanani(rs) or 'yok (c1 eksik ya da koşulu geçen yok)'}")
+        v = cvae_kazanani(rs)
+        durum = (f"{v[0]} (ortADE koşulu {'geçti' if v[2] else 'GEÇMEDİ — çeşitliliğin bedeli'})" if v
+                 else "yok (c1 eksik ya da hepsi çökmüş)")
+        print(f"\nCVAE kazananı: {durum}")
 
     print("\n## Transfer (Bölüm 2–3; A, 7 kat ortalaması)\n")
     print("| Etiket | n | Tohum | Kat | Doğrulama ADE | Test ADE | Fark (C-ref, test) |")
