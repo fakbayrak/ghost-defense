@@ -179,19 +179,27 @@ Kat başına A ~10 dk, B ~25 dk.
 
 | Model (7 kat, son 3 s) | Kurulum | ADE | FDE |
 |---|---|---|---|
-| LSTM (şablon) | A | 5,84 ± 0,38 | 6,03 ± 0,37 |
+| LSTM (şablon, ayarsız, 3 tohum, L4) | A | 5,80 ± 0,44 | 6,00 ± 0,43 |
+| LSTM (şablon, tek tohum, yerel) | A | 5,84 ± 0,38 | 6,03 ± 0,37 |
 | **Transformer** (ayarlı, 3 tohum, L4) | A | **5,63 ± 0,39** | **5,72 ± 0,39** |
 | Transformer (ilk koşu, tek tohum, yerel) | A | 5,68 ± 0,34 | 5,77 ± 0,31 |
 | Transformer, etkileşimsiz | A | 5,70 ± 0,37 | 5,79 ± 0,37 |
 | Sabit hız | B | 1,80 ± 0,08 | 4,50 ± 0,22 |
-| LSTM (şablon) | B | 1,15 ± 0,05 | 2,68 ± 0,14 |
+| LSTM (şablon, ayarsız, 3 tohum, L4) | B | 1,15 ± 0,05 | 2,67 ± 0,14 |
+| LSTM (şablon, tek tohum, yerel) | B | 1,15 ± 0,05 | 2,68 ± 0,14 |
 | **Transformer** (varsayılan ayar, 3 tohum, L4) | B | **0,98 ± 0,02** | **2,20 ± 0,04** |
 | Transformer (ilk koşu, tek tohum, yerel) | B | 0,99 ± 0,02 | 2,21 ± 0,05 |
 
 **Güncelleme (2026-11-27, ayar turu):** ana satırlar artık Colab L4'te 3 tohumlu koşular (± = katlar arası std, kat değeri =
 3 tohumun ortalaması; tohumlar arası std A 0,01, B 0,00 m). A: lr 1e-4; B: varsayılan lr 3e-4 (ayrıntı aşağıda "Transformer
-ayar turu"). İlk koşu satırları tarihçe için duruyor. LSTM ve etkileşimsiz satırları yerel GPU'da tek tohum. Metrica, transfer
-ve mini harita bölümleri ilk koşunun modellerini kullanıyor (yeniden koşulmadı).
+ayar turu"). İlk koşu satırları tarihçe için duruyor. LSTM de L4'te 3 tohumla tekrarlandı (2026-11-28, plan
+`docs/plans/2026-11-27-l4-lstm-metrica.md`; **Transformer ayarlandı, LSTM ayarlanmadı** — ilk koşunun ayarları, B en çok 60 epoch;
+tohumlar arası std A 0,03, B 0,01 m). L4 LSTM yerel sonucu tekrarlıyor (A −0,04, B 0,00 m). Etkileşimsiz satırı yerel GPU'da
+tek tohum. Transfer ve mini harita bölümleri ilk koşunun modellerini kullanıyor (yeniden koşulmadı); Metrica bölümüne L4 satırları
+eklendi.
+
+L4 kat başına A: LSTM 5,73 / 6,04 / 5,22 / 6,09 / 5,66 / 6,48 / 5,37 → Transformer 6/7 katta iyi (J03WR9'da +0,11). B: Transformer
+7/7 katta iyi.
 
 Kat başına A: Transformer 5,57 / 5,62 / 5,20 / 5,98 / 5,59 / 6,33 / 5,48 (LSTM'den 6/7 katta iyi; J03WR9'da +0,03).
 B: 7/7 katta iyi (0,96–1,03).
@@ -290,9 +298,18 @@ modeli (kendi şablonuyla) Metrica'nın 3 maçının hepsinde. Metrica sütunu =
 | LSTM (şablon) | B | 1,15 | 0,96 ± 0,02 | 0,94 / 0,91 / 1,03 |
 | Transformer (şablon) | A | 5,68 | 5,39 ± 0,12 | 5,90 / 4,74 / 5,54 |
 | Transformer (şablon) | B | 0,99 | 0,87 ± 0,00 | 0,84 / 0,83 / 0,92 |
+| LSTM (şablon, 3 tohum, L4) | A | 5,80 | 5,48 ± 0,13 | 5,89 / 4,84 / 5,70 |
+| LSTM (şablon, 3 tohum, L4) | B | 1,15 | 0,96 ± 0,01 | 0,94 / 0,91 / 1,03 |
+| Transformer (şablon, lr 1e-4, 3 tohum, L4) | A | 5,63 | 5,33 ± 0,07 | 5,81 / 4,66 / 5,52 |
+| Transformer (şablon, lr 3e-4, 3 tohum, L4) | B | 0,98 | 0,87 ± 0,01 | 0,84 / 0,83 / 0,93 |
 | Transfer B · yalnız PFF (tek model) | A | 6,01 | 5,81 | 6,29 / 4,98 / 6,14 |
 | Transfer C · 5 maç | A | 5,54 | 5,22 ± 0,07 | 5,73 / 4,51 / 5,42 |
 | Transfer D · 5 maç | A | 5,47 | **5,14 ± 0,04** | 5,68 / 4,42 / 5,34 |
+
+L4 satırları (2026-11-28, `sifiratis_metrica_l4.csv`): kat modeli değeri 3 tohumun ortalaması, ± = 7 kat modeli arası std
+(tohumlar arası std ≤ 0,04 m). Önceki satırlar yerel GPU'da tek tohum; baseline'lar ve Transfer B/C/D satırları yerel GPU modelleri
+(L4'te yeniden üretilmedi). Sonuç değişmedi: A'da Transformer < LSTM (−0,15 m), B'de Transformer < LSTM < sabit hız; ayarlı
+Transformer-A Metrica'da da 0,06 m kazandı (5,39 → 5,33).
 
 **Top z = 0 kontrolü (IDSSE test katları):** Transformer A 5,68 → 5,68, B 0,99 → 0,99, yalnız PFF 6,01 → 6,02, C5 5,54 → 5,54,
 D5 5,47 → 5,48. Modeller top yüksekliğini neredeyse hiç kullanmıyor → Metrica'da z olmaması sonucu etkilemiyor.

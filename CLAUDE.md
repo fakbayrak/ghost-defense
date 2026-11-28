@@ -126,7 +126,10 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   ayarı B'yi bozuyordu). C varyantları eşik altı (C-ref korunur); transfer 1 maç C − A 3 tohumda −0,29/−0,38/−0,43 (7/7).
   Colab: kıyaslanan koşular aynı GPU (L4; T4 bf16'da çok yavaş), çalışma zamanı sıfırlanınca hücre 1–4 yeniden; yerelde paralel
   koşma (8 GB taşıyor).
+- Bitti (2026-11-28): LSTM + Metrica L4'te 3 tohumla tekrar (plan `docs/plans/2026-11-27-l4-lstm-metrica.md`; LSTM ayarsız): IDSSE
+  LSTM A 5,80 / B 1,15 (yerelle aynı); Metrica A Transformer 5,33 < LSTM 5,48, B 0,87 < 0,96 → `sifiratis_metrica_l4.csv`.
+- CVAE kodu hazır (`ghostdef.modeller.cvae`, `ayar_turu.py --asama c1/c3`, plan `docs/plans/2026-11-27-cvae.md`); Colab koşusu bekliyor.
 - Sırada: **CVAE (8–9. hafta, kritik yol)**; başlangıç ayarı A lr 1e-4, B lr 3e-4.
 
 ## Bekleyen işler
-- CVAE planı (onay bekliyor), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
+- CVAE Colab koşusu (c1 → c3), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
