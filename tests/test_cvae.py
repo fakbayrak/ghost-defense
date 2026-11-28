@@ -62,9 +62,11 @@ def test_egitim_ve_kayit(tmp_path):
     torch.manual_seed(0)
     egitim, dog = sentetik_yigin(B=32, tohum=1), sentetik_yigin(B=8, tohum=2)
     m = model(dropout=0.0)
-    ayar = EgitimAyari(lr=1e-2, batch=16, epoch=3, sabir=3, isinma=1, metrik_bas=H, secim_metrik="minSADE")
+    ayar = EgitimAyari(lr=1e-2, batch=16, epoch=3, sabir=3, isinma=1, metrik_bas=H, secim_metrik="minSADE",
+                       secim_K=2)
     m, gunluk, _ = egit(m, egitim, dog, ayar)
     assert {"dogrulama_minSADE", "dogrulama_ortADE", "kl"} <= set(gunluk[0])
+    assert m.K == 5   # epoch doğrulaması K=2 ile, sonra eski K geri
     kaydet(tmp_path / "m.pt", m, ayar)
     m2, _ = yukle(tmp_path / "m.pt", HayaletCVAE)
     torch.manual_seed(3)

@@ -69,9 +69,10 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
          "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure),
          "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
          "gpu": gpu_adi(cihaz), "torch": torch.__version__}
-    if sinif is not HayaletTransformer:   # üretken: K örnek metrikleri + seçim günlüğü
+    if sinif is not HayaletTransformer:   # üretken: K örnek metrikleri; β seçimi için doğrulama tam K ile bir kez
+        dg = degerlendir(model, yiginlar["dogrulama"], H, L)
         r.update({k: g[k] for k in ("minADE", "minSADE", "minSFDE", "ortADE", "APD")},
-                 **{k: gunluk[en_iyi_ep][k] for k in ("dogrulama_minSADE", "dogrulama_ortADE", "kl")})
+                 dogrulama_minSADE=dg["minSADE"], dogrulama_ortADE=dg["ortADE"], kl=gunluk[en_iyi_ep]["kl"])
     return r
 
 
@@ -119,6 +120,7 @@ def main():
     p.add_argument("--beta", type=float, default=1.0)
     p.add_argument("--kl-esik", type=float, default=0.0, help="KL tabanı (nat, sahne başına toplam)")
     p.add_argument("--K", type=int, default=20, help="çıkarımda örnek sayısı")
+    p.add_argument("--secim-K", type=int, default=5, help="epoch seçiminde doğrulama örnek sayısı (hız)")
     a = p.parse_args()
     if a.etkilesimsiz:
         model_adi, klasor_adi = "Transformer (etkileşimsiz, şablon)", "transformer_etkilesimsiz"
@@ -154,7 +156,7 @@ def main():
                 continue
             ayar = varsayilan_ayar(a.epoch, a.lr, a.wd, a.batch, not a.fp32, a.tohum)
             if a.cvae:
-                ayar.secim_metrik = "minSADE"
+                ayar.secim_metrik, ayar.secim_K = "minSADE", a.secim_K
             yeni.append(calistir(kat, kurulum, ayar, cihaz, not a.etkilesimsiz, model_adi, klasor_adi,
                                  model_ayar, a.etiket, sinif))
             sonuclari_yaz(yeni, a.cikti)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın

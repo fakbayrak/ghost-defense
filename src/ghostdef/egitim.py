@@ -30,6 +30,7 @@ class EgitimAyari:
     bf16: bool = False          # eğitim ileri geçişinde bf16 autocast (yalnız CUDA; değerlendirme fp32)
     kayip_gorunur: bool = False  # kayıp + doğrulama yalnız görünür savunma konumlarında (PFF ESTIMATED dışı)
     secim_metrik: str = "ADE"   # erken durdurma / en iyi epoch (CVAE: "minSADE")
+    secim_K: int = 0            # >0: epoch doğrulamasında model.K geçici olarak bu (CVAE hızı; nihai K ayrı ölçülür)
 
 
 def cihaza(yigin: dict, cihaz) -> dict:
@@ -152,7 +153,12 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
             toplam, adim = toplam + k.item(), adim + 1
         if not adim_basi:
             sched.step()
+        K0 = getattr(model, "K", None)
+        if ayar.secim_K and K0:
+            model.K = ayar.secim_K
         m = degerlendir(model, dogrulama, ayar.metrik_bas, gorunur=ayar.kayip_gorunur)
+        if ayar.secim_K and K0:
+            model.K = K0
         dog = m[ayar.secim_metrik]
         gunluk.append(dict(epoch=ep, egitim_kayip=toplam / adim, dogrulama_ADE=m["ADE"],
                            lr=opt.param_groups[0]["lr"], sure_s=round(time.time() - t0, 1)))
