@@ -15,7 +15,8 @@ ayarlı modelle (a3) ve 3 tohumla sınanır. Referans a3 A tohum 0–2 L4'te zat
 2. `--ozet`: **etkileşimsiz − a3** test ADE, aynı (kat, tohum) çiftleri (21): ortalama ± std, "etkileşimli daha iyi: x/21";
    doğrulama farkı yanında.
 3. `tests/test_ayar_turu.py`: `isler("e")` 21 iş; her komutta `--etkilesimsiz` ve `--lr 1e-4`.
-4. `notebooks/colab_ayar.ipynb`: c3 hücresinin altına `--asama e --paralel 3` hücresi (çıktılar temiz).
+4. Ayrı defter `notebooks/colab_etkilesimsiz.ipynb` (kurulum hücreleri 1–4 + `--asama e --paralel 3` + özet). Sapma
+   (2026-11-29, kullanıcı isteği): aynı defter iki Colab oturumunda açılamıyor; hücre `colab_ayar.ipynb`'den çıkarıldı.
 
 ## Yorum kuralı (sonuçlardan önce sabit)
 Seçim değil rapor → test ADE. Ayar turu eşiği: etkileşimli ortalamada **≥0,05 m** iyi **ve** **≥15/21** çiftte iyi → "etkileşim
