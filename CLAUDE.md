@@ -133,4 +133,9 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
 - Sırada: **CVAE (8–9. hafta, kritik yol)**; başlangıç ayarı A lr 1e-4, B lr 3e-4.
 
 ## Bekleyen işler
-- CVAE c3 (Colab), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
+- **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (koşuyor) → etkileşimsiz ablasyon (plan
+  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, onaylı, kodlanmadı) → transfer tablosunu L4'te 3 tohumla tamamlama (A 3/5 maç,
+  C 3/5 tohum 1–2, D, B değerlendirmesi; ~98 iş; ön eğitim checkpoint'i yerel, ortak girdi olarak kalır; plan yazılmadı) →
+  difüzyon son koşuları. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
+  L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): gerçekçilik ölçütleri, AS3 değerlendirmesi, pas modeli.
+- Sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
