@@ -391,3 +391,30 @@ eşik sonradan oynatılmadı.
    daha düşük lr ile ortadan kalkmadığı için aşırı büyük adımdan çok hızlı uyarlama olarak yorumlanabilir (yorum).
 5. Sınırlılık: aynı-GPU kuralı için yalnız L4 koşuları kendi aralarında kıyaslandı; LSTM ve ilk Transformer satırları yerel
    GPU'da (farklı torch/CUDA) — ortam farkının büyüklüğü ölçülmedi.
+
+## CVAE c1: β / KL eşiği seçimi (Colab L4) — 2026-11-29
+
+Plan `docs/plans/2026-11-27-cvae.md` (iki onaylı sapmayla: epoch seçimi minSADE₅; çöken aday seçilmez) · `ayar_turu.py --asama c1`
+· iş CSV'leri Drive `outputs/sonuclar/ayar/tr_cv_*` (28/28, hepsi NVIDIA L4, torch 2.14.1+cu130). Kurulum A, tohum 0, 7 kat, z 32,
+K 20. İş başına ~1,5–3,1 saat (ort. ~2,1 sa); 28 iş paralel 3 ile ~20 saat. Değerler 7 kat ortalaması; doğrulama sütunları K=20.
+
+| Aday (β, KL eşiği) | KL (nat) | Doğr. minSADE₂₀ | Doğr. ortADE | Test minSADE₂₀ | Test ortADE | Test ADE (örnek başına) | Test APD | Karar |
+|---|---|---|---|---|---|---|---|---|
+| b0.5_e0 (0,5; 0) | 0,04 | 5,33 | 5,49 | 5,45 | 5,63 | 5,64 | 0,59 | çökmüş |
+| b1_e0 (1; 0) | 0,02 | 5,32 | 5,48 | 5,47 | 5,63 | 5,65 | 0,59 | çökmüş |
+| b0.5_e2 (0,5; 2) | 1,74 | 5,12 | 5,55 | 5,20 | 5,63 | 5,94 | 2,51 | koşul ✗ |
+| **b1_e2 (1; 2)** | 1,68 | **5,07** | **5,51** | **5,16** | 5,61 | 5,94 | 2,46 | **kazanan** |
+
+Referans Transformer a3 (A, tohum 0): doğrulama ADE 5,50 → koşul sınırı 5,55; test ADE 5,64. `cvae_kazanani` çıktısı
+`('cv_b1_e2', …, True)` → c3 (A tohum 1–2 + B tohum 0–2, 35 iş) bu adayla.
+
+**Bulgular:**
+1. **KL tabanı şart:** eşiksiz iki adayda sonsal 7/7 katta çöktü (KL ≤ 0,06 nat, APD ~0,6 m) → fiilen deterministik; ortADE ve
+   minSADE₂₀ Transformer'a çok yakın. Eşik 2 nat ile KL ~1,7 nat, APD ~2,5 m.
+2. **Çeşitlilik minSADE₂₀'yi düşürüyor, ortalamayı bozmuyor:** b1_e2 test minSADE₂₀ 5,16 m (Transformer ADE 5,64'ün 0,48 m altında);
+   örnek ortalaması (ortADE) 5,61 ≈ Transformer → plan hipoteziyle uyumlu. Tek tek örneklerin ADE'si 5,94 (ortalamadan +0,3 m):
+   örnekler dağınık; bunların *gerçekçi* olup olmadığı 9. hafta gerçekçilik ölçütlerinin işi.
+3. **Koşul sınırda:** b0.5_e2, b1_e2'den 0,05 m daha iyi minSADE₂₀'ye yakın ama doğrulama ortADE'si 5,552 ile sınırı (5,546)
+   0,006 m aşıyor; kural sonuçlardan önce sabitlendi, oynatılmadı. İki eşikli aday arasındaki fark tohum gürültüsü düzeyinde
+   olabilir (tohum tekrarı yalnız kazanan için).
+4. KL β'dan çok eşikle belirleniyor (β 0,5 → 1 KL'yi ~0,05 nat değiştiriyor): eşik serbest bit gibi çalışıyor.

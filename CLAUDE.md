@@ -128,8 +128,9 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   koşma (8 GB taşıyor).
 - Bitti (2026-11-28): LSTM + Metrica L4'te 3 tohumla tekrar (plan `docs/plans/2026-11-27-l4-lstm-metrica.md`; LSTM ayarsız): IDSSE
   LSTM A 5,80 / B 1,15 (yerelle aynı); Metrica A Transformer 5,33 < LSTM 5,48, B 0,87 < 0,96 → `sifiratis_metrica_l4.csv`.
-- CVAE kodu hazır (`ghostdef.modeller.cvae`, `ayar_turu.py --asama c1/c3`, plan `docs/plans/2026-11-27-cvae.md`); Colab koşusu bekliyor.
+- CVAE (`ghostdef.modeller.cvae`, `ayar_turu.py --asama c1/c3`, plan `docs/plans/2026-11-27-cvae.md`): c1 bitti (2026-11-29) →
+  kazanan β 1 + KL eşiği 2 nat (eşiksizler çöktü); A test minSADE₂₀ 5,16 / ortADE 5,61 (Transformer 5,64). c3 Colab'de koşuyor.
 - Sırada: **CVAE (8–9. hafta, kritik yol)**; başlangıç ayarı A lr 1e-4, B lr 3e-4.
 
 ## Bekleyen işler
-- CVAE Colab koşusu (c1 → c3), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
+- CVAE c3 (Colab), sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
