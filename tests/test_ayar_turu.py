@@ -38,3 +38,26 @@ def test_gecen_yoksa_en_iyi_cokmemis(tr):
 
 def test_hepsi_cokmus_yok(tr):
     assert a.cvae_kazanani(tr + satirlar("cv_b1_e0", 5.0, 5.5, 0.1)) is None
+
+
+def test_etkilesimsiz_isleri(tmp_path, monkeypatch):
+    monkeypatch.setattr(a, "CIKTI", tmp_path)
+    with pytest.raises(SystemExit):   # önkoşul: a3 A tohum 0–2 bitmiş olmalı
+        a.isler("e", [], a.MACLAR, None)
+    for t in (0, 1, 2):
+        for k in a.MACLAR:
+            (tmp_path / f"tr_a3_lr1e-4_A_t{t}_{k}.csv").touch()
+    j = a.isler("e", [], a.MACLAR, None)
+    assert len(j) == 21 and len({i for i, _ in j}) == 21 and all(i.startswith("tr_a3_etk_A_t") for i, _ in j)
+    for _, k in j:
+        assert "--etkilesimsiz" in k and k[k.index("--lr") + 1] == "0.0001" and "ayar/a3_etk/t" in " ".join(k)
+
+
+def test_etkilesimsiz_fark_ve_kural():
+    rs = [dict(etiket=e, kurulum="A", tohum=str(t), test_mac=k, ADE=v)
+          for t in (0, 1, 2) for i, k in enumerate(KATLAR)
+          for e, v in (("a3_lr1e-4", 5.6), ("a3_etk", 5.7 if i < 5 else 5.5))]
+    f, iyi = a.etk_farki(rs)
+    assert len(f) == 21 and iyi == 15 and a.etk_sonucu(f, iyi) == "anlamlı fark yok"   # ort. +0,043 < 0,05
+    assert a.etk_sonucu(f + 0.01, iyi) == "etkileşim faydalı"
+    assert a.etk_sonucu(f[:20], iyi) == "eksik"

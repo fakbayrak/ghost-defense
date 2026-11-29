@@ -18,7 +18,8 @@ Kullanım:
     python scripts/ayar_turu.py --asama l --paralel 3     # LSTM (şablon) A/B tohum 0–2, ilk koşu ayarları (L4 kıyası)
     python scripts/ayar_turu.py --asama c1 --paralel 3    # CVAE β × KL eşiği, A tohum 0 (plan 2026-11-27-cvae.md)
     python scripts/ayar_turu.py --asama c3 --paralel 3    # CVAE kazananı: A tohum 1–2, B tohum 0–2
-    python scripts/ayar_turu.py --ozet                    # birleşik CSV + Markdown özet + kararlar
+    python scripts/ayar_turu.py --asama e --paralel 3     # etkileşimsiz ablasyon, a3 ayarı, A tohum 0–2 (plan 2026-11-29)
+    python scripts/ayar_turu.py --ozet                # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
 """
@@ -160,6 +161,32 @@ def cvae_kazanani(rs):
     return min(adaylar, key=lambda a: a[:2])[2:]
 
 
+# Etkileşimsiz ablasyon (plan 2026-11-29-etkilesimsiz-l4.md): a3 ayarı + savunmacılar birbirini görmez
+ETK_REF = "a3_lr1e-4"
+ETK = ("a3_etk", {**dict((e, d) for e, _, d in ADAYLAR_1)[ETK_REF], "etkilesimsiz": True})
+
+
+def etk_farki(rs, alan="ADE"):
+    """etkileşimsiz − a3, aynı (kat, tohum) çiftleri (A): (farklar, etkileşimli daha iyi çift sayısı)."""
+    f = []
+    for t in (0, 1, 2):
+        ref = tablo(rs, ETK_REF, tohum=t, alan=alan)
+        f += [v - ref[k] for k, v in tablo(rs, ETK[0], tohum=t, alan=alan).items() if k in ref]
+    f = np.array(f)
+    return f, int((f > 0).sum())
+
+
+def etk_sonucu(f, iyi) -> str:
+    """Yorum kuralı (plandan, sonuçlardan önce sabit): ≥ESIK_M m ortalama ve ≥15/21 çift."""
+    if len(f) != 21:
+        return "eksik"
+    if f.mean() >= ESIK_M and iyi >= 15:
+        return "etkileşim faydalı"
+    if f.mean() <= -ESIK_M and len(f) - iyi >= 15:
+        return "etkileşimsiz daha iyi"
+    return "anlamlı fark yok"
+
+
 def c_kazanani(rs):
     """Bölüm 2: C-ref'e göre n 1/3/5 × 7 kat (21 çift) birlikte; eşik ≥15/21 kat ve ≥0,05 m. Yoksa None."""
     en_iyi = None
@@ -253,6 +280,11 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         j = [lstm_isi(kur, t, k, epoch) for t in (0, 1, 2) for kur in ("A", "B") for k in katlar]
     elif asama == "c1":
         j = [transformer_isi(e, {**d, **CVAE_LR["A"]}, "A", 0, k, epoch) for k in katlar for e, d in CVAE_ADAYLARI]
+    elif asama == "e":
+        ref = [transformer_isi(ETK_REF, {}, "A", t, k, None)[0] for t in (0, 1, 2) for k in MACLAR]
+        if any(not (CIKTI / f"{i}.csv").exists() for i in ref):
+            raise SystemExit(f"Aşama e için önce {ETK_REF} A tohum 0–2 × 7 kat bitmeli")
+        j = [transformer_isi(*ETK, "A", t, k, epoch) for t in (0, 1, 2) for k in katlar]
     elif asama == "c3":
         v = cvae_kazanani(rs)
         print(f"CVAE kazananı: {v}")
@@ -340,6 +372,13 @@ def ozet(rs):
                  else "yok (c1 eksik ya da hepsi çökmüş)")
         print(f"\nCVAE kazananı: {durum}")
 
+    f, iyi = etk_farki(rs)
+    if len(f):
+        fd, _ = etk_farki(rs, "dogrulama_ADE")
+        print(f"\n## Etkileşimsiz ablasyon (A, test ADE; {ETK[0]} − {ETK_REF}, aynı kat × tohum)\n")
+        print(f"Fark {f.mean():+.3f} ± {f.std():.3f} m (doğrulama {fd.mean():+.3f}), etkileşimli daha iyi: "
+              f"{iyi}/{len(f)} → **{etk_sonucu(f, iyi)}** (eşik ≥{ESIK_M} m ve ≥15/21)")
+
     print("\n## Transfer (Bölüm 2–3; A, 7 kat ortalaması)\n")
     print("| Etiket | n | Tohum | Kat | Doğrulama ADE | Test ADE | Fark (C-ref, test) |")
     print("|---|---|---|---|---|---|---|")
@@ -360,7 +399,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")
