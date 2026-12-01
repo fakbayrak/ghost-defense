@@ -8,6 +8,8 @@ doğrulamasıyla yapılır, IDSSE sayıları yalnız raporlanır.
 Kullanım:
     .venv/Scripts/python scripts/onegitim.py --esik 0 0.5 0.7 --test-idsse
     .venv/Scripts/python scripts/onegitim.py --esik 0.5 --epoch 1 --mac-sayisi 6     # hızlı deneme
+    # L4, 3 tohum (ayar_turu.py --asama o çağırır; plan 2026-12-01-transfer-l4-3-tohum.md); PFF bölmesi sabit
+    python scripts/onegitim.py --esik 0 --test-idsse --tohum 1 --model-klasor ayar/onegitim/t1 --cikti outputs/sonuclar/ayar/og_t1.csv
 Çıktılar: outputs/modeller/onegitim/<kurulum>_esik<e>.pt (+ _gunluk.csv),
           outputs/sonuclar/onegitim_idsse.csv (model/kurulum/maç satırı varsa üzerine yazılır).
 """
@@ -51,9 +53,10 @@ def calistir(esik, kurulum, egitim_mac, dog_mac, sab, a, cihaz):
     H, L = ds.gecmis, ds.uzunluk
     ayar = EgitimAyari(lr=3e-4, batch=64, epoch=a.epoch, sabir=a.sabir, isinma=1, bf16=True,
                        kayip_gorunur=True, kayip_bas=0 if kurulum == "A" else H, metrik_bas=H)
+    ayar.tohum = a.tohum   # yalnız model başlatma / karıştırma; PFF bölmesi TOHUM ile sabit
     torch.manual_seed(ayar.tohum)
     model = HayaletTransformer(kurulum, kare=L).to(cihaz)
-    hedef = KOK / "modeller" / "onegitim"
+    hedef = KOK / "modeller" / a.model_klasor
     t0 = time.time()
     model, gunluk, en_iyi_ep = egit(model, TembelYigin(ds, cihaz), cihaza(dog.yigin(), cihaz), ayar,
                                     gunluk_yolu=hedef / f"{ad}_gunluk.csv", ilerleme=True)
@@ -75,19 +78,20 @@ def calistir(esik, kurulum, egitim_mac, dog_mac, sab, a, cihaz):
                              "pencere": len(y["top"]), "ADE": g["ADE"], "FDE": g["FDE"],
                              "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep,
                              "sure_s": round(sure), "gorunur_esik": esik, "egitim_pencere": len(ds),
-                             "pff_dogrulama_ADE": pff_ade})
+                             "pff_dogrulama_ADE": pff_ade, "tohum": a.tohum, "etiket": "og",
+                             "gpu": torch.cuda.get_device_name() if str(cihaz).startswith("cuda") else "cpu"})
     return satirlar
 
 
-def sonuclari_yaz(yeni):
+def sonuclari_yaz(yeni, yol=SONUC):
     eski = []
-    if SONUC.exists():
-        with open(SONUC, encoding="utf-8") as f:
+    if yol.exists():
+        with open(yol, encoding="utf-8") as f:
             eski = list(csv.DictReader(f))
     anahtar = {(r["model"], r["kurulum"], r["test_mac"]) for r in yeni}
     satirlar = [r for r in eski if (r["model"], r["kurulum"], r["test_mac"]) not in anahtar] + yeni
-    SONUC.parent.mkdir(parents=True, exist_ok=True)
-    with open(SONUC, "w", newline="", encoding="utf-8") as f:
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    with open(yol, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(yeni[0]))
         w.writeheader()
         w.writerows(satirlar)
@@ -102,6 +106,9 @@ def main():
     p.add_argument("--adim", type=int, default=10, help="eğitim penceresi adımı (kare)")
     p.add_argument("--test-idsse", action="store_true")
     p.add_argument("--mac-sayisi", type=int, default=None, help="hızlı deneme için PFF maç sayısı")
+    p.add_argument("--tohum", type=int, default=0, help="model başlatma tohumu (PFF bölmesi sabit)")
+    p.add_argument("--model-klasor", default="onegitim", help="outputs/modeller altındaki klasör")
+    p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
     a = p.parse_args()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     egitim_mac, dog_mac = pff_bolme(a.mac_sayisi)
@@ -113,9 +120,9 @@ def main():
     for esik in a.esik:
         yeni += calistir(esik, a.kurulum, egitim_mac, dog_mac, sab, a, cihaz)
         if yeni:
-            sonuclari_yaz(yeni)
+            sonuclari_yaz(yeni, a.cikti)
     if yeni:
-        print(f"CSV: {SONUC}")
+        print(f"CSV: {a.cikti}")
 
 
 if __name__ == "__main__":

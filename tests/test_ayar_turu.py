@@ -70,3 +70,29 @@ def test_bicim_isleri():
         b = k[k.index("--bicim") + 1]
         assert b in ("adim", "puruzsuz") and k[k.index("--lr") + 1] == "0.0001" and "--etkilesimsiz" not in k
         assert f"ayar/a3_{b}/t0" in " ".join(k) and "_A_t0_" in i
+
+
+def test_transfer_l4_isleri(tmp_path, monkeypatch):
+    monkeypatch.setattr(a, "CIKTI", tmp_path)
+    o = a.isler("o", [], a.MACLAR, None)
+    assert [i for i, _ in o] == ["og_t0", "og_t1", "og_t2"]
+    assert all("--test-idsse" in k and f"ayar/onegitim/t{t}" in k for t, (_, k) in enumerate(o))
+    j = a.isler("t4", [], a.MACLAR, None)
+    assert len(j) == 42 + 21                                   # ön eğitim yok → C listelenmez
+    (tmp_path / "og_t1.csv").write_text("x")
+    j = a.isler("t4", [], a.MACLAR, None)
+    c = [(i, k) for i, k in j if i.startswith("tf_C-og")]
+    assert len(c) == 21 and all("_t1_" in i for i, _ in c)
+    assert all(k[k.index("--onegitim") + 1].replace("\\", "/").endswith("onegitim/t1/A_esik0.pt") for _, k in c)
+
+
+def test_transfer_kurali():
+    rs = []
+    for t in (0, 1, 2):
+        for i, m in enumerate(a.MACLAR):
+            rs.append({"etiket": "A-ref", "kurulum": "A", "tohum": str(t), "mac_sayisi": "3", "test_mac": m, "ADE": "6.0"})
+            rs.append({"etiket": "C-og", "kurulum": "A", "tohum": str(t), "mac_sayisi": "3", "test_mac": m,
+                       "ADE": "5.9" if i else "6.1"})
+    f, iyi = a.transfer_farki(rs, "C-og", 3)
+    assert len(f) == 21 and iyi == 18
+    assert a.transfer_sonucu(f, iyi) == "transfer faydalı"

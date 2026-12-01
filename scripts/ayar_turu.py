@@ -20,6 +20,8 @@ Kullanım:
     python scripts/ayar_turu.py --asama c3 --paralel 3    # CVAE kazananı: A tohum 1–2, B tohum 0–2
     python scripts/ayar_turu.py --asama e --paralel 3     # etkileşimsiz ablasyon, a3 ayarı, A tohum 0–2 (plan 2026-11-29)
     python scripts/ayar_turu.py --asama p --paralel 3     # çıkış biçimi adim/puruzsuz, a3 ayarı, A tohum 0 (plan 2026-12-01)
+    python scripts/ayar_turu.py --asama o --paralel 3     # PFF ön eğitim tohum 0–2 + B (plan 2026-12-01-transfer-l4-3-tohum)
+    python scripts/ayar_turu.py --asama t4 --paralel 3    # transfer 3 tohum: A-ref n3/5, C-og n1/3/5, D n5
     python scripts/ayar_turu.py --ozet                # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -230,6 +232,54 @@ def transfer_isi(etiket, kosul, ek, n, tohum, kat, epoch):
     return is_id, k + (["--epoch", str(epoch)] if epoch else [])
 
 
+# Transfer L4, 3 tohum (plan 2026-12-01-transfer-l4-3-tohum.md): ön eğitim tohum başına L4'te; C onunla ince ayar
+OG_ETIKET, C_OG = "og", "C-og"
+
+
+def og_yolu(tohum: int) -> Path:
+    return KOK / "outputs" / "modeller" / "ayar" / "onegitim" / f"t{tohum}" / "A_esik0.pt"
+
+
+def onegitim_isi(tohum, epoch):
+    is_id = f"og_t{tohum}"
+    k = [sys.executable, str(KOK / "scripts" / "onegitim.py"), "--esik", "0", "--test-idsse", "--tohum", str(tohum),
+         "--model-klasor", f"ayar/onegitim/t{tohum}", "--cikti", str(CIKTI / f"{is_id}.csv")]
+    return is_id, k + (["--epoch", str(epoch)] if epoch else [])
+
+
+def t4_isleri(katlar, epoch) -> list:
+    """A-ref n 3/5 ve D n 5 hemen; C-og yalnız ön eğitimi bitmiş (og CSV'si olan) tohumlar için."""
+    j = [transfer_isi("A-ref", "A", [], n, t, k, epoch) for n in (3, 5) for t in (0, 1, 2) for k in katlar]
+    j += [transfer_isi("D", "D", [], 5, t, k, epoch) for t in (0, 1, 2) for k in katlar]
+    hazir = [t for t in (0, 1, 2) if (CIKTI / f"og_t{t}.csv").exists()]
+    if len(hazir) < 3:
+        print(f"Uyarı: ön eğitimi bitmeyen tohumların C işleri listelenmedi (hazır: {hazir}); --asama o")
+    j += [transfer_isi(C_OG, "C", ["--onegitim", str(og_yolu(t))], n, t, k, epoch)
+          for n in (1, 3, 5) for t in hazir for k in katlar]
+    return j
+
+
+def transfer_farki(rs, etiket, n, ref="A-ref", alan="ADE"):
+    """koşul − ref test ADE, aynı (kat, tohum) çiftleri: (farklar, koşulun iyi olduğu çift sayısı)."""
+    f = []
+    for t in (0, 1, 2):
+        r = tablo(rs, ref, tohum=t, n=n, alan=alan)
+        f += [v - r[k] for k, v in tablo(rs, etiket, tohum=t, n=n, alan=alan).items() if k in r]
+    f = np.array(f)
+    return f, int((f < 0).sum())
+
+
+def transfer_sonucu(f, iyi) -> str:
+    """Yorum kuralı (plandan, sonuçlardan önce sabit): ≥ESIK_M m ortalama ve ≥15/21 çift."""
+    if len(f) != 21:
+        return "eksik"
+    if f.mean() <= -ESIK_M and iyi >= 15:
+        return "transfer faydalı"
+    if f.mean() >= ESIK_M and len(f) - iyi >= 15:
+        return "transfer zararlı"
+    return "anlamlı fark yok"
+
+
 LSTM_ETIKET = "lstm"
 
 
@@ -292,6 +342,10 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         if any(not (CIKTI / f"{i}.csv").exists() for i in ref):
             raise SystemExit(f"Aşama e için önce {ETK_REF} A tohum 0–2 × 7 kat bitmeli")
         j = [transformer_isi(*ETK, "A", t, k, epoch) for t in (0, 1, 2) for k in katlar]
+    elif asama == "o":
+        j = [onegitim_isi(t, epoch) for t in (0, 1, 2)]
+    elif asama == "t4":
+        j = t4_isleri(katlar, epoch)
     elif asama == "p":
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in BICIMLER for k in katlar]
     elif asama == "c3":
@@ -403,12 +457,30 @@ def ozet(rs):
                 fs = f"{fark:+.3f} ({iyi}/{k})" if et != "C-ref" and k else ""
                 print(f"| {et} | {n} | {t} | {len(v)} | {ort(v)} | {ort(test)} | {fs} |")
     print(f"\nBölüm 2 kazananı (doğrulama, 21 çift): {c_kazanani(rs) or 'yok (C-ref korunur)'}")
+
+    if any(r["is"].startswith("og_") for r in rs):
+        print("\n## Transfer L4, 3 tohum (A; test ADE; tohum başına 7 kat ortalaması → ortalama ± std)\n")
+        print("| Koşul | n | Tohum (kat) | Test ADE | Fark (− A-ref) | İyi çift | Karar |")
+        print("|---|---|---|---|---|---|---|")
+        for et, n in [(OG_ETIKET, None)] + [(e, n) for n in (1, 3, 5) for e in ("A-ref", C_OG, "D")]:
+            v = {t: tablo(rs, et, tohum=t, n=n, alan="ADE") for t in (0, 1, 2)}
+            v = {t: d for t, d in v.items() if d}
+            if not v:
+                continue
+            m = np.array([np.mean(list(d.values())) for d in v.values()])
+            fs = iyis = karar = ""
+            if et in (C_OG, "D"):
+                f, iyi = transfer_farki(rs, et, n)
+                fs, iyis, karar = f"{f.mean():+.3f} ± {f.std():.3f}", f"{iyi}/{len(f)}", transfer_sonucu(f, iyi)
+            kats = ",".join(f"{t}({len(d)})" for t, d in v.items())
+            ad = "B (yalnız PFF)" if et == OG_ETIKET else et
+            print(f"| {ad} | {n or 0} | {kats} | {m.mean():.3f} ± {m.std():.3f} | {fs} | {iyis} | {karar} |")
     print(f"Birleşik CSV: {BIRLESIK}")
 
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

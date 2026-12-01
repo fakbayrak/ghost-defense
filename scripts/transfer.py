@@ -11,6 +11,8 @@ Kullanım:
     .venv/Scripts/python scripts/transfer.py --kosul C --mac 1 --kat J03WMX --epoch 2
     # ayar turu Bölüm 2–3 (ayar_turu.py çağırır): ince ayar varyantı / tohum, ayrı CSV
     .venv/Scripts/python scripts/transfer.py --kosul C --mac 1 --dondur --etiket C-dondur --tohum 1         --cikti outputs/sonuclar/ayar/x.csv
+    # L4 ön eğitimi (plan 2026-12-01-transfer-l4-3-tohum.md): C / B tohumun kendi checkpoint'iyle
+    python scripts/transfer.py --kosul C --mac 3 --tohum 1 --etiket C-og --onegitim outputs/modeller/ayar/onegitim/t1/A_esik0.pt
 Çıktılar: outputs/modeller/transfer/<koşul><n>/<test_mac>.pt (+ _gunluk.csv),
           outputs/sonuclar/transfer_idsse.csv (koşul/n/maç satırı varsa üzerine yazılır).
 """
@@ -64,7 +66,7 @@ def calistir(kosul, n, kat_no, kat, sab, pff_egitim, a, cihaz):
     H, L = test.gecmis, test.uzunluk
     test_y = cihaza(test.yigin(), cihaz)
     if kosul == "B":
-        model, _ = yukle(ONEGITIM, HayaletTransformer, cihaz)
+        model, _ = yukle(a.onegitim, HayaletTransformer, cihaz)
         en_iyi_ep, egitim_maclari, dog_ade = -1, [], np.nan
     else:
         egitim_maclari = egitim_alt_kumesi(kat, kat_no, n)
@@ -73,7 +75,7 @@ def calistir(kosul, n, kat_no, kat, sab, pff_egitim, a, cihaz):
         ayar = ayar_sec(kosul, a.epoch, a.lr, a.tohum)
         torch.manual_seed(ayar.tohum)
         if kosul == "C":
-            model, _ = yukle(ONEGITIM, HayaletTransformer, cihaz)
+            model, _ = yukle(a.onegitim, HayaletTransformer, cihaz)
             if a.dondur:
                 dondur(model, blok=2)
         else:
@@ -136,10 +138,15 @@ def main():
     p.add_argument("--tohum", type=int, default=0)
     p.add_argument("--etiket", default="", help="koşul adı yerine (ör. C-dondur); model klasörü ve adı")
     p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
+    p.add_argument("--onegitim", type=Path, default=ONEGITIM, help="B / C için ön eğitim checkpoint'i")
     a = p.parse_args()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
-    k = torch.load(ONEGITIM, map_location="cpu", weights_only=True)
+    k = torch.load(a.onegitim, map_location="cpu", weights_only=True)
     sab = Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"]))
+    if a.onegitim != ONEGITIM and ONEGITIM.exists():   # şablon PFF'den deterministik: koşullar aynı şablonu kullanmalı
+        s0 = torch.load(ONEGITIM, map_location="cpu", weights_only=True)["sablon"]
+        if not all(np.allclose(s0[t], k["sablon"][t], atol=1e-6) for t in ("hucum", "savunma")):
+            raise SystemExit(f"{a.onegitim} şablonu {ONEGITIM.name} ile farklı — koşullar aynı şablonu kullanmalı")
     bitmis = set()
     if a.devam and a.cikti.exists():
         with open(a.cikti, encoding="utf-8") as f:
@@ -148,7 +155,7 @@ def main():
     katlar = [(i, kt) for i, kt in enumerate(mac_disari_katlar(MACLAR)) if a.kat in ("hepsi", kt["test"][0])]
     if not katlar:
         raise SystemExit(f"Bilinmeyen maç: {a.kat}")
-    print(f"Cihaz {cihaz} | şablon {ONEGITIM.name} | koşullar {a.kosul} | n {a.mac}", flush=True)
+    print(f"Cihaz {cihaz} | ön eğitim {a.onegitim} | koşullar {a.kosul} | n {a.mac}", flush=True)
     yeni = []
     for kosul in a.kosul:
         nler = [0] if kosul == "B" else ([5] if kosul == "D" else a.mac)
