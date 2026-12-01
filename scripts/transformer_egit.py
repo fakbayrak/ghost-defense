@@ -101,6 +101,8 @@ def main():
     p.add_argument("--epoch", type=int, default=60)
     p.add_argument("--devam", action="store_true", help="CSV'de sonucu olan kat/kurulumları atla")
     p.add_argument("--etkilesimsiz", action="store_true", help="ablasyon: savunmacılar birbirini görmez")
+    p.add_argument("--bicim", default="konum", choices=["konum", "adim", "puruzsuz"],
+                   help="A çıkış biçimi (plan 2026-12-01-titreme-cikis-bicimi.md)")
     # Ayar turu (plan 2026-11-20-transformer-ayar-turu.md); varsayılanlar mevcut ayarla aynı.
     p.add_argument("--d", type=int, default=128)
     p.add_argument("--ff", type=int, default=256)
@@ -133,6 +135,8 @@ def main():
     if a.model_klasor:
         klasor_adi = a.model_klasor
     model_ayar = dict(d=a.d, ff=a.ff, blok=a.blok, dropout=a.dropout)
+    if a.bicim != "konum":
+        model_ayar["bicim"] = a.bicim
     sinif = HayaletTransformer
     if a.cvae:
         sinif = HayaletCVAE

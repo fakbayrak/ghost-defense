@@ -6,6 +6,8 @@ Kullanım:
     .venv/Scripts/python scripts/gercekcilik.py --yerel --devam    # eski yerel modeller (geliştirme)
     .venv/Scripts/python scripts/gercekcilik.py --ozet             # 3 tohum ortalama ± std + AS1 kuralı (21 çift)
     .venv/Scripts/python scripts/gercekcilik.py --esik             # hız/ivme eşiklerini IDSSE'den hesapla
+    .venv/Scripts/python scripts/gercekcilik.py --bolum dogrulama --bicim-modelleri --sg   # çıkış biçimi kararı
+                                                                        # (plan 2026-12-01-titreme-cikis-bicimi.md)
     .venv/Scripts/python scripts/gercekcilik.py --veri metrica --devam   # sıfır atış: kat modelleri Metrica'nın 3 maçında
                                                                         # (plan 2026-12-01-gercekcilik-metrica.md)
 Dosyası olmayan model atlanır (c3 bitmeden de koşulabilir; --devam ile sonra tamamlanır).
@@ -34,7 +36,9 @@ from ghostdef.modeller.transformer import HayaletTransformer
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
 MOD = KOK / "modeller"
-CSV = {"idsse": KOK / "sonuclar" / "gercekcilik.csv", "metrica": KOK / "sonuclar" / "gercekcilik_metrica.csv"}
+CSV = {"idsse": KOK / "sonuclar" / "gercekcilik.csv", "metrica": KOK / "sonuclar" / "gercekcilik_metrica.csv",
+       "dogrulama": KOK / "sonuclar" / "gercekcilik_dogrulama.csv"}
+SG = (9, 2)   # Savitzky–Golay pencere (kare) ve derece; önceden sabit (plan 2026-12-01-titreme-cikis-bicimi.md)
 ANAHTAR = ("model", "kurulum", "tohum", "kat_modeli", "test_mac")
 GERCEK, TR, CV, CV_ORT = "Gerçek", "Transformer", "CVAE", "CVAE (örnek ort.)"
 
@@ -45,26 +49,40 @@ L4 = [(ad, sinif, kur, t, f"ayar/{klasor}/t{t}/{kur}/{{kat}}.pt") for t in (0, 1
     (CV, HayaletCVAE, "A", "cv_b1_e2"), (CV, HayaletCVAE, "B", "cv_b1_e2")]]
 YEREL = [(ad + " (yerel)", sinif, kur, 0, f"{klasor}/{kur}/{{kat}}.pt") for kur in ("A", "B")
          for ad, sinif, klasor in [("LSTM", RolLSTM, "lstm_sablon"), (TR, HayaletTransformer, "transformer")]]
+# Çıkış biçimi deneyi (L4, A, tohum 0): `konum` = L4 Transformer t0 (a3); + LSTM t0 bağlam için
+BICIM = [m for m in L4 if m[2] == "A" and m[3] == 0 and m[1] is not HayaletCVAE] + [
+    (f"{TR} ({b})", HayaletTransformer, "A", 0, f"ayar/a3_{b}/t0/A/{{kat}}.pt") for b in ("adim", "puruzsuz")]
 BASELINE = [("Topa göre rol ort.", TopaGoreRolOrtalamasi, ("A", "B")), ("Sabit hız", SabitHiz, ("B",))]
 
 
 def satir(ad, kurulum, tohum, kat_modeli, test_mac, t, y, H, gercek) -> dict:
-    """t [B,K,L,11,2] tüm pencere → son 3 s'de ölçütler + ADE / APD."""
+    """t [B,K,L,11,2] tüm pencere → son 3 s'de ölçütler + ADE / APD (+ Metrica'da Metrica eşikleriyle aşım)."""
     t, hedef, mask = t[:, :, H:], y["hedef"][:, H:], hedef_maskesi(y)[:, H:]
+    ek = {}
+    if str(test_mac).startswith("metrica"):
+        ek = {"hiz_asim_m": float((gc.hiz(t, mask) > gc.HIZ_ESIK_METRICA).float().mean()),
+              "ivme_asim_m": float((gc.ivme(t, mask) > gc.IVME_ESIK_METRICA).float().mean())}
     return {"model": ad, "kurulum": kurulum, "tohum": tohum, "kat_modeli": kat_modeli, "test_mac": test_mac,
             "pencere": len(t), "K": t.shape[1],
             "ADE": float(metrikler.ade(t, hedef, mask)), "APD": float(metrikler.apd(t, hedef, mask)),
-            **gc.olc(t, mask, gercek)}
+            **gc.olc(t, mask, gercek), **ek}
 
 
 def test_maclari(veri, kat) -> list:
-    """[(maç, klasör)]: IDSSE'de katın test maçı; Metrica'da 3 maç (hiçbir eğitim/şablon/seçimde kullanılmaz)."""
+    """[(maç, klasör)]: IDSSE'de katın test maçı; Metrica'da 3 maç (hiçbir eğitim/şablon/seçimde kullanılmaz);
+    `dogrulama`: katın IDSSE doğrulama maçı (çıkış biçimi seçimi test maçına dokunmasın)."""
     if veri == "metrica":
         return [(m, VERI_KOK / "metrica") for m in metrica.MACLAR]
-    return [(kat["test"][0], VERI_KOK / "idsse")]
+    return [(kat["dogrulama" if veri == "dogrulama" else "test"][0], VERI_KOK / "idsse")]
 
 
-def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse"):
+def sg(t: torch.Tensor) -> torch.Tensor:
+    """Zamanda (eksen 2) Savitzky–Golay; [B,K,L,11,2]."""
+    from scipy.signal import savgol_filter
+    return torch.from_numpy(savgol_filter(t.cpu().numpy(), *SG, axis=2)).to(t)
+
+
+def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse", sg_ekle=False):
     km, maclar = kat["test"][0], test_maclari(veri, kat)
     sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
     onbellek = {}
@@ -92,6 +110,8 @@ def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse"):
     for ad, sinif, kur, tohum, sablon_yol in modeller:
         dosya = MOD / sablon_yol.format(kat=km)
         adlar = [ad, CV_ORT] if sinif is HayaletCVAE else [ad]
+        sg_var = sg_ekle and kur == "A" and sinif is not RolLSTM
+        adlar += [a + " (SG)" for a in adlar] if sg_var else []
         if not dosya.exists() or all((a, kur, str(tohum), km, m) in bitmis for a in adlar for m, _ in maclar):
             continue
         model, k = yukle(dosya, sinif, cihaz)
@@ -103,6 +123,10 @@ def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse"):
             yield satir(ad, kur, tohum, km, m, t, y, H, gercek)
             if sinif is HayaletCVAE:
                 yield satir(CV_ORT, kur, tohum, km, m, t.mean(1, keepdim=True), y, H, gercek)
+            if sg_var:
+                yield satir(ad + " (SG)", kur, tohum, km, m, sg(t), y, H, gercek)
+                if sinif is HayaletCVAE:
+                    yield satir(CV_ORT + " (SG)", kur, tohum, km, m, sg(t.mean(1, keepdim=True)), y, H, gercek)
         print(f"{ad} {kur} t{tohum} {km}: tamam", flush=True)
 
 
@@ -129,7 +153,7 @@ def yaz(yeni: list, yol):
 # ---------------------------------------------------------------- özet ve AS1 kuralı
 SUTUNLAR = ["ADE", "APD", "hiz_ort", "hiz_W1", "ivme_ort", "ivme_W1", "mesafe_W1", "genislik_ort", "genislik_W1",
             "derinlik_ort", "derinlik_W1", "hiz_asim", "ivme_asim", "carpisma", "saha_disi"]
-YUZDE = {"hiz_asim", "ivme_asim", "carpisma", "saha_disi"}
+YUZDE = {"hiz_asim", "ivme_asim", "carpisma", "saha_disi", "hiz_asim_m", "ivme_asim_m"}
 
 
 def tablo(rs, model, kurulum, tohum, alan) -> dict:
@@ -157,15 +181,16 @@ def as1_kurali(rs, kurulum, alan):
 def ozet(rs):
     if not rs:
         raise SystemExit("Sonuç CSV'si yok — önce ölçüm koş")
+    sutunlar = SUTUNLAR + [a for a in ("hiz_asim_m", "ivme_asim_m") if a in rs[0]]   # _m: Metrica eşiği
     for kur in ("A", "B"):
         print(f"\n## Kurulum {kur} (son 3 s; tohum başına 7 kat ortalaması → tohumlar üzerinden ortalama ± std; "
               f"oranlar %)\n")
-        print("| Model | Tohum | " + " | ".join(SUTUNLAR) + " |")
-        print("|---|---|" + "---|" * len(SUTUNLAR))
+        print("| Model | Tohum | " + " | ".join(sutunlar) + " |")
+        print("|---|---|" + "---|" * len(sutunlar))
         for m in dict.fromkeys(r["model"] for r in rs if r["kurulum"] == kur):
             tohumlar = sorted({r["tohum"] for r in rs if r["model"] == m and r["kurulum"] == kur})
             hucre = []
-            for a in SUTUNLAR:
+            for a in sutunlar:
                 v = np.array([np.mean(list(tablo(rs, m, kur, t, a).values())) for t in tohumlar])
                 v = v * 100 if a in YUZDE else v
                 hucre.append(f"{v.mean():.2f}" + (f" ± {v.std():.2f}" if len(v) > 1 else ""))
@@ -177,17 +202,18 @@ def ozet(rs):
             print(f"- {a}: CVAE gerçeğe yakın {iyi}/{n} → **{karar}**")
 
 
-def esik_hesapla():
+def esik_hesapla(veri="idsse"):
     hizlar, ivmeler = [], []
-    for m in MACLAR:
-        d = np.load(VERI_KOK / "idsse" / f"{m}.npz")
+    for m in (MACLAR if veri == "idsse" else metrica.MACLAR):
+        d = np.load(VERI_KOK / veri / f"{m}.npz")
+        assert float(d["hz"]) == 10, d["hz"]
         pos, mask, seg = torch.from_numpy(d["pos"][:, SAV]), torch.from_numpy(d["mask"][:, SAV]), d["segment_id"]
         for s in np.unique(seg):
             i = np.flatnonzero(seg == s)
             hizlar.append(gc.hiz(pos[i][None], mask[i][None]).numpy())
             ivmeler.append(gc.ivme(pos[i][None], mask[i][None]).numpy())
     h, a = gc.esik(np.concatenate(hizlar), np.concatenate(ivmeler))
-    print(f"IDSSE savunmacı %99,9: hız {h:.2f} m/s, ivme {a:.2f} m/s² → gercekcilik.HIZ_ESIK / IVME_ESIK")
+    print(f"{veri} savunmacı %99,9: hız {h:.2f} m/s, ivme {a:.2f} m/s²")
 
 
 def main():
@@ -198,19 +224,26 @@ def main():
     p.add_argument("--ozet", action="store_true")
     p.add_argument("--esik", action="store_true")
     p.add_argument("--veri", default="idsse", choices=["idsse", "metrica"], help="test verisi (metrica = sıfır atış)")
+    p.add_argument("--bolum", default="test", choices=["test", "dogrulama"], help="IDSSE katının hangi maçı")
+    p.add_argument("--bicim-modelleri", action="store_true", help="çıkış biçimi deneyinin modelleri (ayar/a3_<biçim>)")
+    p.add_argument("--sg", action="store_true", help="A'da Transformer/CVAE için Savitzky–Golay satırları da")
     a = p.parse_args()
-    yol = CSV[a.veri]
+    if a.bolum == "dogrulama" and a.veri != "idsse":
+        raise SystemExit("--bolum dogrulama yalnız IDSSE ile")
+    veri = "dogrulama" if a.bolum == "dogrulama" else a.veri
+    yol = CSV[veri]
+    modeller = BICIM if a.bicim_modelleri else YEREL if a.yerel else L4
     if a.esik:
-        return esik_hesapla()
+        return esik_hesapla(a.veri)
     if a.ozet:
         return ozet(oku(yol))
     bitmis = {tuple(r[k] for k in ANAHTAR) for r in oku(yol)} if a.devam else set()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     katlar = [k for k in mac_disari_katlar(MACLAR) if a.kat in ("hepsi", k["test"][0])]
-    print(f"Cihaz {cihaz} | modeller {'yerel' if a.yerel else 'L4'} | veri {a.veri} | {len(katlar)} kat", flush=True)
+    print(f"Cihaz {cihaz} | {len(modeller)} model | veri {veri} | SG {a.sg} | {len(katlar)} kat", flush=True)
     yeni = []
     for kat in katlar:
-        for r in kat_satirlari(kat, YEREL if a.yerel else L4, bitmis, cihaz, a.veri):
+        for r in kat_satirlari(kat, modeller, bitmis, cihaz, veri, a.sg):
             yeni.append(r)
             yaz(yeni, yol)   # yarıda kesilirse kayıp olmasın
         print(f"Kat {kat['test'][0]}: tamam", flush=True)

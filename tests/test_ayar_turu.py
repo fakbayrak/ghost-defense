@@ -61,3 +61,12 @@ def test_etkilesimsiz_fark_ve_kural():
     assert len(f) == 21 and iyi == 15 and a.etk_sonucu(f, iyi) == "anlamlı fark yok"   # ort. +0,043 < 0,05
     assert a.etk_sonucu(f + 0.01, iyi) == "etkileşim faydalı"
     assert a.etk_sonucu(f[:20], iyi) == "eksik"
+
+
+def test_bicim_isleri():
+    j = a.isler("p", [], a.MACLAR, None)
+    assert len(j) == 14
+    for i, k in j:
+        b = k[k.index("--bicim") + 1]
+        assert b in ("adim", "puruzsuz") and k[k.index("--lr") + 1] == "0.0001" and "--etkilesimsiz" not in k
+        assert f"ayar/a3_{b}/t0" in " ".join(k) and "_A_t0_" in i

@@ -14,7 +14,14 @@ Sosyal dikkatte eksik hücum oyuncusu / top anahtar olarak maskelenir; savunma j
 savunmayı görmez (aksi halde bilgi hücum üzerinden dolaylı akar). LSTM'in bilgi kümesine eşdeğer.
 
 Çıkış başlığı ve arayüz `RolLSTM` ile aynı: [B,1,L,11,2] metre; B'de sabit hız tabanı + kayma.
+
+`bicim` (A; plan docs/plans/2026-12-01-titreme-cikis-bicimi.md — kare başına bağımsız konum titriyor):
+`konum` kare başına konum; `adim` ilk kare konumu + ayrı başlıktan metre cinsinden adımların kümülatif toplamı;
+`puruzsuz` konum zamanda `TABAN_K` kübik B-spline tabanına izdüşürülür (düşük geçiren; doğrusal/2. derece yolu tam korur.
+DCT uçlarda halka yapıp doğrusal yolda 10 m/s² ivme üretiyordu → plandan sapma).
 """
+import numpy as np
+
 import torch
 import torch.nn.functional as F
 from torch import nn
@@ -27,6 +34,16 @@ from .lstm import TOP_Z_OLCEK
 N_AJAN = TOP + 1
 SAV = slice(N_TAKIM, TOP)
 OZELLIK = 5
+BICIMLER = ("konum", "adim", "puruzsuz")
+TABAN_K = 10   # 50 karede (5 s) düğüm aralığı ~0,7 s
+
+
+def spline_izdusum(L: int, k: int = TABAN_K) -> torch.Tensor:
+    """[L,L] en küçük kareler izdüşümü B (BᵀB)⁻¹ Bᵀ; B = k adet kıskaçlı, eşit düğümlü kübik B-spline."""
+    from scipy.interpolate import BSpline
+    dugum = np.r_[[0.0] * 3, np.linspace(0, 1, k - 2), [1.0] * 3]
+    B = BSpline.design_matrix(np.linspace(0, 1, L), dugum, 3).toarray()
+    return torch.from_numpy(B @ np.linalg.pinv(B)).float()
 
 
 def jeton_ozellikleri(yigin, kurulum: str) -> torch.Tensor:
@@ -88,15 +105,20 @@ class Katman(nn.Module):
 
 class HayaletTransformer(nn.Module):
     def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
-                 dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True):
+                 dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, bicim: str = "konum"):
         super().__init__()
         if kurulum not in ("A", "B"):
             raise ValueError(f"kurulum 'A' veya 'B' olmalı, {kurulum!r} verildi")
         if d % baslik:
             raise ValueError("d başlık sayısına bölünmeli")
+        if bicim not in BICIMLER or (bicim != "konum" and kurulum != "A"):
+            raise ValueError(f"bicim {BICIMLER} içinden olmalı; B'de yalnız 'konum' ({bicim!r}, {kurulum})")
         self.kurulum, self.savunma_etkilesim = kurulum, savunma_etkilesim
         self.ayar = dict(kurulum=kurulum, d=d, baslik=baslik, blok=blok, ff=ff, dropout=dropout,
                          kare=kare, savunma_etkilesim=savunma_etkilesim)
+        if bicim != "konum":   # eski kayıtlar bu anahtarsız yüklenir
+            self.ayar["bicim"] = bicim
+        self.bicim = bicim
         self.girdi = nn.Linear(OZELLIK, d)
         self.ajan = nn.Embedding(N_AJAN, d)
         self.kare = nn.Embedding(kare, d)
@@ -111,6 +133,12 @@ class HayaletTransformer(nn.Module):
             izin[:, SAV] = False                    # kimse savunmayı görmez …
             izin[SAV, SAV] = torch.eye(N_TAKIM, dtype=torch.bool)  # … savunmacı yalnız kendini
         self.register_buffer("yapisal_izin", izin, persistent=False)
+        if bicim == "adim":
+            self.adim = nn.Linear(d, 2)   # metre/kare; sıfır başlangıç → başta sabit konum
+            nn.init.zeros_(self.adim.weight)
+            nn.init.zeros_(self.adim.bias)
+        if bicim == "puruzsuz":
+            self.register_buffer("izdusum", spline_izdusum(kare), persistent=False)
 
     def sosyal_izin(self, yigin) -> torch.Tensor:
         """[B*L,1,23,23]: yapısal izin ∧ anahtar geçerli (hücum/top maskesi; savunma hep geçerli)."""
@@ -137,7 +165,14 @@ class HayaletTransformer(nn.Module):
             x = zaman(x.transpose(1, 2).reshape(B * N, L, d)).view(B, N, L, d).transpose(1, 2)
             x = sosyal(x.reshape(B * L, N, d), izin).view(B, L, N, d)
         with torch.autocast(x.device.type, enabled=False):      # başlık fp32 (bf16 eğitimde de)
-            y = self.cikis(self.son_ln(x[:, :, SAV].float()))    # [B,L,11,2] normalize
+            h = self.son_ln(x[:, :, SAV].float())
+            y = self.cikis(h)                                    # [B,L,11,2] normalize
+            if self.bicim == "adim":
+                adim = self.adim(h[:, 1:])
+                return torch.cat([denormalize(y[:, :1]), denormalize(y[:, :1]) + adim.cumsum(1)], 1)[:, None]
+            if self.bicim == "puruzsuz":
+                P = self.izdusum if L == len(self.izdusum) else spline_izdusum(L).to(y.device)
+                y = torch.einsum("ts,bsnc->btnc", P, y)
         if self.kurulum == "A":
             return denormalize(y)[:, None]
         g = yigin["savunma_gecmis"]

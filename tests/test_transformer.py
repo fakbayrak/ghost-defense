@@ -132,3 +132,34 @@ def test_dondur_donuk_parametreler_degismez():
         if n in adlar:
             assert torch.equal(p, once[n]), n
     assert not torch.equal(m.cikis.weight, once["cikis.weight"])
+
+
+# ---- çıkış biçimleri (plan 2026-12-01-titreme-cikis-bicimi.md)
+@pytest.mark.parametrize("bicim", ["adim", "puruzsuz"])
+def test_bicim_cikis_sekli_ve_kayit(bicim, tmp_path):
+    m = HayaletTransformer("A", bicim=bicim, **KUCUK)
+    out = m(sentetik_yigin(kurulum="A"))
+    assert out.shape == (8, 1, L, 11, 2) and torch.isfinite(out).all()
+    kaydet(tmp_path / "m.pt", m, EgitimAyari(), {})
+    m2, _ = yukle(tmp_path / "m.pt", HayaletTransformer)
+    assert m2.bicim == bicim
+    with pytest.raises(ValueError):
+        HayaletTransformer("B", bicim=bicim, **KUCUK)
+
+
+def test_adim_baslangicta_sabit_konum():
+    out = HayaletTransformer("A", bicim="adim", **KUCUK)(sentetik_yigin(kurulum="A"))
+    assert torch.allclose(out, out[:, :, :1].expand_as(out))   # sıfır adım başlığı → ivme 0
+
+
+def test_spline_izdusum_dogrusal_yolu_korur_gurultuyu_bastirir():
+    from ghostdef.modeller.transformer import spline_izdusum
+    P = spline_izdusum(50)
+    yol = torch.linspace(0, 14.7, 50)                # 3 m/s sabit hız
+    assert torch.allclose(P @ yol, yol, atol=1e-3)
+    egri = 0.5 * 2.0 * (torch.arange(50) * 0.1) ** 2      # 2 m/s² sabit ivme
+    assert torch.allclose(P @ egri, egri, atol=1e-3)
+    assert torch.allclose(P @ P, P, atol=1e-4)            # izdüşüm
+    gurultu = torch.randn(50, generator=torch.Generator().manual_seed(0)) * 0.3
+    ivme = lambda v: (v[2:] - 2 * v[1:-1] + v[:-2]).abs().mean() / 0.01
+    assert ivme(P @ gurultu) < 0.1 * ivme(gurultu)

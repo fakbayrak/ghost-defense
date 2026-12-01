@@ -19,6 +19,7 @@ Kullanım:
     python scripts/ayar_turu.py --asama c1 --paralel 3    # CVAE β × KL eşiği, A tohum 0 (plan 2026-11-27-cvae.md)
     python scripts/ayar_turu.py --asama c3 --paralel 3    # CVAE kazananı: A tohum 1–2, B tohum 0–2
     python scripts/ayar_turu.py --asama e --paralel 3     # etkileşimsiz ablasyon, a3 ayarı, A tohum 0–2 (plan 2026-11-29)
+    python scripts/ayar_turu.py --asama p --paralel 3     # çıkış biçimi adim/puruzsuz, a3 ayarı, A tohum 0 (plan 2026-12-01)
     python scripts/ayar_turu.py --ozet                # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -166,6 +167,12 @@ ETK_REF = "a3_lr1e-4"
 ETK = ("a3_etk", {**dict((e, d) for e, _, d in ADAYLAR_1)[ETK_REF], "etkilesimsiz": True})
 
 
+# Çıkış biçimi (plan 2026-12-01-titreme-cikis-bicimi.md): a3 ayarı + bicim; referans `konum` = a3 tohum 0 (L4'te var)
+BICIMLER = [(f"a3_{b}", {**ETK[1], "bicim": b}) for b in ("adim", "puruzsuz")]
+for _, d in BICIMLER:
+    del d["etkilesimsiz"]
+
+
 def etk_farki(rs, alan="ADE"):
     """etkileşimsiz − a3, aynı (kat, tohum) çiftleri (A): (farklar, etkileşimli daha iyi çift sayısı)."""
     f = []
@@ -285,6 +292,8 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         if any(not (CIKTI / f"{i}.csv").exists() for i in ref):
             raise SystemExit(f"Aşama e için önce {ETK_REF} A tohum 0–2 × 7 kat bitmeli")
         j = [transformer_isi(*ETK, "A", t, k, epoch) for t in (0, 1, 2) for k in katlar]
+    elif asama == "p":
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in BICIMLER for k in katlar]
     elif asama == "c3":
         v = cvae_kazanani(rs)
         print(f"CVAE kazananı: {v}")
@@ -399,7 +408,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

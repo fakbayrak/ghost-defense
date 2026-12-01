@@ -14,6 +14,9 @@ DT = 0.1
 CARPISMA_M = 1.0   # bizim seçimimiz (plan), literatür değeri değil
 # IDSSE gerçek savunmacılarının %99,9 yüzdeliği (7 maç, `scripts/gercekcilik.py --esik`, 2026-11-30)
 HIZ_ESIK, IVME_ESIK = 8.21, 9.49
+# Metrica gerçek savunmacılarının %99,9 yüzdeliği (3 maç, `--esik --veri metrica`, 2026-12-01); ivme kuyruğu izleme
+# sıçramalarıyla kalın (medyan 1,2, %99 5,3 m/s² — IDSSE'den sakin), eşik bu yüzden yüksek.
+HIZ_ESIK_METRICA, IVME_ESIK_METRICA = 8.15, 25.54
 DAGILIMLAR = ("hiz", "ivme", "mesafe", "genislik", "derinlik")
 
 
