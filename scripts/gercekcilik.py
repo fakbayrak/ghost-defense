@@ -6,8 +6,11 @@ Kullanım:
     .venv/Scripts/python scripts/gercekcilik.py --yerel --devam    # eski yerel modeller (geliştirme)
     .venv/Scripts/python scripts/gercekcilik.py --ozet             # 3 tohum ortalama ± std + AS1 kuralı (21 çift)
     .venv/Scripts/python scripts/gercekcilik.py --esik             # hız/ivme eşiklerini IDSSE'den hesapla
+    .venv/Scripts/python scripts/gercekcilik.py --veri metrica --devam   # sıfır atış: kat modelleri Metrica'nın 3 maçında
+                                                                        # (plan 2026-12-01-gercekcilik-metrica.md)
 Dosyası olmayan model atlanır (c3 bitmeden de koşulabilir; --devam ile sonra tamamlanır).
-Çıktı: outputs/sonuclar/gercekcilik.csv (anahtar: model, kurulum, tohum, test_mac; satırlar üzerine yazılır).
+Çıktı: outputs/sonuclar/gercekcilik.csv | gercekcilik_metrica.csv (anahtar: model, kurulum, tohum, kat_modeli, test_mac;
+satırlar üzerine yazılır). Özet kat başına test maçlarının ortalamasını alır (IDSSE 1, Metrica 3 maç).
 """
 import argparse
 import csv
@@ -19,6 +22,7 @@ import torch
 from ghostdef import gercekcilik as gc
 from ghostdef import metrikler
 from ghostdef.baseline.basit import SabitHiz, TopaGoreRolOrtalamasi
+from ghostdef.data import metrica
 from ghostdef.data.bolme import mac_disari_katlar
 from ghostdef.data.idsse import MACLAR
 from ghostdef.data.pencere import SAV, VERI_KOK, PencereVeriSeti
@@ -30,8 +34,8 @@ from ghostdef.modeller.transformer import HayaletTransformer
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
 MOD = KOK / "modeller"
-CSV = KOK / "sonuclar" / "gercekcilik.csv"
-ANAHTAR = ("model", "kurulum", "tohum", "test_mac")
+CSV = {"idsse": KOK / "sonuclar" / "gercekcilik.csv", "metrica": KOK / "sonuclar" / "gercekcilik_metrica.csv"}
+ANAHTAR = ("model", "kurulum", "tohum", "kat_modeli", "test_mac")
 GERCEK, TR, CV, CV_ORT = "Gerçek", "Transformer", "CVAE", "CVAE (örnek ort.)"
 
 # (ad, sınıf, kurulum, tohum, yol şablonu) — L4: ayar turu klasörleri (sifir_atis.py L4_AGLARI ile aynı düzen)
@@ -44,55 +48,75 @@ YEREL = [(ad + " (yerel)", sinif, kur, 0, f"{klasor}/{kur}/{{kat}}.pt") for kur 
 BASELINE = [("Topa göre rol ort.", TopaGoreRolOrtalamasi, ("A", "B")), ("Sabit hız", SabitHiz, ("B",))]
 
 
-def satir(ad, kurulum, tohum, test_mac, t, y, H, gercek) -> dict:
+def satir(ad, kurulum, tohum, kat_modeli, test_mac, t, y, H, gercek) -> dict:
     """t [B,K,L,11,2] tüm pencere → son 3 s'de ölçütler + ADE / APD."""
     t, hedef, mask = t[:, :, H:], y["hedef"][:, H:], hedef_maskesi(y)[:, H:]
-    return {"model": ad, "kurulum": kurulum, "tohum": tohum, "test_mac": test_mac, "pencere": len(t), "K": t.shape[1],
+    return {"model": ad, "kurulum": kurulum, "tohum": tohum, "kat_modeli": kat_modeli, "test_mac": test_mac,
+            "pencere": len(t), "K": t.shape[1],
             "ADE": float(metrikler.ade(t, hedef, mask)), "APD": float(metrikler.apd(t, hedef, mask)),
             **gc.olc(t, mask, gercek)}
 
 
-def kat_satirlari(kat, modeller, bitmis, cihaz):
-    km = kat["test"][0]
+def test_maclari(veri, kat) -> list:
+    """[(maç, klasör)]: IDSSE'de katın test maçı; Metrica'da 3 maç (hiçbir eğitim/şablon/seçimde kullanılmaz)."""
+    if veri == "metrica":
+        return [(m, VERI_KOK / "metrica") for m in metrica.MACLAR]
+    return [(kat["test"][0], VERI_KOK / "idsse")]
+
+
+def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse"):
+    km, maclar = kat["test"][0], test_maclari(veri, kat)
     sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
+    onbellek = {}
+
+    def veri_al(m, klasor, kur, sablon):
+        """(yığın, H, gerçek dağılımlar); aynı şablonlu modeller (aynı kat) yığını paylaşır."""
+        a = (m, kur, sablon.savunma.tobytes())
+        if a not in onbellek:
+            ds = PencereVeriSeti([m], klasor=klasor, kurulum=kur, adim=10, sablon=sablon)
+            y, H = cihaza(ds.yigin(), cihaz), ds.gecmis
+            onbellek[a] = y, H, gc.dagilimlar(y["hedef"][:, H:], hedef_maskesi(y)[:, H:])
+        return onbellek[a]
+
     egitim = None
-    for kur in ("A", "B"):
-        ds = PencereVeriSeti([km], kurulum=kur, adim=10, sablon=sab)
-        y, H = cihaza(ds.yigin(), cihaz), ds.gecmis
-        gercek = gc.dagilimlar(y["hedef"][:, H:], hedef_maskesi(y)[:, H:])
-        if (GERCEK, kur, "0", km) not in bitmis:
-            yield satir(GERCEK, kur, 0, km, y["hedef"][:, None], y, H, gercek)
-        for ad, sinif, kurlar in BASELINE:
-            if kur in kurlar and (ad, kur, "0", km) not in bitmis:
-                egitim = egitim or PencereVeriSeti(kat["egitim"], sablon=sab)
-                t = sinif().fit(egitim).tahmin({k: v.cpu() for k, v in y.items()}).to(cihaz)
-                yield satir(ad, kur, 0, km, t, y, H, gercek)
+    for m, klasor in maclar:
+        for kur in ("A", "B"):
+            y, H, gercek = veri_al(m, klasor, kur, sab)
+            if (GERCEK, kur, "0", km, m) not in bitmis:
+                yield satir(GERCEK, kur, 0, km, m, y["hedef"][:, None], y, H, gercek)
+            for ad, sinif, kurlar in BASELINE:
+                if kur in kurlar and (ad, kur, "0", km, m) not in bitmis:
+                    egitim = egitim or PencereVeriSeti(kat["egitim"], sablon=sab)
+                    t = sinif().fit(egitim).tahmin({k: v.cpu() for k, v in y.items()}).to(cihaz)
+                    yield satir(ad, kur, 0, km, m, t, y, H, gercek)
     for ad, sinif, kur, tohum, sablon_yol in modeller:
         dosya = MOD / sablon_yol.format(kat=km)
         adlar = [ad, CV_ORT] if sinif is HayaletCVAE else [ad]
-        if not dosya.exists() or all((a, kur, str(tohum), km) in bitmis for a in adlar):
+        if not dosya.exists() or all((a, kur, str(tohum), km, m) in bitmis for a in adlar for m, _ in maclar):
             continue
         model, k = yukle(dosya, sinif, cihaz)
-        ds = PencereVeriSeti([km], kurulum=kur, adim=10,
-                             sablon=Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"])))
-        y, H = cihaza(ds.yigin(), cihaz), ds.gecmis
-        gercek = gc.dagilimlar(y["hedef"][:, H:], hedef_maskesi(y)[:, H:])
-        torch.manual_seed(tohum)   # CVAE örnekleri tekrarlanabilir
-        t = tahmin_et(model, y).float()
-        yield satir(ad, kur, tohum, km, t, y, H, gercek)
-        if sinif is HayaletCVAE:
-            yield satir(CV_ORT, kur, tohum, km, t.mean(1, keepdim=True), y, H, gercek)
+        sab_m = Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"]))
+        for m, klasor in maclar:
+            y, H, gercek = veri_al(m, klasor, kur, sab_m)
+            torch.manual_seed(tohum)   # CVAE örnekleri tekrarlanabilir
+            t = tahmin_et(model, y).float()
+            yield satir(ad, kur, tohum, km, m, t, y, H, gercek)
+            if sinif is HayaletCVAE:
+                yield satir(CV_ORT, kur, tohum, km, m, t.mean(1, keepdim=True), y, H, gercek)
         print(f"{ad} {kur} t{tohum} {km}: tamam", flush=True)
 
 
-def oku(yol=CSV) -> list:
+def oku(yol) -> list:
     if not yol.exists():
         return []
     with open(yol, encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        rs = list(csv.DictReader(f))
+    for r in rs:   # kat_modeli sütunundan önceki IDSSE satırları: kat = test maçı
+        r["kat_modeli"] = r.get("kat_modeli") or r["test_mac"]
+    return rs
 
 
-def yaz(yeni: list, yol=CSV):
+def yaz(yeni: list, yol):
     anahtarlar = {tuple(str(r[a]) for a in ANAHTAR) for r in yeni}
     satirlar = [r for r in oku(yol) if tuple(r[a] for a in ANAHTAR) not in anahtarlar] + yeni
     yol.parent.mkdir(parents=True, exist_ok=True)
@@ -109,8 +133,12 @@ YUZDE = {"hiz_asim", "ivme_asim", "carpisma", "saha_disi"}
 
 
 def tablo(rs, model, kurulum, tohum, alan) -> dict:
-    return {r["test_mac"]: float(r[alan]) for r in rs
-            if r["model"] == model and r["kurulum"] == kurulum and r["tohum"] == str(tohum)}
+    """{kat: kattaki test maçlarının ortalaması} (IDSSE 1 maç, Metrica 3)."""
+    d = {}
+    for r in rs:
+        if r["model"] == model and r["kurulum"] == kurulum and r["tohum"] == str(tohum):
+            d.setdefault(r["kat_modeli"], []).append(float(r[alan]))
+    return {k: float(np.mean(v)) for k, v in d.items()}
 
 
 def as1_kurali(rs, kurulum, alan):
@@ -128,7 +156,7 @@ def as1_kurali(rs, kurulum, alan):
 
 def ozet(rs):
     if not rs:
-        raise SystemExit(f"{CSV} yok — önce ölçüm koş")
+        raise SystemExit("Sonuç CSV'si yok — önce ölçüm koş")
     for kur in ("A", "B"):
         print(f"\n## Kurulum {kur} (son 3 s; tohum başına 7 kat ortalaması → tohumlar üzerinden ortalama ± std; "
               f"oranlar %)\n")
@@ -169,22 +197,24 @@ def main():
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı")
     p.add_argument("--ozet", action="store_true")
     p.add_argument("--esik", action="store_true")
+    p.add_argument("--veri", default="idsse", choices=["idsse", "metrica"], help="test verisi (metrica = sıfır atış)")
     a = p.parse_args()
+    yol = CSV[a.veri]
     if a.esik:
         return esik_hesapla()
     if a.ozet:
-        return ozet(oku())
-    bitmis = {tuple(r[k] for k in ANAHTAR) for r in oku()} if a.devam else set()
+        return ozet(oku(yol))
+    bitmis = {tuple(r[k] for k in ANAHTAR) for r in oku(yol)} if a.devam else set()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
     katlar = [k for k in mac_disari_katlar(MACLAR) if a.kat in ("hepsi", k["test"][0])]
-    print(f"Cihaz {cihaz} | modeller {'yerel' if a.yerel else 'L4'} | {len(katlar)} kat", flush=True)
+    print(f"Cihaz {cihaz} | modeller {'yerel' if a.yerel else 'L4'} | veri {a.veri} | {len(katlar)} kat", flush=True)
     yeni = []
     for kat in katlar:
-        for r in kat_satirlari(kat, YEREL if a.yerel else L4, bitmis, cihaz):
+        for r in kat_satirlari(kat, YEREL if a.yerel else L4, bitmis, cihaz, a.veri):
             yeni.append(r)
-            yaz(yeni)   # yarıda kesilirse kayıp olmasın
+            yaz(yeni, yol)   # yarıda kesilirse kayıp olmasın
         print(f"Kat {kat['test'][0]}: tamam", flush=True)
-    print(f"CSV: {CSV} ({len(yeni)} yeni satır)")
+    print(f"CSV: {yol} ({len(yeni)} yeni satır)")
 
 
 if __name__ == "__main__":

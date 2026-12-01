@@ -137,7 +137,9 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   derinlik) CVAE örnekleriyle düzelmiyor. Difüzyon tasarımı titremeyi ele almalı. C2ST 15. haftada.
 - Bitti (2026-12-01): **Etkileşimsiz ablasyon L4** (a3, A, 3 tohum): etkileşimsiz − a3 = −0,02 m, 8/21 → anlamlı fark yok; A'daki
   kazanç etkileşimden değil (yerel bulgu doğrulandı).
-- Sırada: gerçekçilik bulgularını Metrica'da doğrulama (karar ondan sonra), sonra **difüzyon (kritik yol)**.
+- Bitti (2026-12-01): gerçekçilik Metrica'da (`--veri metrica`, plan `docs/plans/2026-12-01-gercekcilik-metrica.md`): titreme ve
+  büzülme tekrarlandı; takım şekli W1'inde CVAE 16/21 (IDSSE 13/21, aynı yön) → AS1'e şekilde zayıf, kısmi destek.
+- Sırada: difüzyon tasarım kararı (titreme), sonra **difüzyon (kritik yol)**.
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan

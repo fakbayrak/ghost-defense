@@ -481,3 +481,33 @@ gerçekçi** (CVAE 2/21), genişlik / derinlik **fark yok** (13/21). B: ivme CVA
 3. **AS1 bu ölçütlerle CVAE için desteklenmedi** (çeşitlilik minSADE₂₀'yi 0,48 m düşürüyor ama gerçekçiliği artırmıyor).
    Difüzyon aynı ölçütlerle sınanacak; çözücünün titremesi (kare başına bağımsız konum çıktısı) difüzyon tasarımında ele
    alınmalı, yoksa kinematik ölçütler yine titremeyi ölçer.
+
+### Metrica'da doğrulama (sıfır atış) — 2026-12-01
+
+Plan `docs/plans/2026-12-01-gercekcilik-metrica.md` · `scripts/gercekcilik.py --veri metrica` → `outputs/sonuclar/gercekcilik_metrica.csv`.
+Aynı L4 kat modelleri (7 kat × 3 tohum) Metrica'nın 3 maçında, kendi şablonlarıyla; kat değeri = 3 maç ortalaması → 21 çift.
+Eşikler IDSSE'de sabit; Metrica gerçek verisi daha sakin (ort. ivme 1,42 m/s², eşik aşımı %0,25).
+
+| A (hayalet) | ADE | Ort. ivme (m/s²) | İvme eşiği aşan % | Genişlik (m) | Derinlik (m) | genişlik / derinlik W1 |
+|---|---|---|---|---|---|---|
+| Gerçek | – | 1,42 | 0,25 | 37,0 | 30,5 | – |
+| LSTM | 5,48 | 5,8 | 8,5 | 34,4 | 28,4 | 2,63 / 2,66 |
+| Transformer | 5,33 | 58,3 | 97,3 | 35,7 | 28,8 | 1,41 / 2,18 |
+| CVAE (örnekler) | 5,70 | 67,3 | 98,0 | 35,9 | 28,9 | 1,17 / 2,02 |
+| CVAE (örnek ort.) | 5,36 | 58,9 | 97,4 | 35,7 | 28,6 | 1,33 / 2,61 |
+
+AS1 kuralı A: hız / ivme / mesafe **Transformer** (CVAE 2/21), genişlik / derinlik **CVAE daha gerçekçi (16/21)**. B: ivme CVAE
+(19/21), hız ve mesafe Transformer (4/21, 1/21), şekil fark yok (11/21) — IDSSE ile aynı.
+
+**Önceden sabit doğrulama ölçütü (A):**
+1. Titreme — **tuttu:** ivme eşiği aşımı Transformer %97,3, CVAE %98,0, LSTM %8,5 (≥5× ve >%50).
+2. Büzülme — **tuttu:** bütün modellerde genişlik (34,4–35,9) ve derinlik (28,4–28,9) gerçekten (37,0 / 30,5) küçük.
+3. AS1 hiçbir ölçütte CVAE lehine dönmüyor — **tutmadı:** genişlik ve derinlikte CVAE 16/21.
+
+**Yorum:** Kinematik bulgular (titreme, Transformer'ın kinematikte daha gerçekçi çıkması) iki veri setinde aynı. Takım şeklinde
+yön de aynı: IDSSE'de de CVAE örneklerinin genişlik/derinlik W1'i Transformer'dan küçüktü (2,22 / 3,15 vs 2,42 / 3,42) ama
+13/21 ile eşik altında kaldı; Metrica'da 16/21 ile eşiği geçti. Ortalama genişlik/derinlik neredeyse aynı (+0,2 / +0,1 m) olduğuna
+göre kazanç ortalamadan değil dağılımın yayılımından geliyor: örnek ortalaması (CVAE örnek ort.) bu avantajı kaybediyor
+(derinlik W1 2,61). Yani IDSSE bölümündeki 2. bulgu düzeltilmeli: CVAE örnekleri büzülmeyi düzeltmiyor, ama takım şekli
+dağılımını zayıf biçimde gerçeğe yaklaştırıyor (bir veri setinde eşik üstü). AS1 için zayıf, kısmi destek; kinematik aleyhte
+sonuç titremeden geliyor.
