@@ -516,3 +516,10 @@ sonuç titremeden geliyor.
 sıçramalarıyla kalın; medyan 1,2, %99 5,3 m/s²). Bu eşiklerle A'da ivme aşımı Transformer %82,6, CVAE %86,8, LSTM %4,6, gerçek
 %0,08 → titreme bulgusu eşik seçiminden bağımsız (ölçüt 1 yine tutuyor: ≥5× LSTM, >%50). B'de Transformer %4,6, CVAE %3,2, LSTM
 %0,1. Diğer ölçütler ve AS1 kuralı değişmedi (koşu sıfırdan tekrarlandı, sayılar aynı).
+
+**B kurulumu (IDSSE + Metrica, aynı desen):** şekil sorunu yok (genişlik/derinlik W1 ≤ 0,16 m; çökme A'ya özgü). Titreme var ama
+A'dan çok az (Transformer ivme 8,9 m/s², aşım %31) — B çıkışı "sabit hız tabanı + kayma" olduğundan; çıkış biçiminin titremenin
+kaynağı olduğuna kanıt (plan `2026-12-01-titreme-cikis-bicimi.md`). Sabit hız ivmesiz ama takımı açıyor (genişlik 38,2 / 37,6 m),
+saha dışı %0,63. LSTM biraz fazla pürüzsüz (ivme 1,63 / 1,89). CVAE fiilen deterministik (APD 0,09): ivmede 18–19/21 önde
+(örnek ortalamasında da → çözücü farkı, çeşitlilik değil), hız/mesafede Transformer önde (CVAE az hareket ediyor). B AS1'i
+sınamaya uygun değil; AS1 yalnız A'da.

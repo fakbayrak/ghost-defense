@@ -139,7 +139,11 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   kazanç etkileşimden değil (yerel bulgu doğrulandı).
 - Bitti (2026-12-01): gerçekçilik Metrica'da (`--veri metrica`, plan `docs/plans/2026-12-01-gercekcilik-metrica.md`): titreme ve
   büzülme tekrarlandı; takım şekli W1'inde CVAE 16/21 (IDSSE 13/21, aynı yön) → AS1'e şekilde zayıf, kısmi destek.
-- Sırada: difüzyon tasarım kararı (titreme), sonra **difüzyon (kritik yol)**.
+  Metrica'nın kendi eşikleriyle de titreme tutuyor (A aşım Transformer %83 / LSTM %5).
+- Koşuyor (2026-12-01): titreme çıkış biçimi deneyi L4'te (`ayar_turu --asama p`, `colab_bicim.ipynb`, plan
+  `docs/plans/2026-12-01-titreme-cikis-bicimi.md`; karar yerelde doğrulama maçında `gercekcilik.py --bolum dogrulama`).
+  Sonra transfer L4 3 tohum + L4 ön eğitim (`--asama o` → `t4`, `colab_transfer.ipynb`, plan `2026-12-01-transfer-l4-3-tohum.md`).
+- Sırada: kazanan biçimle **difüzyon (kritik yol)**; Colab bütçesi kısıt değil, aynı GPU kuralı esas (eğitim L4, değerlendirme yerel).
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
