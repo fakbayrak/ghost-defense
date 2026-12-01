@@ -511,3 +511,8 @@ göre kazanç ortalamadan değil dağılımın yayılımından geliyor: örnek o
 (derinlik W1 2,61). Yani IDSSE bölümündeki 2. bulgu düzeltilmeli: CVAE örnekleri büzülmeyi düzeltmiyor, ama takım şekli
 dağılımını zayıf biçimde gerçeğe yaklaştırıyor (bir veri setinde eşik üstü). AS1 için zayıf, kısmi destek; kinematik aleyhte
 sonuç titremeden geliyor.
+
+**Metrica eşikleriyle (2026-12-01):** Metrica gerçek savunmacılarının %99,9'u hız 8,15 m/s, ivme 25,54 m/s² (ivme kuyruğu izleme
+sıçramalarıyla kalın; medyan 1,2, %99 5,3 m/s²). Bu eşiklerle A'da ivme aşımı Transformer %82,6, CVAE %86,8, LSTM %4,6, gerçek
+%0,08 → titreme bulgusu eşik seçiminden bağımsız (ölçüt 1 yine tutuyor: ≥5× LSTM, >%50). B'de Transformer %4,6, CVAE %3,2, LSTM
+%0,1. Diğer ölçütler ve AS1 kuralı değişmedi (koşu sıfırdan tekrarlandı, sayılar aynı).
