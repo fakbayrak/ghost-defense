@@ -523,3 +523,25 @@ kaynağı olduğuna kanıt (plan `2026-12-01-titreme-cikis-bicimi.md`). Sabit h�
 saha dışı %0,63. LSTM biraz fazla pürüzsüz (ivme 1,63 / 1,89). CVAE fiilen deterministik (APD 0,09): ivmede 18–19/21 önde
 (örnek ortalamasında da → çözücü farkı, çeşitlilik değil), hız/mesafede Transformer önde (CVAE az hareket ediyor). B AS1'i
 sınamaya uygun değil; AS1 yalnız A'da.
+
+## Titremeye karşı çıkış biçimi (A, a3, tohum 0; eğitim L4, ölçüm yerel) — 2026-12-02
+Plan `docs/plans/2026-12-01-titreme-cikis-bicimi.md`. Karar doğrulama maçında (`gercekcilik.py --bolum dogrulama
+--bicim-modelleri --sg`), kural önceden sabit: ADE ≤ `konum` + 0,05 m **ve** ivme eşiği (9,49 m/s²) aşımı < %10.
+
+| Model (doğrulama, 7 kat) | ADE | hız W1 | ivme ort | ivme W1 | mesafe W1 | genişlik W1 | derinlik W1 | ivme aşımı % |
+|---|---|---|---|---|---|---|---|---|
+| Gerçek | — | 0 | 1,89 | 0 | 0 | 0 | 0 | 0,07 |
+| LSTM | 5,68 | 0,36 | 6,27 | 4,67 | 0,71 | 3,30 | 3,92 | 8,97 |
+| Transformer `konum` | 5,50 | 1,20 | 54,73 | 52,88 | 3,48 | 2,43 | 3,36 | 96,90 |
+| `konum` + SG (9 kare, 2. derece) | 5,49 | 0,45 | 7,94 | 6,10 | 1,32 | 2,43 | 3,36 | 31,80 |
+| `adim` | 5,68 | 0,38 | 15,83 | 13,99 | 1,27 | 2,43 | 3,12 | 71,83 |
+| **`puruzsuz` (10 B-spline)** | **5,50** | **0,26** | 4,25 | **2,41** | 0,83 | 2,49 | 3,61 | **8,92** |
+
+(Eğitim betiğinin doğrulama ADE'si, tüm pencereler: `konum` 5,496, `adim` 5,681, `puruzsuz` 5,497.)
+
+**Karar: `puruzsuz` kazanır** (ADE +0,00 m, aşım %8,9 < %10); `adim` iki koşulu da geçemiyor (ADE +0,18 m, aşım %72 —
+kümülatif adım hatası biriktiriyor, FDE de kötü). Test maçı (rapor): `puruzsuz` ADE 5,60 (`konum` t0 5,64), ivme W1 2,40, aşım
+%8,9 — doğrulamayla aynı. `puruzsuz`, LSTM'den hem doğru (−0,18 m) hem kinematikte daha gerçekçi (hız/ivme W1); yalnız mesafe
+W1'de LSTM biraz önde. Sonradan SG eğitimsiz alt sınır olarak yetmiyor (%32–36 aşım); `puruzsuz` + SG %5.
+**Çözülmeyen:** takım büzülmesi (genişlik/derinlik W1 2,5/3,6 m) çıkış biçimiyle değişmiyor → ortalamaya çökmeden geliyor;
+difüzyonun asıl sınavı bu. Difüzyon çözücüsü `puruzsuz` izdüşümüyle (B-spline tabanında) kurulacak.

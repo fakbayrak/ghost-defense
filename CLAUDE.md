@@ -140,10 +140,13 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
 - Bitti (2026-12-01): gerçekçilik Metrica'da (`--veri metrica`, plan `docs/plans/2026-12-01-gercekcilik-metrica.md`): titreme ve
   büzülme tekrarlandı; takım şekli W1'inde CVAE 16/21 (IDSSE 13/21, aynı yön) → AS1'e şekilde zayıf, kısmi destek.
   Metrica'nın kendi eşikleriyle de titreme tutuyor (A aşım Transformer %83 / LSTM %5).
-- Koşuyor (2026-12-01): titreme çıkış biçimi deneyi L4'te (`ayar_turu --asama p`, `colab_bicim.ipynb`, plan
-  `docs/plans/2026-12-01-titreme-cikis-bicimi.md`; karar yerelde doğrulama maçında `gercekcilik.py --bolum dogrulama`).
-  Sonra transfer L4 3 tohum + L4 ön eğitim (`--asama o` → `t4`, `colab_transfer.ipynb`, plan `2026-12-01-transfer-l4-3-tohum.md`).
-- Sırada: kazanan biçimle **difüzyon (kritik yol)**; Colab bütçesi kısıt değil, aynı GPU kuralı esas (eğitim L4, değerlendirme yerel).
+- Bitti (2026-12-02): titreme çıkış biçimi deneyi (L4 eğitim, yerel ölçüm; plan `docs/plans/2026-12-01-titreme-cikis-bicimi.md`):
+  **`puruzsuz` (10 kübik B-spline izdüşümü) kazandı** — doğrulama ADE 5,50 (= konum), ivme aşımı %8,9 (konum %97, LSTM %9);
+  `adim` elendi (ADE +0,18, aşım %72); sonradan SG yetmiyor (%32). Takım büzülmesi değişmedi → difüzyonun sınavı.
+- Koşuyor (2026-12-02): transfer L4 3 tohum + L4 ön eğitim (`--asama o` → `t4`, `colab_transfer.ipynb`, plan
+  `2026-12-01-transfer-l4-3-tohum.md`).
+- Sırada: `puruzsuz` çıkışlı **difüzyon (kritik yol)**, plan yazılacak; Colab bütçesi kısıt değil, aynı GPU kuralı esas (eğitim L4,
+  değerlendirme yerel).
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
