@@ -183,7 +183,8 @@ Kat başına A ~10 dk, B ~25 dk.
 | LSTM (şablon, tek tohum, yerel) | A | 5,84 ± 0,38 | 6,03 ± 0,37 |
 | **Transformer** (ayarlı, 3 tohum, L4) | A | **5,63 ± 0,39** | **5,72 ± 0,39** |
 | Transformer (ilk koşu, tek tohum, yerel) | A | 5,68 ± 0,34 | 5,77 ± 0,31 |
-| Transformer, etkileşimsiz | A | 5,70 ± 0,37 | 5,79 ± 0,37 |
+| Transformer, etkileşimsiz (a3 ayarı, 3 tohum, L4) | A | 5,60 ± 0,37 | 5,68 ± 0,37 |
+| Transformer, etkileşimsiz (tek tohum, yerel) | A | 5,70 ± 0,37 | 5,79 ± 0,37 |
 | Sabit hız | B | 1,80 ± 0,08 | 4,50 ± 0,22 |
 | LSTM (şablon, ayarsız, 3 tohum, L4) | B | 1,15 ± 0,05 | 2,67 ± 0,14 |
 | LSTM (şablon, tek tohum, yerel) | B | 1,15 ± 0,05 | 2,68 ± 0,14 |
@@ -212,6 +213,14 @@ B: 7/7 katta iyi (0,96–1,03).
    olunca savunmacılar arası koordinasyon bilgisi kayba yansımıyor — ortalamaya çökme (AS1) beklentisiyle tutarlı;
    etkileşimin değeri üretken modelde (örnekler arası tutarlı diziliş) aranmalı.
 3. Etkileşimsiz B koşulmadı (plan yalnız A); B'deki kazancın kaynağı açık soru.
+
+**L4 ablasyonu (2026-12-01, plan `docs/plans/2026-11-29-etkilesimsiz-l4.md`, `ayar_turu.py --asama e`, 21 iş):** a3 ayarı (lr 1e-4),
+A, tohum 0–2 × 7 kat. Etkileşimsiz − a3 test ADE (aynı kat × tohum, 21 çift): **−0,021 ± 0,075 m**, etkileşimli daha iyi
+**8/21** (doğrulama −0,003, 11/21) → yorum kuralına göre (≥0,05 m ve ≥15/21) **anlamlı fark yok**. Tohum ortalamaları etkileşimsiz
+5,61 / 5,62 / 5,59, a3 5,64 / 5,62 / 5,62. Kat başına etkileşimsiz 5,59 / 5,59 / 5,02 / 5,91 / 5,58 / 6,26 / 5,28 (MACLAR sırası).
+Bulgu 2 ayarlı modelde ve 3 tohumla doğrulandı: A'da deterministik modelin kazancı savunmacılar arası etkileşimden gelmiyor.
+Not: özet hücresinin çıktısı ablasyondan önce koşulmuştu; sayılar Drive'daki 21 iş CSV'sinden `ayar_turu.etk_farki` ile yerelde
+hesaplandı.
 
 ## PFF ön eğitim hattı + görünürlük eşiği ablasyonu — 2026-11-18
 
@@ -418,3 +427,57 @@ Referans Transformer a3 (A, tohum 0): doğrulama ADE 5,50 → koşul sınırı 5
    0,006 m aşıyor; kural sonuçlardan önce sabitlendi, oynatılmadı. İki eşikli aday arasındaki fark tohum gürültüsü düzeyinde
    olabilir (tohum tekrarı yalnız kazanan için).
 4. KL β'dan çok eşikle belirleniyor (β 0,5 → 1 KL'yi ~0,05 nat değiştiriyor): eşik serbest bit gibi çalışıyor.
+
+## CVAE c3: kazanan (β 1, KL eşiği 2 nat) 3 tohum, A + B (Colab L4) — 2026-12-01
+
+`ayar_turu.py --asama c3` · 35/35 iş (A tohum 1–2, B tohum 0–2; A tohum 0 c1'den), hepsi NVIDIA L4. İş başına ~1,9–4,3 saat
+(ort. ~3 sa, paralel 3); bir oturum kopması (2026-11-30) → yarım kalan işler baştan koştu. Değerler tohum başına 7 kat
+ortalaması → tohumlar üzerinden ortalama ± std; K = 20.
+
+| Kurulum | Doğr. minSADE₂₀ | Doğr. ortADE | Test minSADE₂₀ | Test ortADE | Test ADE (örnek başına) | APD | KL (nat) | Transformer test ADE |
+|---|---|---|---|---|---|---|---|---|
+| A | 5,07 ± 0,02 | 5,52 ± 0,01 | **5,15 ± 0,04** | 5,62 ± 0,00 | 5,93 ± 0,01 | 2,39 ± 0,06 | 1,70 ± 0,05 | 5,63 ± 0,01 (a3) |
+| B | 0,98 ± 0,02 | 1,01 ± 0,02 | 0,98 ± 0,02 | 1,01 ± 0,02 | 1,01 ± 0,02 | 0,09 ± 0,01 | 1,43 ± 0,21 | 0,98 ± 0,00 (a0) |
+
+**Bulgular:**
+1. **A'da c1 bulgusu 3 tohumda tutuyor:** minSADE₂₀ Transformer ADE'sinin 0,48 m altında, örnek ortalaması (ortADE) Transformer'la
+   aynı (5,62 / 5,63), tek tek örnekler +0,3 m dağınık. Tohum oynaklığı küçük (minSADE std 0,04 m).
+2. **B'de CVAE fiilen deterministik:** KL çökmüş değil (1,1–1,6 nat) ama APD 0,09 m; minSADE₂₀ = ortADE ≈ Transformer, ortADE
+   Transformer'dan +0,03 m kötü (tohum std'si 0,02). Yorum: 2 s savunma geçmişi sonraki 3 s'yi büyük ölçüde belirliyor; çok
+   kiplilik A'nın (saf hayalet) sorunu. Üretken modelin katkısı A'da aranmalı.
+3. Süre: CVAE işi Transformer'ın ~3 katı (K=20 doğrulama/test örneklemesi); difüzyonun L4 bütçesinde hesaba katılmalı.
+
+## Gerçekçilik ölçütleri (AS1, yerel GPU) — 2026-12-01
+
+Plan `docs/plans/2026-11-30-gercekcilik-olcutleri.md` · `scripts/gercekcilik.py` → `outputs/sonuclar/gercekcilik.csv` · ölçütler
+`ghostdef.gercekcilik`. L4'te eğitilen modeller (Transformer A a3 / B a0, LSTM, CVAE b1_e2; 3 tohum) hepsi yerel RTX 5070'te
+değerlendirildi; katın IDSSE test maçı, son 3 s, 10 Hz. CVAE her örnek ayrı yörünge (K=20). Fiziksel eşikler IDSSE gerçek
+savunmacılarının %99,9 yüzdeliği: hız 8,21 m/s, ivme 9,49 m/s². "(yerel)" satırları eski yerel modellerle geliştirme koşusu.
+
+| A (hayalet) | ADE | Ort. hız (m/s) | Ort. ivme (m/s²) | İvme eşiği aşan % | Genişlik (m) | Derinlik (m) | hız / ivme / mesafe W1 |
+|---|---|---|---|---|---|---|---|
+| Gerçek | – | 2,53 | 1,89 | 0,07 | 37,6 | 32,4 | – |
+| Topa göre rol ort. | 9,85 | 3,96 | 78,4 | 11,5 | 32,6 | 28,1 | 5,76 / 79,2 / 4,83 |
+| LSTM | 5,80 | 2,59 | 6,0 | 8,6 | 34,4 | 28,9 | 0,33 / 4,4 / 0,57 |
+| Transformer | 5,63 | 3,93 | 59,0 | 97,3 | 35,3 | 29,1 | 1,40 / 57,1 / 4,05 |
+| CVAE (örnekler) | 5,93 | 4,43 | 68,2 | 98,0 | 35,5 | 29,5 | 1,90 / 66,4 / 5,49 |
+| CVAE (örnek ort.) | 5,62 | 4,01 | 60,0 | 97,4 | 35,3 | 29,2 | 1,48 / 58,1 / 4,29 |
+
+B'de bütün sinir ağları gerçeğe yakın (genişlik/derinlik W1 ≤ 0,16 m); Transformer/CVAE ivme eşiği aşımı %28–31 (LSTM %1,9).
+Çarpışma (< 1 m) her yerde ≤ %0,02, saha dışı ≤ %0,12 (sabit hız %0,63) → bu iki ölçüt ayırt edici değil.
+
+**AS1 kuralı (önceden sabit; CVAE örnekleri − Transformer, W1, 21 çift, ≥15/21):** A: hız / ivme / mesafe **Transformer daha
+gerçekçi** (CVAE 2/21), genişlik / derinlik **fark yok** (13/21). B: ivme CVAE (18/21), hız ve mesafe Transformer (1/21),
+şekil fark yok.
+
+**Bulgular:**
+1. **Transformer ve CVAE kareden kareye titriyor:** A'da ortalama ivme gerçeğin ~30 katı, karelerin %97–98'i fiziksel eşiğin
+   üstünde; titreme hızı ve kat edilen mesafeyi de şişiriyor (3,9–4,4 m/s, gerçek 2,5). LSTM (özyinelemeli çözücü) pürüzsüz:
+   ADE'de daha kötü, kinematikte çok daha gerçekçi. Kural sonucundaki "Transformer daha gerçekçi" CVAE örneklerinin titremeyi
+   biraz artırmasından geliyor (her örnek ayrı gürültü); çok kiplilikle ilgili bir kanıt değil.
+2. **Ortalamaya çökme takım şeklinde görülüyor ve CVAE örnekleri bunu düzeltmiyor:** A'da bütün modeller savunmayı daraltıyor
+   ve kısaltıyor (Transformer −2,3 m genişlik, −3,3 m derinlik); CVAE örnekleri 35,5 / 29,5 ile Transformer'dan ayırt edilemiyor.
+   APD 2,4 m olan dağınıklık takım şeklini gerçeğe yaklaştırmıyor.
+3. **AS1 bu ölçütlerle CVAE için desteklenmedi** (çeşitlilik minSADE₂₀'yi 0,48 m düşürüyor ama gerçekçiliği artırmıyor).
+   Difüzyon aynı ölçütlerle sınanacak; çözücünün titremesi (kare başına bağımsız konum çıktısı) difüzyon tasarımında ele
+   alınmalı, yoksa kinematik ölçütler yine titremeyi ölçer.

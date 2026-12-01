@@ -129,13 +129,21 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
 - Bitti (2026-11-28): LSTM + Metrica L4'te 3 tohumla tekrar (plan `docs/plans/2026-11-27-l4-lstm-metrica.md`; LSTM ayarsız): IDSSE
   LSTM A 5,80 / B 1,15 (yerelle aynı); Metrica A Transformer 5,33 < LSTM 5,48, B 0,87 < 0,96 → `sifiratis_metrica_l4.csv`.
 - CVAE (`ghostdef.modeller.cvae`, `ayar_turu.py --asama c1/c3`, plan `docs/plans/2026-11-27-cvae.md`): c1 bitti (2026-11-29) →
-  kazanan β 1 + KL eşiği 2 nat (eşiksizler çöktü); A test minSADE₂₀ 5,16 / ortADE 5,61 (Transformer 5,64). c3 Colab'de koşuyor.
-- Sırada: **CVAE (8–9. hafta, kritik yol)**; başlangıç ayarı A lr 1e-4, B lr 3e-4.
+  kazanan β 1 + KL eşiği 2 nat (eşiksizler çöktü). c3 bitti (2026-12-01, 3 tohum): A minSADE₂₀ 5,15 ± 0,04 / ortADE 5,62
+  (Transformer 5,63); B fiilen deterministik (APD 0,09 m). CVAE işi Transformer'ın ~3 katı sürer.
+- Bitti (2026-12-01): **Gerçekçilik ölçütleri** (`ghostdef.gercekcilik`, `scripts/gercekcilik.py`, plan
+  `docs/plans/2026-11-30-gercekcilik-olcutleri.md`; L4 modelleri yerelde, `outputs/modeller/ayar/`): AS1 CVAE için desteklenmedi.
+  Transformer/CVAE kareden kareye titriyor (A'da ivme eşiği aşımı %97–98, LSTM %9); takım büzülmesi (−2,3 m genişlik, −3,3 m
+  derinlik) CVAE örnekleriyle düzelmiyor. Difüzyon tasarımı titremeyi ele almalı. C2ST 15. haftada.
+- Bitti (2026-12-01): **Etkileşimsiz ablasyon L4** (a3, A, 3 tohum): etkileşimsiz − a3 = −0,02 m, 8/21 → anlamlı fark yok; A'daki
+  kazanç etkileşimden değil (yerel bulgu doğrulandı).
+- Sırada: gerçekçilik bulgularını Metrica'da doğrulama (karar ondan sonra), sonra **difüzyon (kritik yol)**.
 
 ## Bekleyen işler
-- **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (koşuyor) → etkileşimsiz ablasyon (plan
-  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, onaylı, kodlanmadı) → transfer tablosunu L4'te 3 tohumla tamamlama (A 3/5 maç,
+- **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
+  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer tablosunu L4'te 3 tohumla tamamlama (A 3/5 maç,
   C 3/5 tohum 1–2, D, B değerlendirmesi; ~98 iş; ön eğitim checkpoint'i yerel, ortak girdi olarak kalır; plan yazılmadı) →
   difüzyon son koşuları. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
-  L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): gerçekçilik ölçütleri, AS3 değerlendirmesi, pas modeli.
-- Sonra difüzyon, gerçekçilik ölçütleri (9. hafta), AS3 kamera maskeleri (10. hafta).
+  L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
+  Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
+- Sonra difüzyon, AS3 kamera maskeleri (10. hafta).

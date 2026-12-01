@@ -1,0 +1,191 @@
+"""Gerçekçilik ölçütleri: kayıtlı modeller + baseline'lar + gerçek, katın IDSSE test maçında
+(plan docs/plans/2026-11-30-gercekcilik-olcutleri.md). Ölçüm son 3 s'de; ölçütler `ghostdef.gercekcilik`.
+
+Kullanım:
+    .venv/Scripts/python scripts/gercekcilik.py --devam            # L4 modelleri (outputs/modeller/ayar/…, 3 tohum)
+    .venv/Scripts/python scripts/gercekcilik.py --yerel --devam    # eski yerel modeller (geliştirme)
+    .venv/Scripts/python scripts/gercekcilik.py --ozet             # 3 tohum ortalama ± std + AS1 kuralı (21 çift)
+    .venv/Scripts/python scripts/gercekcilik.py --esik             # hız/ivme eşiklerini IDSSE'den hesapla
+Dosyası olmayan model atlanır (c3 bitmeden de koşulabilir; --devam ile sonra tamamlanır).
+Çıktı: outputs/sonuclar/gercekcilik.csv (anahtar: model, kurulum, tohum, test_mac; satırlar üzerine yazılır).
+"""
+import argparse
+import csv
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from ghostdef import gercekcilik as gc
+from ghostdef import metrikler
+from ghostdef.baseline.basit import SabitHiz, TopaGoreRolOrtalamasi
+from ghostdef.data.bolme import mac_disari_katlar
+from ghostdef.data.idsse import MACLAR
+from ghostdef.data.pencere import SAV, VERI_KOK, PencereVeriSeti
+from ghostdef.data.sablon import Sablon
+from ghostdef.egitim import betik_calistir, cihaza, hedef_maskesi, tahmin_et, yukle
+from ghostdef.modeller.cvae import HayaletCVAE
+from ghostdef.modeller.lstm import RolLSTM
+from ghostdef.modeller.transformer import HayaletTransformer
+
+KOK = Path(__file__).resolve().parents[1] / "outputs"
+MOD = KOK / "modeller"
+CSV = KOK / "sonuclar" / "gercekcilik.csv"
+ANAHTAR = ("model", "kurulum", "tohum", "test_mac")
+GERCEK, TR, CV, CV_ORT = "Gerçek", "Transformer", "CVAE", "CVAE (örnek ort.)"
+
+# (ad, sınıf, kurulum, tohum, yol şablonu) — L4: ayar turu klasörleri (sifir_atis.py L4_AGLARI ile aynı düzen)
+L4 = [(ad, sinif, kur, t, f"ayar/{klasor}/t{t}/{kur}/{{kat}}.pt") for t in (0, 1, 2) for ad, sinif, kur, klasor in [
+    ("LSTM", RolLSTM, "A", "lstm"), ("LSTM", RolLSTM, "B", "lstm"),
+    (TR, HayaletTransformer, "A", "a3_lr1e-4"), (TR, HayaletTransformer, "B", "a0_varsayilan"),
+    (CV, HayaletCVAE, "A", "cv_b1_e2"), (CV, HayaletCVAE, "B", "cv_b1_e2")]]
+YEREL = [(ad + " (yerel)", sinif, kur, 0, f"{klasor}/{kur}/{{kat}}.pt") for kur in ("A", "B")
+         for ad, sinif, klasor in [("LSTM", RolLSTM, "lstm_sablon"), (TR, HayaletTransformer, "transformer")]]
+BASELINE = [("Topa göre rol ort.", TopaGoreRolOrtalamasi, ("A", "B")), ("Sabit hız", SabitHiz, ("B",))]
+
+
+def satir(ad, kurulum, tohum, test_mac, t, y, H, gercek) -> dict:
+    """t [B,K,L,11,2] tüm pencere → son 3 s'de ölçütler + ADE / APD."""
+    t, hedef, mask = t[:, :, H:], y["hedef"][:, H:], hedef_maskesi(y)[:, H:]
+    return {"model": ad, "kurulum": kurulum, "tohum": tohum, "test_mac": test_mac, "pencere": len(t), "K": t.shape[1],
+            "ADE": float(metrikler.ade(t, hedef, mask)), "APD": float(metrikler.apd(t, hedef, mask)),
+            **gc.olc(t, mask, gercek)}
+
+
+def kat_satirlari(kat, modeller, bitmis, cihaz):
+    km = kat["test"][0]
+    sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
+    egitim = None
+    for kur in ("A", "B"):
+        ds = PencereVeriSeti([km], kurulum=kur, adim=10, sablon=sab)
+        y, H = cihaza(ds.yigin(), cihaz), ds.gecmis
+        gercek = gc.dagilimlar(y["hedef"][:, H:], hedef_maskesi(y)[:, H:])
+        if (GERCEK, kur, "0", km) not in bitmis:
+            yield satir(GERCEK, kur, 0, km, y["hedef"][:, None], y, H, gercek)
+        for ad, sinif, kurlar in BASELINE:
+            if kur in kurlar and (ad, kur, "0", km) not in bitmis:
+                egitim = egitim or PencereVeriSeti(kat["egitim"], sablon=sab)
+                t = sinif().fit(egitim).tahmin({k: v.cpu() for k, v in y.items()}).to(cihaz)
+                yield satir(ad, kur, 0, km, t, y, H, gercek)
+    for ad, sinif, kur, tohum, sablon_yol in modeller:
+        dosya = MOD / sablon_yol.format(kat=km)
+        adlar = [ad, CV_ORT] if sinif is HayaletCVAE else [ad]
+        if not dosya.exists() or all((a, kur, str(tohum), km) in bitmis for a in adlar):
+            continue
+        model, k = yukle(dosya, sinif, cihaz)
+        ds = PencereVeriSeti([km], kurulum=kur, adim=10,
+                             sablon=Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"])))
+        y, H = cihaza(ds.yigin(), cihaz), ds.gecmis
+        gercek = gc.dagilimlar(y["hedef"][:, H:], hedef_maskesi(y)[:, H:])
+        torch.manual_seed(tohum)   # CVAE örnekleri tekrarlanabilir
+        t = tahmin_et(model, y).float()
+        yield satir(ad, kur, tohum, km, t, y, H, gercek)
+        if sinif is HayaletCVAE:
+            yield satir(CV_ORT, kur, tohum, km, t.mean(1, keepdim=True), y, H, gercek)
+        print(f"{ad} {kur} t{tohum} {km}: tamam", flush=True)
+
+
+def oku(yol=CSV) -> list:
+    if not yol.exists():
+        return []
+    with open(yol, encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def yaz(yeni: list, yol=CSV):
+    anahtarlar = {tuple(str(r[a]) for a in ANAHTAR) for r in yeni}
+    satirlar = [r for r in oku(yol) if tuple(r[a] for a in ANAHTAR) not in anahtarlar] + yeni
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    with open(yol, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=list(yeni[0]))
+        w.writeheader()
+        w.writerows(satirlar)
+
+
+# ---------------------------------------------------------------- özet ve AS1 kuralı
+SUTUNLAR = ["ADE", "APD", "hiz_ort", "hiz_W1", "ivme_ort", "ivme_W1", "mesafe_W1", "genislik_ort", "genislik_W1",
+            "derinlik_ort", "derinlik_W1", "hiz_asim", "ivme_asim", "carpisma", "saha_disi"]
+YUZDE = {"hiz_asim", "ivme_asim", "carpisma", "saha_disi"}
+
+
+def tablo(rs, model, kurulum, tohum, alan) -> dict:
+    return {r["test_mac"]: float(r[alan]) for r in rs
+            if r["model"] == model and r["kurulum"] == kurulum and r["tohum"] == str(tohum)}
+
+
+def as1_kurali(rs, kurulum, alan):
+    """CVAE örnekleri − Transformer, aynı (kat, tohum) çiftleri: (CVAE gerçeğe yakın çift, çift sayısı, karar)."""
+    iyi = n = 0
+    for t in (0, 1, 2):
+        cv, tr = tablo(rs, CV, kurulum, t, alan), tablo(rs, TR, kurulum, t, alan)
+        for k in set(cv) & set(tr):
+            n += 1
+            iyi += cv[k] < tr[k]
+    karar = ("eksik" if n != 21 else "CVAE daha gerçekçi" if iyi >= 15 else
+             "Transformer daha gerçekçi" if n - iyi >= 15 else "fark yok")
+    return iyi, n, karar
+
+
+def ozet(rs):
+    if not rs:
+        raise SystemExit(f"{CSV} yok — önce ölçüm koş")
+    for kur in ("A", "B"):
+        print(f"\n## Kurulum {kur} (son 3 s; tohum başına 7 kat ortalaması → tohumlar üzerinden ortalama ± std; "
+              f"oranlar %)\n")
+        print("| Model | Tohum | " + " | ".join(SUTUNLAR) + " |")
+        print("|---|---|" + "---|" * len(SUTUNLAR))
+        for m in dict.fromkeys(r["model"] for r in rs if r["kurulum"] == kur):
+            tohumlar = sorted({r["tohum"] for r in rs if r["model"] == m and r["kurulum"] == kur})
+            hucre = []
+            for a in SUTUNLAR:
+                v = np.array([np.mean(list(tablo(rs, m, kur, t, a).values())) for t in tohumlar])
+                v = v * 100 if a in YUZDE else v
+                hucre.append(f"{v.mean():.2f}" + (f" ± {v.std():.2f}" if len(v) > 1 else ""))
+            kat = min(len(tablo(rs, m, kur, t, "ADE")) for t in tohumlar)
+            print(f"| {m} | {','.join(tohumlar)} ({kat} kat) | " + " | ".join(hucre) + " |")
+        print(f"\nAS1 kuralı ({kur}; W1 küçük = gerçeğe yakın; ≥15/21 çift):")
+        for a in gc.DAGILIMLAR:
+            iyi, n, karar = as1_kurali(rs, kur, f"{a}_W1")
+            print(f"- {a}: CVAE gerçeğe yakın {iyi}/{n} → **{karar}**")
+
+
+def esik_hesapla():
+    hizlar, ivmeler = [], []
+    for m in MACLAR:
+        d = np.load(VERI_KOK / "idsse" / f"{m}.npz")
+        pos, mask, seg = torch.from_numpy(d["pos"][:, SAV]), torch.from_numpy(d["mask"][:, SAV]), d["segment_id"]
+        for s in np.unique(seg):
+            i = np.flatnonzero(seg == s)
+            hizlar.append(gc.hiz(pos[i][None], mask[i][None]).numpy())
+            ivmeler.append(gc.ivme(pos[i][None], mask[i][None]).numpy())
+    h, a = gc.esik(np.concatenate(hizlar), np.concatenate(ivmeler))
+    print(f"IDSSE savunmacı %99,9: hız {h:.2f} m/s, ivme {a:.2f} m/s² → gercekcilik.HIZ_ESIK / IVME_ESIK")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--yerel", action="store_true", help="eski yerel modeller (tohum 0) — geliştirme")
+    p.add_argument("--devam", action="store_true", help="CSV'de olan satırları atla")
+    p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı")
+    p.add_argument("--ozet", action="store_true")
+    p.add_argument("--esik", action="store_true")
+    a = p.parse_args()
+    if a.esik:
+        return esik_hesapla()
+    if a.ozet:
+        return ozet(oku())
+    bitmis = {tuple(r[k] for k in ANAHTAR) for r in oku()} if a.devam else set()
+    cihaz = "cuda" if torch.cuda.is_available() else "cpu"
+    katlar = [k for k in mac_disari_katlar(MACLAR) if a.kat in ("hepsi", k["test"][0])]
+    print(f"Cihaz {cihaz} | modeller {'yerel' if a.yerel else 'L4'} | {len(katlar)} kat", flush=True)
+    yeni = []
+    for kat in katlar:
+        for r in kat_satirlari(kat, YEREL if a.yerel else L4, bitmis, cihaz):
+            yeni.append(r)
+            yaz(yeni)   # yarıda kesilirse kayıp olmasın
+        print(f"Kat {kat['test'][0]}: tamam", flush=True)
+    print(f"CSV: {CSV} ({len(yeni)} yeni satır)")
+
+
+if __name__ == "__main__":
+    betik_calistir(main)
