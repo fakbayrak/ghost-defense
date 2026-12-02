@@ -8,7 +8,8 @@ segment sonuna hizalı); her karenin hayaleti, o kareyi kapsayan pencerelerin ta
 Kullanım:
     .venv/Scripts/python scripts/hayalet_harita.py J03WMX               # mini_harita.py ile aynı segment seçimi
     .venv/Scripts/python scripts/hayalet_harita.py J03WMX --segment 42
-Çıktı: outputs/mini_harita/<maç>_seg<no>_hayalet.gif (ffmpeg varsa .mp4 de).
+    .venv/Scripts/python scripts/hayalet_harita.py J03WMX --model ayar/a3_puruzsuz/t0/A --ek puruzsuz   # L4 modeli
+Çıktı: outputs/mini_harita/<maç>_seg<no>_hayalet[_<ek>].gif (ffmpeg varsa .mp4 de).
 """
 import argparse
 from pathlib import Path
@@ -53,8 +54,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mac")
     ap.add_argument("--segment", type=int)
+    ap.add_argument("--model", default="transformer/A", help="outputs/modeller altındaki klasör (<maç>.pt)")
+    ap.add_argument("--ek", default="", help="çıktı adı eki")
     a = ap.parse_args()
-    yol = KOK / "outputs" / "modeller" / "transformer" / "A" / f"{a.mac}.pt"
+    yol = KOK / "outputs" / "modeller" / a.model / f"{a.mac}.pt"
     if not yol.exists():
         raise SystemExit(f"Model yok: {yol} (önce scripts/transformer_egit.py)")
     model, k = yukle(yol, HayaletTransformer)
@@ -69,7 +72,7 @@ def main():
     sec = d["segment_id"] == s
     hayalet = hayalet_uret(model, d["pos"][sec].astype(np.float32), d["mask"][sec], d["gorunur"][sec],
                            d["top_z"][sec].astype(np.float32))
-    for y in ciz(d, s, KOK / "outputs" / "mini_harita" / f"{a.mac}_seg{s}_hayalet", hayalet=hayalet):
+    for y in ciz(d, s, KOK / "outputs" / "mini_harita" / (f"{a.mac}_seg{s}_hayalet" + (f"_{a.ek}" if a.ek else "")), hayalet=hayalet):
         print(y)
 
 
