@@ -1,0 +1,2 @@
+model,kurulum,test_mac,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,tohum,etiket,gpu,torch
+Transformer (şablon) [a1_dropout0.2],A,J03WPY,1957,5.607400894165039,5.675090789794922,5.651094913482666,13,2484,6.2681756019592285,0,a1_dropout0.2,NVIDIA L4,2.14.1+cu130

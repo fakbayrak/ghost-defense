@@ -1,0 +1,2 @@
+model,kurulum,test_mac,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,tohum,etiket,gpu,torch
+"LSTM (rol başına, şablon) [lstm]",B,J03WQQ,2056,1.1776037216186523,2.7231061458587646,nan,59,1702,1.0848842859268188,1,lstm,NVIDIA L4,2.14.1+cu130

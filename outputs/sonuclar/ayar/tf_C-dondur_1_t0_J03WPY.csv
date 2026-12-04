@@ -1,0 +1,2 @@
+model,kurulum,kosul,mac_sayisi,test_mac,egitim_maclari,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,etiket,tohum,gpu
+Transfer C-dondur (1 maç),A,C,1,J03WPY,J03WR9,1957,5.697434425354004,5.757607460021973,5.734328269958496,0,177,6.355310440063477,C-dondur,0,NVIDIA L4

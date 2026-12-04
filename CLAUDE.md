@@ -143,16 +143,21 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
 - Bitti (2026-12-02): titreme çıkış biçimi deneyi (L4 eğitim, yerel ölçüm; plan `docs/plans/2026-12-01-titreme-cikis-bicimi.md`):
   **`puruzsuz` (10 kübik B-spline izdüşümü) kazandı** — doğrulama ADE 5,50 (= konum), ivme aşımı %8,9 (konum %97, LSTM %9);
   `adim` elendi (ADE +0,18, aşım %72); sonradan SG yetmiyor (%32). Takım büzülmesi değişmedi → difüzyonun sınavı.
-- Koşuyor (2026-12-02): transfer L4 3 tohum + L4 ön eğitim (`--asama o` → `t4`, `colab_transfer.ipynb`, plan
-  `2026-12-01-transfer-l4-3-tohum.md`).
-- Sırada: `puruzsuz` çıkışlı **difüzyon (kritik yol)**, plan yazılacak; Colab bütçesi kısıt değil, aynı GPU kuralı esas (eğitim L4,
-  değerlendirme yerel).
+- Bitti (2026-12-03): **transfer L4 3 tohum + L4 ön eğitim** (`--asama o` → `t4`, plan `2026-12-01-transfer-l4-3-tohum.md`;
+  Drive'daki `outputs/sonuclar/ayar/*.csv` yerele kopyalanıp `--ozet`): C − A = −0,39/−0,26/−0,22 m (1/3/5 maç, her biri 21/21)
+  → AS2 kesin; D 5,49 ≈ C 5,52 (D − C −0,03, 14/21, anlamlı değil) → C önerilen yol. `transfer_grafik.py` artık L4 3 tohum ± bant.
+  Metrica ve mini harita L4 transfer modellerine geçti (plan `2026-12-03-metrica-harita-l4-transfer.md`; modeller yerelde
+  `outputs/modeller/ayar/transfer/`, `ayar/onegitim/t{t}/`): Metrica A D 5,14 < C 5,19 < Transformer 5,33; tüm L4 Metrica satırları
+  yerelde yeniden ölçüldü, Colab'le fark ≤0,001 m.
+- Koşuyor (2026-12-03): **difüzyon (kritik yol)**, plan `docs/plans/2026-12-03-difuzyon.md` (A + B, Metrica, koşullu CFG dahil).
+  `ghostdef.modeller.difuzyon.HayaletDifuzyon`: Transformer omurgası (`kodla()`), gürültü B-spline katsayılarında (taban A saha ortası,
+  B sabit hız), x0/v tahmini, DDIM; S ∈ {5,10,20} eğitim sonrası doğrulamada. `transformer_egit.py --difuzyon`. Yerel aday seçimi
+  `ayar_turu.py --asama d1` arka planda (~16 sa, günlük `outputs/ayar_gunluk/d1_ana.log`); sonra `--ozet` → kazanan → d3 (L4, yazılacak).
+  Yerel süre: epoch ~62 s, eğitim sonrası değerlendirme ~7 dk/kat.
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
-  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer tablosunu L4'te 3 tohumla tamamlama (A 3/5 maç,
-  C 3/5 tohum 1–2, D, B değerlendirmesi; ~98 iş; ön eğitim checkpoint'i yerel, ortak girdi olarak kalır; plan yazılmadı) →
-  difüzyon son koşuları. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
+  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
   L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
   Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
 - Sonra difüzyon, AS3 kamera maskeleri (10. hafta).

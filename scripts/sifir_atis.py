@@ -55,6 +55,15 @@ L4_AGLARI = [
         ("Transformer (şablon, L4, lr 1e-4)", HayaletTransformer, "A", "a3_lr1e-4"),
         ("Transformer (şablon, L4, lr 3e-4)", HayaletTransformer, "B", "a0_varsayilan"),
     ]
+] + [
+    # transfer L4 (plan 2026-12-03-metrica-harita-l4-transfer.md): Drive'daki transfer/ → yerelde ayar/transfer/; tohum 0 kökte
+    (f"{ad} · t{t}", HayaletTransformer, "A", yol.format(t=t, tk="" if t == 0 else f"t{t}/"))
+    for t in (0, 1, 2)
+    for ad, yol in [
+        ("Transfer B (yalnız PFF, L4)", "ayar/onegitim/t{t}/A_esik0.pt"),   # {kat} yok → tek model
+        ("Transfer C-og (5 maç, L4)", "ayar/transfer/C-og5/{tk}{{kat}}.pt"),
+        ("Transfer D (5 maç, L4)", "ayar/transfer/D5/{tk}{{kat}}.pt"),
+    ]
 ]
 TOPZ0_MODELLERI ={"Transformer (şablon)", "Transfer B (yalnız PFF)", "Transfer C (5 maç)", "Transfer D (5 maç)"}
 BASELINE = [("Topa göre rol ort. (şablon)", TopaGoreRolOrtalamasi, "A/B"), ("Sabit hız (şablon)", SabitHiz, "B")]
@@ -85,10 +94,11 @@ def sinir_aglari(veri, ek, katlar, bitmis, cihaz, aglar=SINIR_AGLARI):
             continue
         for kat in katlar:
             km = kat["test"][0]
-            if yol is None and veri == "metrica" and km != katlar[0]["test"][0]:
+            tek = yol is None or "{kat}" not in yol   # kat başına değil, tek PFF modeli
+            if tek and veri == "metrica" and km != katlar[0]["test"][0]:
                 continue   # tek PFF modeli: Metrica'da bir kez yeter
             dosya = ONEGITIM if yol is None else MOD / yol.format(kat=km)
-            kat_modeli = "PFF" if yol is None and veri == "metrica" else km
+            kat_modeli = "PFF" if tek and veri == "metrica" else km
             if veri == "metrica" and all((ad + ek, kurulum, kat_modeli, m) in bitmis for m in metrica.MACLAR):
                 continue
             if veri == "topz0" and (ad + ek, kurulum, kat_modeli, km) in bitmis:

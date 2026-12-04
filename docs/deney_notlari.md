@@ -250,7 +250,7 @@ Karşılaştırma (IDSSE, A, son 3 s): topa göre rol ort. 9,85 · LSTM 5,84 · 
 4. Açık: P1'deki PFF y +1,5 m sabit kayma düzeltilmedi; ince ayarda bu sapma kısmen öğrenilecektir, ince ayarsız
    sayılar bu kaymayı içeriyor. Düzeltme ablasyonu transfer planına.
 
-## Transfer deneyi (AS2, koşullar A–D) — 2026-11-20
+## Transfer deneyi (AS2, koşullar A–D) — 2026-11-20 (ilk yerel koşu; güncel tablo: "Transfer L4, 3 tohum" bölümü)
 
 Plan `docs/plans/2026-11-19-transfer-hayalet-harita.md` · betik `scripts/transfer.py` → `outputs/sonuclar/transfer_idsse.csv`
 · grafik `scripts/transfer_grafik.py` → `outputs/sonuclar/transfer_grafik.png`. Transformer, kurulum A, IDSSE 7 kat (her katta
@@ -314,11 +314,22 @@ modeli (kendi şablonuyla) Metrica'nın 3 maçının hepsinde. Metrica sütunu =
 | Transfer B · yalnız PFF (tek model) | A | 6,01 | 5,81 | 6,29 / 4,98 / 6,14 |
 | Transfer C · 5 maç | A | 5,54 | 5,22 ± 0,07 | 5,73 / 4,51 / 5,42 |
 | Transfer D · 5 maç | A | 5,47 | **5,14 ± 0,04** | 5,68 / 4,42 / 5,34 |
+| Transfer B · yalnız PFF (3 tohum, L4) | A | 5,93 | 5,68 ± 0,14 (tohum) | 6,16 / 4,89 / 5,97 |
+| Transfer C-og · 5 maç (3 tohum, L4) | A | 5,52 | 5,19 ± 0,05 | 5,70 / 4,49 / 5,38 |
+| Transfer D · 5 maç (3 tohum, L4) | A | 5,49 | **5,14 ± 0,02** | 5,68 / 4,43 / 5,33 |
 
 L4 satırları (2026-11-28, `sifiratis_metrica_l4.csv`): kat modeli değeri 3 tohumun ortalaması, ± = 7 kat modeli arası std
 (tohumlar arası std ≤ 0,04 m). Önceki satırlar yerel GPU'da tek tohum; baseline'lar ve Transfer B/C/D satırları yerel GPU modelleri
 (L4'te yeniden üretilmedi). Sonuç değişmedi: A'da Transformer < LSTM (−0,15 m), B'de Transformer < LSTM < sabit hız; ayarlı
 Transformer-A Metrica'da da 0,06 m kazandı (5,39 → 5,33).
+
+L4 transfer satırları (2026-12-03, plan `docs/plans/2026-12-03-metrica-harita-l4-transfer.md`): L4 modelleri yerelde
+`outputs/modeller/ayar/transfer/` ve `ayar/onegitim/t{t}/` (yerel ilk koşunun `transfer/D5`'i ezilmesin diye ayrı). Tüm L4 satırları
+(LSTM/Transformer dahil) **yerel GPU'da yeniden ölçüldü**; Colab ölçümüyle fark ≤0,001 m → değerlendirme cihazı etkisi yok.
+Sıralama aynı: A'da D 5,14 < C 5,19 < Transformer 5,33 < LSTM 5,48 < yalnız PFF 5,68. Yalnız PFF'nin tohum farkı büyük
+(t0/t1/t2 5,76/5,79/5,48; t2 ön eğitimi en iyi epoch 5'te durmuştu) — IDSSE'deki 0,06'dan büyük; ince ayar bu farkı siliyor
+(C tohum std 0,01). Mini harita: `hayalet_harita.py J03WMX --segment 107 --model ayar/transfer/C-og5 --ek Cog5`
+→ `outputs/mini_harita/J03WMX_seg107_hayalet_Cog5.gif/.mp4`.
 
 **Top z = 0 kontrolü (IDSSE test katları):** Transformer A 5,68 → 5,68, B 0,99 → 0,99, yalnız PFF 6,01 → 6,02, C5 5,54 → 5,54,
 D5 5,47 → 5,48. Modeller top yüksekliğini neredeyse hiç kullanmıyor → Metrica'da z olmaması sonucu etkilemiyor.
@@ -545,3 +556,33 @@ kümülatif adım hatası biriktiriyor, FDE de kötü). Test maçı (rapor): `pu
 W1'de LSTM biraz önde. Sonradan SG eğitimsiz alt sınır olarak yetmiyor (%32–36 aşım); `puruzsuz` + SG %5.
 **Çözülmeyen:** takım büzülmesi (genişlik/derinlik W1 2,5/3,6 m) çıkış biçimiyle değişmiyor → ortalamaya çökmeden geliyor;
 difüzyonun asıl sınavı bu. Difüzyon çözücüsü `puruzsuz` izdüşümüyle (B-spline tabanında) kurulacak.
+
+## Transfer L4, 3 tohum, ön eğitim dahil (AS2, güncel tablo) — 2026-12-03
+
+Plan `docs/plans/2026-12-01-transfer-l4-3-tohum.md` · `ayar_turu.py --asama o` → `t4` (126 iş, paralel 3) · özet
+`ayar_turu.py --ozet` · grafik `scripts/transfer_grafik.py` (artık L4 satırlarından, 3 tohum ± bant). Tüm eğitimler Colab L4;
+ön eğitim tohum başına L4'te (`ayar/onegitim/t{t}`), C tohum t'nin ince ayarı ön eğitim t'den (etiket `C-og`). Test ADE, kurulum A,
+tohum başına 7 kat ortalaması → 3 tohumun ortalaması ± std; fark = aynı (kat, tohum) 21 çifti. Yerel ilk koşu (yukarıda) tarihçe.
+
+| Koşul | IDSSE eğitim maçı | Test ADE | − A-ref | İyi çift | Karar (plan kuralı) |
+|---|---|---|---|---|---|
+| B · yalnız PFF | 0 | 5,93 ± 0,06 | | | rapor |
+| A-ref · yalnız IDSSE | 1 / 3 / 5 | 6,12 ± 0,05 / 5,83 ± 0,04 / 5,73 ± 0,01 | | | |
+| C-og · ön eğitim + ince ayar | 1 | **5,73 ± 0,01** | −0,39 ± 0,11 | 21/21 | transfer faydalı |
+| C-og | 3 | **5,57 ± 0,01** | −0,26 ± 0,11 | 21/21 | transfer faydalı |
+| C-og | 5 | **5,52 ± 0,02** | −0,22 ± 0,09 | 21/21 | transfer faydalı |
+| D · PFF + IDSSE birlikte | 5 | **5,49 ± 0,01** | −0,24 ± 0,08 | 21/21 | transfer faydalı |
+
+D − C-og (5 maç): −0,025 ± 0,064 m, 14/21 → **anlamlı fark yok** (eşik ≥0,05 m ve ≥15/21; sonradan hesaplandı, rapor).
+PFF doğrulama ADE'si ön eğitim tohum 0/1/2: 5,10 / 5,15 / 5,15. Süre (L4): ön eğitim ~2,2–3 sa, D iş başına ~1,7 sa,
+C-og 3–24 dk, A-ref 5 maç ~27–55 dk.
+
+**Bulgular:**
+1. **AS2 3 tohumla, ön eğitim dahil doğrulandı:** her veri miktarında 21/21 çiftte C iyi; fayda az veride büyük
+   (−0,39 → −0,26 → −0,22 m). Yerel tek tohumla aynı biçim (−0,34 / −0,26 / −0,16); 5 maçta fark biraz büyüdü.
+2. **Transfer varyansı da düşürüyor:** tohumlar arası std A-ref 1 maç 0,05 → C-og 0,01. Az temiz veride sıfırdan eğitim
+   tohuma duyarlı, ön eğitimli başlangıç değil.
+3. **D artık C'den ayrışmıyor** (yerelde −0,07, 7/7 idi): 3 tohumla −0,03, 14/21. C (ucuz, bir kez ön eğitim) önerilen
+   yol; D ~7× pahalı ve eşdeğer.
+4. B (5,93) A-ref 1 maçtan iyi, 3 maçtan kötü → alan farkı ≈ 1–2 temiz maç (yerel bulguyla aynı).
+5. Pratik okuma: 1 maç ince ayar (5,73) ≈ 5 maç sıfırdan (5,73); 3 maç ince ayar (5,57) 5 maç sıfırdan iyi.

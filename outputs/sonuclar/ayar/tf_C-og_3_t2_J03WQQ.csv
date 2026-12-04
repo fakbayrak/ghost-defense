@@ -1,0 +1,2 @@
+model,kurulum,kosul,mac_sayisi,test_mac,egitim_maclari,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,etiket,tohum,gpu
+Transfer C-og (3 maç),A,C,3,J03WQQ,J03WMX J03WN1 J03WOH,2056,6.227097988128662,6.237182140350342,6.285269737243652,0,457,5.256744861602783,C-og,2,NVIDIA L4

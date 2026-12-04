@@ -18,6 +18,7 @@ Kullanım:
     python scripts/ayar_turu.py --asama l --paralel 3     # LSTM (şablon) A/B tohum 0–2, ilk koşu ayarları (L4 kıyası)
     python scripts/ayar_turu.py --asama c1 --paralel 3    # CVAE β × KL eşiği, A tohum 0 (plan 2026-11-27-cvae.md)
     python scripts/ayar_turu.py --asama c3 --paralel 3    # CVAE kazananı: A tohum 1–2, B tohum 0–2
+    python scripts/ayar_turu.py --asama d1                # difüzyon x0 / v, A tohum 0, YEREL GPU (plan 2026-12-03-difuzyon.md)
     python scripts/ayar_turu.py --asama e --paralel 3     # etkileşimsiz ablasyon, a3 ayarı, A tohum 0–2 (plan 2026-11-29)
     python scripts/ayar_turu.py --asama p --paralel 3     # çıkış biçimi adim/puruzsuz, a3 ayarı, A tohum 0 (plan 2026-12-01)
     python scripts/ayar_turu.py --asama o --paralel 3     # PFF ön eğitim tohum 0–2 + B (plan 2026-12-01-transfer-l4-3-tohum)
@@ -164,6 +165,43 @@ def cvae_kazanani(rs):
     return min(adaylar, key=lambda a: a[:2])[2:]
 
 
+# Difüzyon (plan 2026-12-03-difuzyon.md): d1 yerel GPU'da aday seçimi (A, tohum 0, lr 1e-4 = a3); seçim yalnız
+# doğrulamayla, L4 modellerine referans yok
+DIF_ADAYLARI = [(f"df_{t}", {"difuzyon": True, "tahmin": t, "lr": 1e-4}) for t in ("x0", "v")]
+DIF_APD_TABAN = 1.0   # m; 7 kat ortalama doğrulama APD'si bunun altındaysa çökmüş sayılır
+DIF_CFG_ESIK = 5.60   # m; kazananın doğrulama ortADE'si bunu aşarsa CFG adayı denenir (a3 puruzsuz 5,50 + 0,10)
+
+
+def dif_kazanani(rs):
+    """Çökmemiş (APD ≥ taban) adaylar arasında doğrulama minSADE'si en düşük olan → (etiket, değişiklik) ya da None."""
+    ortalama = lambda e, alan: np.mean(list(tablo(rs, e, alan=alan).values()))
+    adaylar = [(ortalama(e, "dogrulama_minSADE"), e, d) for e, d in DIF_ADAYLARI
+               if len(tablo(rs, e, alan="dogrulama_minSADE")) == 7 and ortalama(e, "dogrulama_APD") >= DIF_APD_TABAN]
+    return min(adaylar, key=lambda a: a[0])[1:] if adaylar else None
+
+
+# d3 (L4): d1 kazananı, A ve B × 3 tohum. d1'de 4/7 katta en iyi epoch ≥ 45 (sınır 60) → epoch 100 (2026-12-04 onayı).
+# B lr denetimi (tohum 0, doğrulama minSADE): Transformer'da A'nın lr'si B'yi bozmuştu → B'nin varsayılanı 3e-4 de denenir.
+DIF_EPOCH = 100
+DIF_B_LR = 3e-4
+
+
+def dif_d3(rs):
+    """(etiket, değişiklik): d1 kazananı; etiket `d3_` önekli, d1'in yerel CSV'leriyle çakışmasın."""
+    v = dif_kazanani(rs)
+    if v is None:
+        raise SystemExit("d3: d1 kazananı yok (d1 CSV'leri eksik ya da hepsi çökmüş)")
+    return "d3_" + v[0].split("_", 1)[1], {**v[1], "epoch": DIF_EPOCH}
+
+
+def dif_b_secimi(rs):
+    """B'de lr 3e-4, kazananın lr'sini doğrulama minSADE'de ≥0,05 m ve ≥5/7 katta geçerse o; yoksa kazanan."""
+    e, d = dif_d3(rs)
+    eb = f"{e}_lr{DIF_B_LR:g}"
+    m = lambda et: tablo(rs, et, "B", alan="dogrulama_minSADE")
+    return (eb, {**d, "lr": DIF_B_LR}) if gecer(*kiyasla(m(eb), m(e))) else (e, d)
+
+
 # Etkileşimsiz ablasyon (plan 2026-11-29-etkilesimsiz-l4.md): a3 ayarı + savunmacılar birbirini görmez
 ETK_REF = "a3_lr1e-4"
 ETK = ("a3_etk", {**dict((e, d) for e, _, d in ADAYLAR_1)[ETK_REF], "etkilesimsiz": True})
@@ -298,7 +336,7 @@ def eksik(on_asama: str, rs) -> list:
 
 
 def isler(asama: str, rs, katlar, epoch) -> list:
-    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"], "b": ["3"], "b3": ["b"], "c3": ["c1"]}.get(asama, [])
+    on = {"2": ["1"], "3": ["1", "2"], "t3": ["t2"], "b": ["3"], "b3": ["b"], "c3": ["c1"], "d3": ["d1"], "d3b": ["d3"]}.get(asama, [])
     for o in on:
         if eksik(o, rs):
             raise SystemExit(f"Aşama {asama} için önce aşama {o} bitmeli ({len(eksik(o, rs))} iş eksik)")
@@ -346,6 +384,18 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         j = [onegitim_isi(t, epoch) for t in (0, 1, 2)]
     elif asama == "t4":
         j = t4_isleri(katlar, epoch)
+    elif asama == "d1":
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in DIF_ADAYLARI for k in katlar]
+    elif asama == "d3":
+        e, d = dif_d3(rs)
+        print(f"Difüzyon d3: {e} {d}")
+        j = [transformer_isi(e, d, "B", 0, k, epoch) for k in katlar]
+        j += [transformer_isi(f"{e}_lr{DIF_B_LR:g}", {**d, "lr": DIF_B_LR}, "B", 0, k, epoch) for k in katlar]
+        j += [transformer_isi(e, d, "A", t, k, epoch) for t in (0, 1, 2) for k in katlar]
+    elif asama == "d3b":
+        e, d = dif_b_secimi(rs)
+        print(f"Difüzyon B seçimi: {e}")
+        j = [transformer_isi(e, d, "B", t, k, epoch) for t in (1, 2) for k in katlar]
     elif asama == "p":
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in BICIMLER for k in katlar]
     elif asama == "c3":
@@ -435,6 +485,47 @@ def ozet(rs):
                  else "yok (c1 eksik ya da hepsi çökmüş)")
         print(f"\nCVAE kazananı: {durum}")
 
+    if any(tablo(rs, e, alan="dogrulama_minSADE") for e, _ in DIF_ADAYLARI):
+        print("\n## Difüzyon d1 (A, tohum 0, yerel; seçim doğrulama minSADE, APD ≥ 1 m; S doğrulamada)\n")
+        print("| Aday | Kat | Doğ. minSADE | Doğ. ortADE | Doğ. APD | S (kat başına) | Test ADE | Test minSADE | Test APD |")
+        print("|---|---|---|---|---|---|---|---|---|")
+        for e, _ in DIF_ADAYLARI:
+            v = tablo(rs, e, alan="dogrulama_minSADE")
+            if v:
+                o = lambda alan: ort(tablo(rs, e, alan=alan))
+                S = ",".join(str(int(x)) for x in tablo(rs, e, alan="S").values())
+                print(f"| {e} | {len(v)} | {ort(v)} | {o('dogrulama_ortADE')} | {o('dogrulama_APD')} | {S} | "
+                      f"{o('ADE')} | {o('minSADE')} | {o('APD')} |")
+        v = dif_kazanani(rs)
+        if v:
+            oa = np.mean(list(tablo(rs, v[0], alan="dogrulama_ortADE").values()))
+            print(f"\nDifüzyon kazananı: {v[0]} (doğrulama ortADE {oa:.3f}; > {DIF_CFG_ESIK} ise CFG adayı)")
+        else:
+            print("\nDifüzyon kazananı: yok (d1 eksik ya da hepsi çökmüş)")
+
+    if any(r["is"].startswith("tr_d3_") for r in rs):
+        e, _ = dif_d3(rs)
+        eb = f"{e}_lr{DIF_B_LR:g}"
+        print(f"\n## Difüzyon d3 (L4, epoch ≤ {DIF_EPOCH}; tohum başına 7 kat ortalaması → ortalama ± std)\n")
+        print("| Kurulum | Aday | Tohum (kat) | Test minSADE | Test ortADE | Test APD | Test ADE | Doğ. minSADE | En iyi epoch |")
+        print("|---|---|---|---|---|---|---|---|---|")
+        for kurulum, et in (("A", e), ("B", e), ("B", eb)):
+            v = {t: tablo(rs, et, kurulum, t, "minSADE") for t in (0, 1, 2)}
+            v = {t: d for t, d in v.items() if d}
+            if not v:
+                continue
+            f = lambda alan: (lambda m: f"{np.mean(m):.3f} ± {np.std(m):.3f}")(
+                [np.mean(list(tablo(rs, et, kurulum, t, alan).values())) for t in v])
+            ep = max(x for t in v for x in tablo(rs, et, kurulum, t, "en_iyi_epoch").values())
+            kats = ",".join(f"{t}({len(d)})" for t, d in v.items())
+            print(f"| {kurulum} | {et} | {kats} | {f('minSADE')} | {f('ortADE')} | {f('APD')} | {f('ADE')} | "
+                  f"{f('dogrulama_minSADE')} | ≤{ep:.0f} |")
+        if len(tablo(rs, eb, "B", alan="dogrulama_minSADE")) == 7:
+            m = lambda et: tablo(rs, et, "B", alan="dogrulama_minSADE")
+            fark, iyi, n = kiyasla(m(eb), m(e))
+            print(f"\nB lr denetimi (tohum 0, doğrulama minSADE): {eb} − {e} = {fark:+.3f} m, {iyi}/{n} katta iyi → "
+                  f"B seçimi **{dif_b_secimi(rs)[0]}**")
+
     f, iyi = etk_farki(rs)
     if len(f):
         fd, _ = etk_farki(rs, "dogrulama_ADE")
@@ -480,7 +571,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

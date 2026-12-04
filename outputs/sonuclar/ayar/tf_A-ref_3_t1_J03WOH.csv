@@ -1,0 +1,2 @@
+model,kurulum,kosul,mac_sayisi,test_mac,egitim_maclari,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,etiket,tohum,gpu
+Transfer A-ref (3 maç),A,A,3,J03WOH,J03WPY J03WQQ J03WR9,1602,5.551998615264893,5.725741386413574,5.573267459869385,11,1618,5.977097988128662,A-ref,1,NVIDIA L4

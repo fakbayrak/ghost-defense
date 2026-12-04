@@ -1,19 +1,21 @@
-"""Transfer deneyi: veri miktarı–ADE grafiği ve özet tablo (outputs/sonuclar/transfer_idsse.csv'den).
+"""Transfer deneyi: veri miktarı–ADE grafiği ve özet tablo (Colab L4, 3 tohum; outputs/sonuclar/ayar/*.csv'den).
 
-A (yalnız IDSSE) ve C (PFF ön eğitim + ince ayar) eğrileri: eğitim maçı sayısına göre 7 kat ortalaması.
-Katlar arası std bandı çizilmez: maç zorluğu iki koşulda ortak, asıl ölçü eşleştirilmiş C − A farkı (alt başlık).
+A (A-ref, yalnız IDSSE) ve C (C-og, tohum başına L4 ön eğitimi + ince ayar) eğrileri: tohum başına 7 kat ortalaması →
+3 tohumun ortalaması, bant = tohumlar arası std. Katlar arası std çizilmez: maç zorluğu iki koşulda ortak, asıl ölçü
+eşleştirilmiş C − A farkı (21 kat × tohum çifti, alt başlık). İlk yerel tek tohum koşusu (transfer_idsse.csv) tarihçe.
 B (yalnız PFF) ve D (PFF + IDSSE birlikte, 5 maç) yatay referans çizgisi. Her seri doğrudan etiketli.
 
 Kullanım: .venv/Scripts/python scripts/transfer_grafik.py
 Çıktı: outputs/sonuclar/transfer_grafik.png + konsola Markdown tablo (C − A eşleştirilmiş fark dahil).
 """
-import csv
 from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+from ayar_turu import C_OG, OG_ETIKET, satirlar, tablo
 
 KLASOR = Path(__file__).resolve().parents[1] / "outputs" / "sonuclar"
 RENK = {"A": "#2a78d6", "C": "#eb6834", "B": "#1baf7a", "D": "#eda100"}   # dataviz kategorik sırası (doğrulandı)
@@ -23,30 +25,36 @@ METIN, IKINCIL, ZEMIN, IZGARA = "#0b0b0b", "#52514e", "#fcfcfb", "#e4e3df"
 
 
 def oku():
-    with open(KLASOR / "transfer_idsse.csv", encoding="utf-8") as f:
-        satirlar = list(csv.DictReader(f))
-    d = {}
-    for r in satirlar:
-        d.setdefault((r["kosul"], int(r["mac_sayisi"])), {})[r["test_mac"]] = float(r["ADE"])
+    """{(koşul, n): {tohum: {test_mac: ADE}}}"""
+    rs, d = satirlar(), {}
+    for k, et, nler in (("B", OG_ETIKET, (None,)), ("A", "A-ref", (1, 3, 5)), ("C", C_OG, (1, 3, 5)), ("D", "D", (5,))):
+        for n in nler:
+            v = {t: x for t in (0, 1, 2) if (x := tablo(rs, et, tohum=t, n=n, alan="ADE"))}
+            if v:
+                d[k, n or 0] = v
     return d
+
+
+def fark(d, n):
+    """C − A test ADE, aynı (tohum, kat) çiftleri."""
+    return np.array([c[m] - d["A", n][t][m] for t, c in d["C", n].items() if t in d["A", n]
+                     for m in c if m in d["A", n][t]])
 
 
 def main():
     d = oku()
     nler = sorted({n for k, n in d if k in "AC"})
-    ozet = {key: (np.mean(list(v.values())), np.std(list(v.values())), len(v)) for key, v in d.items()}
+    tm = {key: np.array([np.mean(list(x.values())) for x in v.values()]) for key, v in d.items()}  # tohum ortalamaları
+    ozet = {key: (m.mean(), m.std(), len(m)) for key, m in tm.items()}
 
-    print("| Koşul | Eğitim maçı | Kat | ADE (ort ± std) | C − A (eşleştirilmiş) | C daha iyi (kat) |")
+    print("| Koşul | Eğitim maçı | Tohum | ADE (tohum ort ± std) | C − A (eşleştirilmiş) | C daha iyi (çift) |")
     print("|---|---|---|---|---|---|")
     for (k, n), (m, s, c) in sorted(ozet.items(), key=lambda x: ("BACD".index(x[0][0]), x[0][1])):
-        fark = ""
+        fs = " | "
         if k == "C" and ("A", n) in d:
-            ortak = sorted(set(d["C", n]) & set(d["A", n]))
-            f = np.array([d["C", n][t] - d["A", n][t] for t in ortak])
-            fark = f"{f.mean():+.2f} ± {f.std():.2f} | {(f < 0).sum()}/{len(f)}"
-        else:
-            fark = " | "
-        print(f"| {k} | {n if k != 'B' else '—'} | {c} | {m:.2f} ± {s:.2f} | {fark} |")
+            f = fark(d, n)
+            fs = f"{f.mean():+.2f} ± {f.std():.2f} | {(f < 0).sum()}/{len(f)}"
+        print(f"| {k} | {n if k != 'B' else '—'} | {c} | {m:.2f} ± {s:.2f} | {fs} |")
 
     plt.rcParams.update({"font.size": 11, "axes.edgecolor": IZGARA, "axes.labelcolor": IKINCIL,
                          "xtick.color": IKINCIL, "ytick.color": IKINCIL})
@@ -54,6 +62,8 @@ def main():
     ax.set_facecolor(ZEMIN)
     for k in ("A", "C"):
         m = np.array([ozet[k, n][0] for n in nler])
+        s = np.array([ozet[k, n][1] for n in nler])
+        ax.fill_between(nler, m - s, m + s, color=RENK[k], alpha=0.18, linewidth=0, zorder=2)
         ax.plot(nler, m, color=RENK[k], linewidth=2, marker="o", markersize=8,
                 markeredgecolor=ZEMIN, markeredgewidth=2, label=AD[k], zorder=3)
         ax.annotate(AD[k], (nler[-1], m[-1]), xytext=(10, 0), textcoords="offset points",
@@ -71,14 +81,13 @@ def main():
     ax.set_xlim(nler[0] - 0.3, nler[-1] + 2.6)
     ax.set_xlabel("İnce ayar / eğitimde kullanılan IDSSE maçı (+1 doğrulama maçı)")
     ax.set_ylabel("ADE, son 3 s (m) — düşük daha iyi")
-    fark = {n: np.array([d["C", n][t] - d["A", n][t] for t in sorted(set(d["C", n]) & set(d["A", n]))])
-            for n in nler if ("A", n) in d and ("C", n) in d}
-    alt = " · ".join(f"{n} maç {f.mean():+.2f} m ({(f < 0).sum()}/{len(f)})" for n, f in fark.items())
+    farklar = {n: fark(d, n) for n in nler if ("A", n) in d and ("C", n) in d}
+    alt = " · ".join(f"{n} maç {f.mean():+.2f} m ({(f < 0).sum()}/{len(f)})" for n, f in farklar.items())
     tum = [v[0] for v in ozet.values()]
     ax.set_ylim(min(tum) - 0.1, max(tum) + 0.1)
     ax.set_title("Transfer: PFF ön eğitimi az temiz veride daha çok kazandırıyor\n"
-                 "IDSSE, 7 kat ortalaması, kurulum A (hayalet), Transformer\n"
-                 "C − A, eşleştirilmiş (parantezde C'nin daha iyi olduğu kat sayısı):\n"
+                 "IDSSE, 7 kat × 3 tohum (Colab L4), kurulum A (hayalet), Transformer; bant = tohum std\n"
+                 "C − A, eşleştirilmiş (parantezde C'nin daha iyi olduğu kat × tohum çifti):\n"
                  f"{alt}",
                  loc="left", color=METIN, fontsize=11)
     ax.grid(axis="y", color=IZGARA, linewidth=1)

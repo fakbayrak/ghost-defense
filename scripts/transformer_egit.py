@@ -21,11 +21,13 @@ from ghostdef.data.bolme import mac_disari_katlar
 from ghostdef.data.idsse import MACLAR
 from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
-from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet
+from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet, tahmin_et
 from ghostdef.modeller.cvae import HayaletCVAE
+from ghostdef.modeller.difuzyon import HayaletDifuzyon
 from ghostdef.modeller.transformer import HayaletTransformer
 
 KOK = Path(__file__).resolve().parents[1] / "outputs"
+S_ADAYLARI = (5, 10, 20)   # difüzyon örnekleme adımı (plan 2026-12-03-difuzyon.md)
 SONUC = KOK / "sonuclar" / "transformer_idsse.csv"
 
 
@@ -57,10 +59,22 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
     model = sinif(kurulum, kare=L, savunma_etkilesim=etkilesim, **(model_ayar or {})).to(cihaz)
     model, gunluk, en_iyi_ep = egit(model, yiginlar["egitim"], yiginlar["dogrulama"], ayar,
                                     gunluk_yolu=hedef_klasor / f"{test_mac}_gunluk.csv")
+    s_dog = {}
+    if sinif is HayaletDifuzyon:   # örnekleme adımı S eğitimden sonra doğrulama minSADE ile (yeniden eğitim yok)
+        K0, model.K = model.K, ayar.secim_K or model.K   # S seçimi epoch seçimiyle aynı K'da (hız)
+        for S in S_ADAYLARI:
+            model.S = S
+            torch.manual_seed(ayar.tohum)
+            s_dog[S] = degerlendir(model, yiginlar["dogrulama"], H, L)
+        model.K = K0
+        model.S = min(s_dog, key=lambda S: s_dog[S]["minSADE"])
+        model.ayar["S"] = model.S
     ek = {"kat": kat, "sablon": {"hucum": sab.hucum.tolist(), "savunma": sab.savunma.tolist()}}
     kaydet(hedef_klasor / f"{test_mac}.pt", model, ayar, ek)
-    g = degerlendir(model, yiginlar["test"], H, L)
-    tam = degerlendir(model, yiginlar["test"], 0, L) if kurulum == "A" else {}
+    torch.manual_seed(ayar.tohum)
+    t_test = tahmin_et(model, yiginlar["test"])   # üretken modelde iki aralık aynı örneklerden
+    g = degerlendir(model, yiginlar["test"], H, L, tahmin=t_test)
+    tam = degerlendir(model, yiginlar["test"], 0, L, tahmin=t_test) if kurulum == "A" else {}
     sure = time.time() - t0
     print(f"{kurulum} {test_mac}: ADE {g['ADE']:.2f} FDE {g['FDE']:.2f} | en iyi epoch {en_iyi_ep}"
           f"/{len(gunluk)} | {sure:.0f} s", flush=True)
@@ -70,9 +84,13 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
          "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
          "gpu": gpu_adi(cihaz), "torch": torch.__version__}
     if sinif is not HayaletTransformer:   # üretken: K örnek metrikleri; β seçimi için doğrulama tam K ile bir kez
-        dg = degerlendir(model, yiginlar["dogrulama"], H, L)
+        torch.manual_seed(ayar.tohum)
+        dg = degerlendir(model, yiginlar["dogrulama"], H, L)   # tam K ile
         r.update({k: g[k] for k in ("minADE", "minSADE", "minSFDE", "ortADE", "APD")},
-                 dogrulama_minSADE=dg["minSADE"], dogrulama_ortADE=dg["ortADE"], kl=gunluk[en_iyi_ep]["kl"])
+                 dogrulama_minSADE=dg["minSADE"], dogrulama_ortADE=dg["ortADE"], kl=gunluk[en_iyi_ep]["kl"],
+                 dogrulama_APD=dg["APD"])
+        if s_dog:
+            r.update(S=model.S, **{f"dogrulama_minSADE{ayar.secim_K}_S{S}": v["minSADE"] for S, v in s_dog.items()})
     return r
 
 
@@ -123,11 +141,18 @@ def main():
     p.add_argument("--kl-esik", type=float, default=0.0, help="KL tabanı (nat, sahne başına toplam)")
     p.add_argument("--K", type=int, default=20, help="çıkarımda örnek sayısı")
     p.add_argument("--secim-K", type=int, default=5, help="epoch seçiminde doğrulama örnek sayısı (hız)")
+    # Difüzyon (plan 2026-12-03-difuzyon.md): seçim doğrulama minSADE_K; S eğitim sonrası S_ADAYLARI'ndan
+    p.add_argument("--difuzyon", action="store_true")
+    p.add_argument("--tahmin", default="x0", choices=["x0", "v"])
+    p.add_argument("--T", type=int, default=100, help="difüzyon adımı (eğitim)")
+    p.add_argument("--secim-S", type=int, default=5, help="epoch seçiminde örnekleme adımı (hız)")
     a = p.parse_args()
     if a.etkilesimsiz:
         model_adi, klasor_adi = "Transformer (etkileşimsiz, şablon)", "transformer_etkilesimsiz"
     elif a.cvae:
         model_adi, klasor_adi = "CVAE (şablon)", "cvae"
+    elif a.difuzyon:
+        model_adi, klasor_adi = "Difüzyon (şablon)", "difuzyon"
     else:
         model_adi, klasor_adi = "Transformer (şablon)", "transformer"
     if a.etiket:
@@ -141,6 +166,11 @@ def main():
     if a.cvae:
         sinif = HayaletCVAE
         model_ayar.update(z=a.z, beta=a.beta, kl_esik=a.kl_esik, K=a.K)
+    if a.difuzyon:
+        if a.bicim != "konum":
+            raise SystemExit("--difuzyon zaten B-spline uzayında; --bicim verme")
+        sinif = HayaletDifuzyon
+        model_ayar.update(tahmin=a.tahmin, T=a.T, K=a.K)
     bitmis = set()
     if a.devam and a.cikti.exists():
         with open(a.cikti, encoding="utf-8") as f:
@@ -159,8 +189,10 @@ def main():
                 print(f"{kurulum} {kat['test'][0]}: zaten var, atlandı")
                 continue
             ayar = varsayilan_ayar(a.epoch, a.lr, a.wd, a.batch, not a.fp32, a.tohum)
-            if a.cvae:
+            if a.cvae or a.difuzyon:
                 ayar.secim_metrik, ayar.secim_K = "minSADE", a.secim_K
+            if a.difuzyon:
+                ayar.secim_S = a.secim_S
             yeni.append(calistir(kat, kurulum, ayar, cihaz, not a.etkilesimsiz, model_adi, klasor_adi,
                                  model_ayar, a.etiket, sinif))
             sonuclari_yaz(yeni, a.cikti)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın

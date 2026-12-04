@@ -38,12 +38,18 @@ BICIMLER = ("konum", "adim", "puruzsuz")
 TABAN_K = 10   # 50 karede (5 s) düğüm aralığı ~0,7 s
 
 
-def spline_izdusum(L: int, k: int = TABAN_K) -> torch.Tensor:
-    """[L,L] en küçük kareler izdüşümü B (BᵀB)⁻¹ Bᵀ; B = k adet kıskaçlı, eşit düğümlü kübik B-spline."""
+def spline_taban(L: int, k: int = TABAN_K) -> tuple:
+    """(B [L,k], B⁺ [k,L]): k adet kıskaçlı, eşit düğümlü kübik B-spline tabanı ve sözde tersi (float64 numpy)."""
     from scipy.interpolate import BSpline
     dugum = np.r_[[0.0] * 3, np.linspace(0, 1, k - 2), [1.0] * 3]
     B = BSpline.design_matrix(np.linspace(0, 1, L), dugum, 3).toarray()
-    return torch.from_numpy(B @ np.linalg.pinv(B)).float()
+    return B, np.linalg.pinv(B)
+
+
+def spline_izdusum(L: int, k: int = TABAN_K) -> torch.Tensor:
+    """[L,L] en küçük kareler izdüşümü B (BᵀB)⁻¹ Bᵀ."""
+    B, Bp = spline_taban(L, k)
+    return torch.from_numpy(B @ Bp).float()
 
 
 def jeton_ozellikleri(yigin, kurulum: str) -> torch.Tensor:
@@ -152,9 +158,10 @@ class HayaletTransformer(nn.Module):
         izin = izin | torch.eye(N_AJAN, dtype=torch.bool, device=mask.device)[None]
         return izin[:, None]
 
-    def forward(self, yigin, ek=None) -> torch.Tensor:
-        """`ek` [B,d]: her jetona eklenen koşul (CVAE'nin z gömmesi); deterministik modelde yok."""
-        oz = jeton_ozellikleri(yigin, self.kurulum)              # [B,L,23,5]
+    def kodla(self, yigin, ek=None, oz=None) -> torch.Tensor:
+        """Savunma jetonlarının son gizli durumu [B,L,11,d], fp32 + son LN.
+        `ek` [B,d]: her jetona eklenen koşul (CVAE z / difüzyon gürültü seviyesi); `oz`: hazır jeton özellikleri."""
+        oz = jeton_ozellikleri(yigin, self.kurulum) if oz is None else oz   # [B,L,23,5]
         B, L, N, _ = oz.shape
         x = self.girdi(oz) + self.ajan.weight[None, None] + self.kare.weight[:L, None][None]
         if ek is not None:
@@ -165,7 +172,13 @@ class HayaletTransformer(nn.Module):
             x = zaman(x.transpose(1, 2).reshape(B * N, L, d)).view(B, N, L, d).transpose(1, 2)
             x = sosyal(x.reshape(B * L, N, d), izin).view(B, L, N, d)
         with torch.autocast(x.device.type, enabled=False):      # başlık fp32 (bf16 eğitimde de)
-            h = self.son_ln(x[:, :, SAV].float())
+            return self.son_ln(x[:, :, SAV].float())
+
+    def forward(self, yigin, ek=None) -> torch.Tensor:
+        """`ek` [B,d]: her jetona eklenen koşul (CVAE'nin z gömmesi); deterministik modelde yok."""
+        h = self.kodla(yigin, ek)
+        L = h.shape[1]
+        with torch.autocast(h.device.type, enabled=False):
             y = self.cikis(h)                                    # [B,L,11,2] normalize
             if self.bicim == "adim":
                 adim = self.adim(h[:, 1:])

@@ -31,6 +31,7 @@ class EgitimAyari:
     kayip_gorunur: bool = False  # kayıp + doğrulama yalnız görünür savunma konumlarında (PFF ESTIMATED dışı)
     secim_metrik: str = "ADE"   # erken durdurma / en iyi epoch (CVAE: "minSADE")
     secim_K: int = 0            # >0: epoch doğrulamasında model.K geçici olarak bu (CVAE hızı; nihai K ayrı ölçülür)
+    secim_S: int = 0            # >0: epoch doğrulamasında model.S (difüzyon örnekleme adımı) geçici olarak bu
 
 
 def cihaza(yigin: dict, cihaz) -> dict:
@@ -95,8 +96,9 @@ def tahmin_et(model, yigin, batch: int = 256) -> torch.Tensor:
     return torch.cat([model(dilim(yigin, slice(i, i + batch))) for i in range(0, n, batch)])
 
 
-def degerlendir(model, yigin, bas: int, son: int | None = None, gorunur: bool = False) -> dict:
-    t = tahmin_et(model, yigin)
+def degerlendir(model, yigin, bas: int, son: int | None = None, gorunur: bool = False, tahmin=None) -> dict:
+    """`tahmin`: hazır tahmin (üretken modelde aynı örneklerle birden çok aralık ölçmek için)."""
+    t = tahmin_et(model, yigin) if tahmin is None else tahmin
     son = son or t.shape[2]
     mask = hedef_maskesi(yigin, gorunur)[:, bas:son]
     return metrikler.hepsi(t[:, :, bas:son], yigin["hedef"][:, bas:son], mask)
@@ -153,12 +155,16 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
             toplam, adim = toplam + k.item(), adim + 1
         if not adim_basi:
             sched.step()
-        K0 = getattr(model, "K", None)
+        K0, S0 = getattr(model, "K", None), getattr(model, "S", None)
         if ayar.secim_K and K0:
             model.K = ayar.secim_K
+        if ayar.secim_S and S0:
+            model.S = ayar.secim_S
         m = degerlendir(model, dogrulama, ayar.metrik_bas, gorunur=ayar.kayip_gorunur)
         if ayar.secim_K and K0:
             model.K = K0
+        if ayar.secim_S and S0:
+            model.S = S0
         dog = m[ayar.secim_metrik]
         gunluk.append(dict(epoch=ep, egitim_kayip=toplam / adim, dogrulama_ADE=m["ADE"],
                            lr=opt.param_groups[0]["lr"], sure_s=round(time.time() - t0, 1)))
