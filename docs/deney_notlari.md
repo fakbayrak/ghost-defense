@@ -586,3 +586,44 @@ C-og 3–24 dk, A-ref 5 maç ~27–55 dk.
    yol; D ~7× pahalı ve eşdeğer.
 4. B (5,93) A-ref 1 maçtan iyi, 3 maçtan kötü → alan farkı ≈ 1–2 temiz maç (yerel bulguyla aynı).
 5. Pratik okuma: 1 maç ince ayar (5,73) ≈ 5 maç sıfırdan (5,73); 3 maç ince ayar (5,57) 5 maç sıfırdan iyi.
+
+## AS3 sağlamlık: yayın kamerası maskesi + konum gürültüsü (yerel ölçüm, L4 modelleri) — 2026-12-05
+
+Plan `docs/plans/2026-12-05-as3-saglamlik.md`; `ghostdef.saglamlik`, `scripts/saglamlik.py` → `outputs/sonuclar/saglamlik.csv`
+(3447 satır), `saglamlik.png`. Yalnız giriş bozulur (hücum; B'de savunma geçmişi), hedef ve top temiz. Temiz koşul aynı koşuda
+yeniden ölçüldü (Transformer A t0 J03WMX 5,532 = L4 CSV'si). Kamera: 360 poligonları (189 838, topu içeren), topa göre göreli,
+topla taşınır; IDSSE kamera tarafı bilinmediği için pencere başına %50 180° döndürme (plandaki "döndürme bayrağı" bu yüzden
+gereksiz kaldı). Hücumcuların %47,5'i kadrajda. OU σ = 2,5/1,177 ≈ 2,1 m (VISIBLE medyan 2,5 m), kadraj dışı tahmin σ ≈ 3,65 m
+(4,3 m medyan), τ 1 s. Gürültü oyuncu kimliğine göre kanonik sırada üretilir → farklı şablonlu modeller birebir aynı girdiyi görür.
+
+**A (hayalet), Δ = bozuk − temiz (m; 3 tohum × 7 kat ort.):**
+
+| Model | temiz | G1 | G2 | G1+kayma | K_tahmin | KG | K_gizle |
+|---|---|---|---|---|---|---|---|
+| Transformer a3 | 5,63 | +0,04 | +0,16 | +0,12 | +0,07 | +0,09 | +5,10 |
+| LSTM | 5,80 | +0,04 | +0,16 | +0,13 | +0,06 | +0,08 | +6,28 |
+| CVAE (ortADE) | 5,62 | +0,04 | +0,17 | +0,11 | +0,07 | +0,09 | +5,21 |
+| Pürüzsüz (t0) | 5,60 | +0,05 | +0,21 | +0,14 | +0,09 | +0,11 | +4,83 |
+| B yalnız PFF | 5,93 | +0,04 | +0,16 | +0,13 | +0,07 | +0,09 | +4,41 |
+| C-og 5 | 5,52 | +0,06 | +0,22 | +0,14 | +0,09 | +0,12 | +4,33 |
+| D 5 | 5,49 | +0,06 | +0,21 | +0,14 | +0,09 | +0,11 | +5,37 |
+| A-ref 5 | 5,73 | +0,04 | +0,15 | +0,11 | +0,06 | +0,08 | +4,47 |
+
+1. **Gerçekçi yayın senaryosunda (KG) A sağlam:** +0,08–0,12 m (≈%2), sıralama korunur. Etki gürültüyle dışbükey (2,5 m
+   medyana kadar ≤0,06 m).
+2. **Kadraj dışını "yok" saymak (K_gizle) çökertir** (ADE ≈ 2×): modeller eğitimde eksik hücumcu görmedi. Tahminle doldurmak
+   (K_tahmin) bunu tamamen giderir → yayın girişinde eksik oyuncular doldurulmalı (PFF'nin yaptığı gibi).
+3. **AS3 transfer hipotezi desteklenmedi:** KG'de ΔA-ref − ΔC-og = −0,043 m, 0/21 (C-og her çiftte biraz daha çok bozuluyor,
+   eşik altı) → "anlamlı fark yok"; PFF ön eğitimi doğruluk kazandırıyor, sağlamlık kazandırmıyor. Transformer–LSTM, CVAE–
+   Transformer de anlamlı fark yok. Temizde en iyi üç model (C-og, D, pürüzsüz) biraz daha duyarlı (yorum, test edilmedi).
+
+**B (2 s savunma geçmişi verili): gürültüde çöker.** Transformer B temiz 0,98 → G0,25 (medyan 0,6 m) 3,49, G0,5 6,70 (A'dan
+kötü), G1 13,24, KG 18,61; öğrenilmiş modeller sabit hızla aynı eğride (medyan gürültünün metresi başına ≈5 m). τ 0,2 s'de
+24,6, τ 5 s'de 6,7 → hız hatası uzatmada büyüyor. **Ek koşul (onaylı, aynı gün): Savitzky–Golay (11 kare, 2. derece; B'de
+yalnız geçmiş)** düşüşü yalnız ≈%20 azaltıyor (KG 17,6 → 13,8; G0,5 5,7 → 4,4); temiz veride SG +0,09 m. → Çöküş OU'nun
+yüksek frekans yapaylığı değil: konum hatası son kareden uzatmaya doğrudan taşınıyor. **Sonuç:** B'nin üstünlüğü ~1 m altı
+geçmiş doğruluğuna bağlı (G0,25 hâlâ A'dan iyi, G0,5 değil); yayın kalitesinde izleme için hayalet (A) kurulumu doğru seçim.
+K_gizle'de B 52 m (modeller "geçmişi görülmemiş savunmacı" görmedi) anlamsız, raporlanmaz.
+
+**Sınırlılıklar:** OU zaman yapısı 360'tan ölçülemedi (τ duyarlılığı raporlandı); kamera tarafı rastgele; top bozulmadı;
+difüzyon d3 bitince aynı betiğe eklenecek.

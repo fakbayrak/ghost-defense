@@ -153,7 +153,15 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `ghostdef.modeller.difuzyon.HayaletDifuzyon`: Transformer omurgası (`kodla()`), gürültü B-spline katsayılarında (taban A saha ortası,
   B sabit hız), x0/v tahmini, DDIM; S ∈ {5,10,20} eğitim sonrası doğrulamada. `transformer_egit.py --difuzyon`. Yerel aday seçimi
   `ayar_turu.py --asama d1` arka planda (~16 sa, günlük `outputs/ayar_gunluk/d1_ana.log`); sonra `--ozet` → kazanan → d3 (L4, yazılacak).
-  Yerel süre: epoch ~62 s, eğitim sonrası değerlendirme ~7 dk/kat.
+  Yerel süre: epoch ~62 s, eğitim sonrası değerlendirme ~7 dk/kat. d1 bitti (2026-12-04): **v kazandı** (doğ. minSADE 5,06 vs x0 5,32,
+  ortADE 5,51 < 5,60 → CFG yok); en iyi epoch 4/7 katta ≥45 → d3 epoch ≤100 (onaylı). d3 (`colab_difuzyon.ipynb`, L4, 3 paralel,
+  B işi 4–6 sa, A işi 3–4,5 sa): 2026-12-06 akşamı 19/35 bitti (B t0 lr 1e-4 ve 3e-4 7'şer kat tamam → lr seçimi `--ozet`'te;
+  A t0 5/7, A t1–2 0/14). VM iki kez düştü (12-05, 12-06); L4 yoğunlukta Colab T4'e düşüyor → T4'ü sil, ayarı L4'e geri al, yeniden dene.
+  Ön uç "Bağlanıyor" derken VM çalışmaya devam edebilir (işlem birimi düşüşü ve Drive CSV'leri kanıt).
+- Bitti (2026-12-05): **AS3 sağlamlık** (plan `docs/plans/2026-12-05-as3-saglamlik.md`, `ghostdef.saglamlik`, `scripts/saglamlik.py`
+  → `saglamlik.csv/png`; yalnız değerlendirme, yerel): A gerçekçi yayın bozulmasında (360 kamera + OU) +0,08–0,12 m; kadraj dışını
+  maskelemek ADE'yi ~2× yapar, tahminle doldurmak giderir; PFF ön eğitimi sağlamlık kazandırmıyor (C-og vs A-ref anlamlı fark yok);
+  B gürültülü geçmişte çöker (0,6 m medyanda 3,5 m; SG yumuşatma yalnız %20) → yayın girişinde A kurulumu. Difüzyon d3 sonrası eklenecek.
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
