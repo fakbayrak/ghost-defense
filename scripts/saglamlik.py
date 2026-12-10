@@ -63,9 +63,9 @@ def kosullar_icin(y, kut, secim, kosullar):
         yield k, boz_(y, k, kut, TOHUM_BOZMA, secim)
 
 
-def aglar(katlar, kosullar, kut, secimler, bitmis, cihaz, filtre):
+def aglar(katlar, kosullar, kut, secimler, bitmis, cihaz, filtre, kur=None):
     for ad, sinif, kurulum, yol in AGLAR:
-        if filtre and filtre not in ad:
+        if (filtre and filtre not in ad) or (kur and kurulum != kur):
             continue
         for kat in katlar:
             m = kat["test"][0]
@@ -163,7 +163,9 @@ def ozet(rs):
     print("\n## Karar (KG = kamera + gürültü; Δ farkı ≥0,05 m ve ≥15/21 çift)\n")
     for x, y, kur in [("Transfer C-og (5 maç, L4)", "Transfer A-ref (5 maç, L4)", "A"),
                       ("Transformer (şablon, L4, lr 1e-4)", "LSTM (şablon, L4)", "A"),
-                      ("CVAE (L4)", "Transformer (şablon, L4, lr 1e-4)", "A")]:
+                      ("CVAE (L4)", "Transformer (şablon, L4, lr 1e-4)", "A"),
+                      ("Difüzyon (L4)", "Transformer (şablon, L4, lr 1e-4)", "A"), ("Difüzyon (L4)", "CVAE (L4)", "A"),
+                      ("Difüzyon (L4)", "Transformer (şablon, L4, lr 3e-4)", "B")]:
         for k in ("KG", "G1", "K_tahmin"):
             s = kiyas(rs, x, y, kur, k)
             if s:
@@ -203,6 +205,7 @@ def main():
     p.add_argument("--kat", default=None, help="yalnız bu test maçı (duman testi)")
     p.add_argument("--model", default=None, help="adında bu geçen modeller")
     p.add_argument("--kosul", nargs="*", default=None)
+    p.add_argument("--kurulum", choices=["A", "B"], default=None, help="yalnız bu kurulumun ağları")
     p.add_argument("--baselinesiz", action="store_true")
     p.add_argument("--ozet", action="store_true")
     a = p.parse_args()
@@ -222,7 +225,7 @@ def main():
     print(f"Cihaz {cihaz} | {len(kosullar)} koşul | kütüphane {len(kut.idx)} poligon | {time.time() - t0:.0f} s",
           flush=True)
     yeni = []
-    kaynaklar = [aglar(katlar, kosullar, kut, secimler, bitmis, cihaz, a.model)]
+    kaynaklar = [aglar(katlar, kosullar, kut, secimler, bitmis, cihaz, a.model, a.kurulum)]
     if not a.baselinesiz and not a.model:
         kaynaklar.insert(0, baselinelar(katlar, kosullar, kut, secimler, bitmis))
     for kaynak in kaynaklar:

@@ -31,6 +31,7 @@ from ghostdef.data.pencere import SAV, VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
 from ghostdef.egitim import betik_calistir, cihaza, hedef_maskesi, tahmin_et, yukle
 from ghostdef.modeller.cvae import HayaletCVAE
+from ghostdef.modeller.difuzyon import HayaletDifuzyon
 from ghostdef.modeller.lstm import RolLSTM
 from ghostdef.modeller.transformer import HayaletTransformer
 
@@ -41,16 +42,20 @@ CSV = {"idsse": KOK / "sonuclar" / "gercekcilik.csv", "metrica": KOK / "sonuclar
 SG = (9, 2)   # Savitzky–Golay pencere (kare) ve derece; önceden sabit (plan 2026-12-01-titreme-cikis-bicimi.md)
 ANAHTAR = ("model", "kurulum", "tohum", "kat_modeli", "test_mac")
 GERCEK, TR, CV, CV_ORT = "Gerçek", "Transformer", "CVAE", "CVAE (örnek ort.)"
+DF, DF_ORT, TR_P = "Difüzyon", "Difüzyon (örnek ort.)", "Transformer (puruzsuz)"
+ORNEK_ORT = {HayaletCVAE: CV_ORT, HayaletDifuzyon: DF_ORT}   # üretkenler: ayrıca örnek ortalaması satırı
 
 # (ad, sınıf, kurulum, tohum, yol şablonu) — L4: ayar turu klasörleri (sifir_atis.py L4_AGLARI ile aynı düzen)
 L4 = [(ad, sinif, kur, t, f"ayar/{klasor}/t{t}/{kur}/{{kat}}.pt") for t in (0, 1, 2) for ad, sinif, kur, klasor in [
     ("LSTM", RolLSTM, "A", "lstm"), ("LSTM", RolLSTM, "B", "lstm"),
     (TR, HayaletTransformer, "A", "a3_lr1e-4"), (TR, HayaletTransformer, "B", "a0_varsayilan"),
-    (CV, HayaletCVAE, "A", "cv_b1_e2"), (CV, HayaletCVAE, "B", "cv_b1_e2")]]
+    (CV, HayaletCVAE, "A", "cv_b1_e2"), (CV, HayaletCVAE, "B", "cv_b1_e2"),
+    (DF, HayaletDifuzyon, "A", "d3_v"), (DF, HayaletDifuzyon, "B", "d3_v_lr0.0003")]] + [
+    (TR_P, HayaletTransformer, "A", 0, "ayar/a3_puruzsuz/t0/A/{kat}.pt")]   # AS1 karşılaştırması (yalnız t0)
 YEREL = [(ad + " (yerel)", sinif, kur, 0, f"{klasor}/{kur}/{{kat}}.pt") for kur in ("A", "B")
          for ad, sinif, klasor in [("LSTM", RolLSTM, "lstm_sablon"), (TR, HayaletTransformer, "transformer")]]
 # Çıkış biçimi deneyi (L4, A, tohum 0): `konum` = L4 Transformer t0 (a3); + LSTM t0 bağlam için
-BICIM = [m for m in L4 if m[2] == "A" and m[3] == 0 and m[1] is not HayaletCVAE] + [
+BICIM = [m for m in L4[:-1] if m[2] == "A" and m[3] == 0 and m[1] in (RolLSTM, HayaletTransformer)] + [
     (f"{TR} ({b})", HayaletTransformer, "A", 0, f"ayar/a3_{b}/t0/A/{{kat}}.pt") for b in ("adim", "puruzsuz")]
 BASELINE = [("Topa göre rol ort.", TopaGoreRolOrtalamasi, ("A", "B")), ("Sabit hız", SabitHiz, ("B",))]
 
@@ -109,7 +114,7 @@ def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse", sg_ekle=False):
                     yield satir(ad, kur, 0, km, m, t, y, H, gercek)
     for ad, sinif, kur, tohum, sablon_yol in modeller:
         dosya = MOD / sablon_yol.format(kat=km)
-        adlar = [ad, CV_ORT] if sinif is HayaletCVAE else [ad]
+        adlar = [ad, ORNEK_ORT[sinif]] if sinif in ORNEK_ORT else [ad]
         sg_var = sg_ekle and kur == "A" and sinif is not RolLSTM
         adlar += [a + " (SG)" for a in adlar] if sg_var else []
         if not dosya.exists() or all((a, kur, str(tohum), km, m) in bitmis for a in adlar for m, _ in maclar):
@@ -118,15 +123,15 @@ def kat_satirlari(kat, modeller, bitmis, cihaz, veri="idsse", sg_ekle=False):
         sab_m = Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"]))
         for m, klasor in maclar:
             y, H, gercek = veri_al(m, klasor, kur, sab_m)
-            torch.manual_seed(tohum)   # CVAE örnekleri tekrarlanabilir
+            torch.manual_seed(tohum)   # üretken örnekler tekrarlanabilir
             t = tahmin_et(model, y).float()
             yield satir(ad, kur, tohum, km, m, t, y, H, gercek)
-            if sinif is HayaletCVAE:
-                yield satir(CV_ORT, kur, tohum, km, m, t.mean(1, keepdim=True), y, H, gercek)
+            if sinif in ORNEK_ORT:
+                yield satir(ORNEK_ORT[sinif], kur, tohum, km, m, t.mean(1, keepdim=True), y, H, gercek)
             if sg_var:
                 yield satir(ad + " (SG)", kur, tohum, km, m, sg(t), y, H, gercek)
-                if sinif is HayaletCVAE:
-                    yield satir(CV_ORT + " (SG)", kur, tohum, km, m, sg(t.mean(1, keepdim=True)), y, H, gercek)
+                if sinif in ORNEK_ORT:
+                    yield satir(ORNEK_ORT[sinif] + " (SG)", kur, tohum, km, m, sg(t.mean(1, keepdim=True)), y, H, gercek)
         print(f"{ad} {kur} t{tohum} {km}: tamam", flush=True)
 
 
@@ -165,17 +170,27 @@ def tablo(rs, model, kurulum, tohum, alan) -> dict:
     return {k: float(np.mean(v)) for k, v in d.items()}
 
 
-def as1_kurali(rs, kurulum, alan):
-    """CVAE örnekleri − Transformer, aynı (kat, tohum) çiftleri: (CVAE gerçeğe yakın çift, çift sayısı, karar)."""
+def as1_kurali(rs, kurulum, alan, a=CV, b=TR):
+    """a − b, aynı (kat, tohum) çiftleri: (a gerçeğe yakın çift, çift sayısı, karar). Eşik önceden sabit: 21 çiftte
+    ≥15, tek tohumlu karşılaştırmada (7 çift) ≥5."""
     iyi = n = 0
     for t in (0, 1, 2):
-        cv, tr = tablo(rs, CV, kurulum, t, alan), tablo(rs, TR, kurulum, t, alan)
-        for k in set(cv) & set(tr):
+        ta, tb = tablo(rs, a, kurulum, t, alan), tablo(rs, b, kurulum, t, alan)
+        for k in set(ta) & set(tb):
             n += 1
-            iyi += cv[k] < tr[k]
-    karar = ("eksik" if n != 21 else "CVAE daha gerçekçi" if iyi >= 15 else
-             "Transformer daha gerçekçi" if n - iyi >= 15 else "fark yok")
+            iyi += ta[k] < tb[k]
+    esik = {21: 15, 7: 5}.get(n)
+    karar = ("eksik" if esik is None else f"{a} daha gerçekçi" if iyi >= esik else
+             f"{b} daha gerçekçi" if n - iyi >= esik else "fark yok")
     return iyi, n, karar
+
+
+def as1_hukmu(rs) -> str:
+    """Difüzyon planı (2026-12-03): A'da takım genişliği VE derinliği W1'inde difüzyon hem Transformer-puruzsuz hem
+    CVAE'den iyiyse "destekleniyor", biri tutarsa "kısmi", değilse "desteklenmiyor"."""
+    tut = [all(as1_kurali(rs, "A", f"{a}_W1", DF, b)[2] == f"{DF} daha gerçekçi" for a in ("genislik", "derinlik"))
+           for b in (TR_P, CV)]
+    return "destekleniyor" if all(tut) else "kısmi" if any(tut) else "desteklenmiyor"
 
 
 def ozet(rs):
@@ -196,10 +211,14 @@ def ozet(rs):
                 hucre.append(f"{v.mean():.2f}" + (f" ± {v.std():.2f}" if len(v) > 1 else ""))
             kat = min(len(tablo(rs, m, kur, t, "ADE")) for t in tohumlar)
             print(f"| {m} | {','.join(tohumlar)} ({kat} kat) | " + " | ".join(hucre) + " |")
-        print(f"\nAS1 kuralı ({kur}; W1 küçük = gerçeğe yakın; ≥15/21 çift):")
-        for a in gc.DAGILIMLAR:
-            iyi, n, karar = as1_kurali(rs, kur, f"{a}_W1")
-            print(f"- {a}: CVAE gerçeğe yakın {iyi}/{n} → **{karar}**")
+        print(f"\nAS1 kuralı ({kur}; W1 küçük = gerçeğe yakın; 21 çiftte ≥15, 7 çiftte ≥5):")
+        for x, y in [(CV, TR), (DF, TR), (DF, CV), (DF, TR_P)]:
+            for a in gc.DAGILIMLAR:
+                iyi, n, karar = as1_kurali(rs, kur, f"{a}_W1", x, y)
+                if n:
+                    print(f"- {x} vs {y}, {a}: {x} gerçeğe yakın {iyi}/{n} → **{karar}**")
+    if any(r["model"] == DF for r in rs):
+        print(f"\n**AS1 hükmü (difüzyon, A, genişlik + derinlik W1): {as1_hukmu(rs)}**")
 
 
 def esik_hesapla(veri="idsse"):

@@ -28,6 +28,7 @@ from ghostdef.data.ortak_format import N_TAKIM, TOP
 from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
 from ghostdef.egitim import betik_calistir, cihaza, degerlendir, yukle
+from ghostdef.modeller.difuzyon import HayaletDifuzyon
 from ghostdef.modeller.lstm import RolLSTM
 from ghostdef.modeller.transformer import HayaletTransformer
 
@@ -54,6 +55,8 @@ L4_AGLARI = [
         ("LSTM (şablon, L4)", RolLSTM, "B", "lstm"),
         ("Transformer (şablon, L4, lr 1e-4)", HayaletTransformer, "A", "a3_lr1e-4"),
         ("Transformer (şablon, L4, lr 3e-4)", HayaletTransformer, "B", "a0_varsayilan"),
+        ("Difüzyon (L4)", HayaletDifuzyon, "A", "d3_v"),             # plan 2026-12-07-ana-deney-sonuclari.md
+        ("Difüzyon (L4)", HayaletDifuzyon, "B", "d3_v_lr0.0003"),    # B: d3 lr denetimi (3e-4)
     ]
 ] + [
     # transfer L4 (plan 2026-12-03-metrica-harita-l4-transfer.md): Drive'daki transfer/ → yerelde ayar/transfer/; tohum 0 kökte
@@ -85,7 +88,8 @@ def test_kumeleri(veri: str, kat: dict, kurulum: str, sab: Sablon) -> dict:
 
 def satir(model, kurulum, kat_modeli, test_mac, n, g, tam):
     return {"model": model, "kurulum": kurulum, "kat_modeli": kat_modeli, "test_mac": test_mac, "pencere": n,
-            "ADE": g["ADE"], "FDE": g["FDE"], "ADE_tam": tam.get("ADE", np.nan)}
+            "ADE": g["ADE"], "FDE": g["FDE"], "ADE_tam": tam.get("ADE", np.nan),
+            **{k: g.get(k, np.nan) for k in ("minSADE", "ortADE", "APD")}}   # üretkenlerde dolu
 
 
 def sinir_aglari(veri, ek, katlar, bitmis, cihaz, aglar=SINIR_AGLARI):
@@ -103,10 +107,14 @@ def sinir_aglari(veri, ek, katlar, bitmis, cihaz, aglar=SINIR_AGLARI):
                 continue
             if veri == "topz0" and (ad + ek, kurulum, kat_modeli, km) in bitmis:
                 continue
+            if not dosya.exists():   # ör. d3b bitmeden B difüzyon t1–2 → sonra --devam
+                print(f"YOK: {dosya} — atlandı", flush=True)
+                continue
             model, k = yukle(dosya, sinif, cihaz)
             for m, ds in test_kumeleri(veri, kat, kurulum, sablon_al(k)).items():
                 y = cihaza(ds.yigin(), cihaz)
                 H, L = ds.gecmis, ds.uzunluk
+                torch.manual_seed(0)   # üretken örnekler tekrarlanabilir (deterministiklerde etkisiz)
                 g = degerlendir(model, y, H, L)
                 tam = degerlendir(model, y, 0, L) if kurulum == "A" else {}
                 yield satir(ad + ek, kurulum, kat_modeli, m, len(ds), g, tam)
