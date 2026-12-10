@@ -149,23 +149,22 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   Metrica ve mini harita L4 transfer modellerine geçti (plan `2026-12-03-metrica-harita-l4-transfer.md`; modeller yerelde
   `outputs/modeller/ayar/transfer/`, `ayar/onegitim/t{t}/`): Metrica A D 5,14 < C 5,19 < Transformer 5,33; tüm L4 Metrica satırları
   yerelde yeniden ölçüldü, Colab'le fark ≤0,001 m.
-- Koşuyor (2026-12-03): **difüzyon (kritik yol)**, plan `docs/plans/2026-12-03-difuzyon.md` (A + B, Metrica, koşullu CFG dahil).
-  `ghostdef.modeller.difuzyon.HayaletDifuzyon`: Transformer omurgası (`kodla()`), gürültü B-spline katsayılarında (taban A saha ortası,
-  B sabit hız), x0/v tahmini, DDIM; S ∈ {5,10,20} eğitim sonrası doğrulamada. `transformer_egit.py --difuzyon`. Yerel aday seçimi
-  `ayar_turu.py --asama d1` arka planda (~16 sa, günlük `outputs/ayar_gunluk/d1_ana.log`); sonra `--ozet` → kazanan → d3 (L4, yazılacak).
-  Yerel süre: epoch ~62 s, eğitim sonrası değerlendirme ~7 dk/kat. d1 bitti (2026-12-04): **v kazandı** (doğ. minSADE 5,06 vs x0 5,32,
-  ortADE 5,51 < 5,60 → CFG yok); en iyi epoch 4/7 katta ≥45 → d3 epoch ≤100 (onaylı). d3 (`colab_difuzyon.ipynb`, L4, 3 paralel,
-  B işi 4–6 sa, A işi 3–4,5 sa): 2026-12-06 akşamı 19/35 bitti (B t0 lr 1e-4 ve 3e-4 7'şer kat tamam → lr seçimi `--ozet`'te;
-  A t0 5/7, A t1–2 0/14). VM iki kez düştü (12-05, 12-06); L4 yoğunlukta Colab T4'e düşüyor → T4'ü sil, ayarı L4'e geri al, yeniden dene.
-  Ön uç "Bağlanıyor" derken VM çalışmaya devam edebilir (işlem birimi düşüşü ve Drive CSV'leri kanıt).
+- Bitti (2026-12-10): **difüzyon** (plan `docs/plans/2026-12-03-difuzyon.md`; `ghostdef.modeller.difuzyon.HayaletDifuzyon`, B-spline
+  katsayılarında DDPM/DDIM, v tahmini, S 5, K 20; d1 yerel aday seçimi, d3/d3b L4 3 tohum, A lr varsayılan, B lr 3e-4; modeller
+  `outputs/modeller/ayar/d3_v/`, `ayar/d3_v_lr0.0003/`) ve **ana deney sonuçları** (plan `docs/plans/2026-12-07-ana-deney-sonuclari.md`,
+  `scripts/ana_sonuclar.py` → `ana_tablo.md/csv` + şekiller, `scripts/ana_mac_takim.py`). IDSSE A ortADE 5,59 / minSADE₂₀ 5,05
+  (Transformer 5,63, CVAE 5,62), B 0,96; Metrica A 5,38 (Transformer 5,33, D 5,15) → doğruluk avantajı küçük ve IDSSE'ye özgü.
+  **AS1 destekleniyor**: genişlik/derinlik W1 1,29/1,77 (Transformer 2,42/3,42, CVAE 2,22/3,15), ≥20/21; Metrica aynı yön; ivme aşımı
+  %12. AS3 (koşul alt kümesi, `saglamlik.py --kurulum`): A'da KG'de Transformer/CVAE'den ~0,06 m daha duyarlı, B'de çok daha sağlam
+  ama yine çöker. Düsseldorf savunurken/rakip savunurken anlamlı fark yok. Ayrıntı `docs/deney_notlari.md`.
 - Bitti (2026-12-05): **AS3 sağlamlık** (plan `docs/plans/2026-12-05-as3-saglamlik.md`, `ghostdef.saglamlik`, `scripts/saglamlik.py`
   → `saglamlik.csv/png`; yalnız değerlendirme, yerel): A gerçekçi yayın bozulmasında (360 kamera + OU) +0,08–0,12 m; kadraj dışını
   maskelemek ADE'yi ~2× yapar, tahminle doldurmak giderir; PFF ön eğitimi sağlamlık kazandırmıyor (C-og vs A-ref anlamlı fark yok);
-  B gürültülü geçmişte çöker (0,6 m medyanda 3,5 m; SG yumuşatma yalnız %20) → yayın girişinde A kurulumu. Difüzyon d3 sonrası eklenecek.
+  B gürültülü geçmişte çöker (0,6 m medyanda 3,5 m; SG yumuşatma yalnız %20) → yayın girişinde A kurulumu. Difüzyon eklendi (2026-12-10).
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
-  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
+  `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları (bitti). Planlı Colab işi yok. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
   L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
   Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
-- Sonra difüzyon, AS3 kamera maskeleri (10. hafta).
+- Sırada: pas modeli (11. hafta), C2ST (15. hafta), Ek hedef 1 tepki veren hücum (plan yazılmadı; L4 gerekebilir).

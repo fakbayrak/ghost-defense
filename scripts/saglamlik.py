@@ -170,33 +170,74 @@ def ozet(rs):
             s = kiyas(rs, x, y, kur, k)
             if s:
                 print(f"- {k}: {x} vs {y}: Δ{y} − Δ{x} = {s[0]:+.3f} m, {s[1]}/{s[2]} → **{s[3]}**")
-    sekil(rs, modeller)
+    sekil(rs)
 
 
-def sekil(rs, modeller):
+# Şekil: koşullar gruplu (x ekseni), arka plan = grup rengi, işaret rengi = model (ana_sonuclar.RENK)
+GRUPLAR = [("Gürültü düzeyi (medyan 0,6 / 1,25 / 2,5 / 5 m)", ["G0.25", "G0.5", "G1", "G2"], "#e8f1fa"),
+           ("Zaman ölçeği / sabit kayma (G1 üzerine)", ["G1_tau0.2", "G1_tau5", "G1_kayma"], "#fdf1dc"),
+           ("Yayın kamerası", ["K_gizle", "K_tahmin", "KG"], "#e5f4ec"),
+           ("Yumuşatma (SG)", ["temiz_SG", "G0.5_SG", "G1_SG", "KG_SG"], "#f1e8f4")]
+SEKIL_MODELLERI = {"A": ["Topa göre rol ort.", "LSTM", "Transformer", "Transformer pürüzsüz", "CVAE", "Difüzyon",
+                         "Transfer C (5 maç)", "Transfer D (5 maç)"],
+                   "B": ["Sabit hız", "LSTM", "Transformer", "CVAE", "Difüzyon"]}
+
+
+def sekil(rs, modeller=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    sig = [("temiz", 0), ("G0.25", 0.25), ("G0.5", 0.5), ("G1", 1), ("G2", 2)]
-    fig, eks = plt.subplots(1, 2, figsize=(11, 4.2))
+    from ana_sonuclar import RENK, kisa
+    fig, eks = plt.subplots(2, 1, figsize=(13, 8.5))
     for ax, kurulum in zip(eks, "AB"):
-        for model, kur in modeller:
-            if kur != kurulum:
+        sirali = SEKIL_MODELLERI[kurulum]
+        kaynak = {kisa(m)[0]: m for m, k in dict.fromkeys((r["model"], r["kurulum"]) for r in rs) if k == kurulum}
+        konum, x = {}, 0.0
+        for ad, ks, renk in GRUPLAR:
+            ax.axvspan(x - 0.5, x + len(ks) - 0.5, color=renk, zorder=0)
+            ax.text(x + (len(ks) - 1) / 2, 1.02, ad, transform=ax.get_xaxis_transform(), ha="center", fontsize=8)
+            for k in ks:
+                konum[k] = x
+                x += 1
+            x += 0.6
+        eksik = set()   # difüzyonun ölçülmediği koşullar
+        gen = 0.8 / len(sirali)
+        for i, m in enumerate(sirali):
+            if m not in kaynak:
                 continue
-            x, yv = [], []
-            for k, s in sig:
-                d = list(dusus(rs, model, kur, k).values()) if k != "temiz" else [0.0]
-                if d:
-                    x.append(s * 2.5)
-                    yv.append(np.mean(d))
-            if len(x) > 1:
-                ax.plot(x, yv, marker="o", lw=1.5, label=model)
-        ax.set(title=f"Kurulum {kurulum}", xlabel="Gürültü medyanı (m)", ylabel="Δ hata (m)")
-        ax.grid(alpha=0.3)
-        ax.legend(fontsize=7)
-    fig.tight_layout()
+            xs, ys, es = [], [], []
+            for k, xk in konum.items():
+                d = dusus(rs, kaynak[m], kurulum, k)
+                if not d:
+                    if m == "Difüzyon":
+                        eksik.add(k)
+                    continue
+                tohum = {}
+                for (t, _), v in d.items():
+                    tohum.setdefault(t, []).append(v)
+                v = np.array([np.mean(a) for a in tohum.values()])
+                xs.append(xk + (i - (len(sirali) - 1) / 2) * gen)
+                ys.append(v.mean())
+                es.append(v.std() if len(v) > 1 else 0)
+            ax.errorbar(xs, ys, yerr=es, fmt="o", ms=5, color=RENK[m], capsize=2, lw=1, label=m)
+        ax.set_xticks(list(konum.values()), [k + ("*" if k in eksik else "") for k in konum], rotation=30, ha="right")
+        ax.set_xlim(-0.6, x - 1.1)
+        ax.axhline(0, color="black", lw=0.8)
+        ax.set_yscale("symlog", linthresh=0.25)   # küçük (0,1 m) ve büyük (50 m) düşüşler aynı eksende okunsun
+        ax.set_yticks([t for t in (0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50) if t < ax.get_ylim()[1]],
+                      [f"{t:g}".replace(".", ",") for t in (0, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50) if t < ax.get_ylim()[1]])
+        ax.set(ylabel="Δ hata = bozuk − temiz (m, symlog)")
+        ax.set_title(f"Kurulum {kurulum}", loc="left", pad=24)
+        ax.grid(axis="y", alpha=0.3)
+        ax.set_ylim(bottom=-0.04)
+    h, e = eks[0].get_legend_handles_labels()
+    fig.legend(h, [x.replace("Topa göre rol ort.", "Topa göre rol ort. (A) / Sabit hız (B)") for x in e], ncol=8, fontsize=8,
+               loc="lower center", bbox_to_anchor=(0.5, 0.025), frameon=False)
+    fig.text(0.01, 0.005, "* Difüzyon bu koşulda ölçülmedi (süre nedeniyle önceden sabit alt küme: A temiz, G0.5, G1, G2, K_tahmin, KG; "
+             "B temiz, G1, KG). Işaret = tohum ortalaması, çubuk = tohumlar arası std (baseline'lar tek tohum).", fontsize=7)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(KOK / "sonuclar" / "saglamlik.png", dpi=150)
-    print(f"\nŞekil: {KOK / 'sonuclar' / 'saglamlik.png'}")
+    print(f"Şekil: {KOK / 'sonuclar' / 'saglamlik.png'}")
 
 
 def main():

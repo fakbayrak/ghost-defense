@@ -36,7 +36,7 @@ def segment_sec(d, min_s=15.0, maks_s=25.0) -> int:
     return en_iyi
 
 
-def ciz(d, s: int, cikis: Path, hayalet=None) -> list:
+def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None) -> list:
     k = d["segment_id"] == s
     pos, mask, z = d["pos"][k], d["mask"][k], d["top_z"][k]
     # Görünür = dolu daire; tahmin (PFF ESTIMATED) = takım renginde içi boş daire.
@@ -54,6 +54,7 @@ def ciz(d, s: int, cikis: Path, hayalet=None) -> list:
         ax.scatter([], [], s=140, facecolors="none", edgecolors="#888888", linewidths=2, label="Tahmin")
     g = ax.scatter([], [], s=140, facecolors="none", edgecolors=HAYALET, linestyles="--",
                    zorder=2, label="Hayalet") if hayalet is not None else None
+    og = ax.scatter([], [], s=14, c=HAYALET, alpha=0.5, zorder=2, label="Örnekler") if ornekler is not None else None
     fark = LineCollection([], colors=HAYALET, linewidths=1, alpha=0.7, zorder=1)
     ax.add_collection(fark)
     sapma = ax.text(1, 1, "", color="white", fontsize=11, ha="left", va="bottom", zorder=5)
@@ -71,6 +72,8 @@ def ciz(d, s: int, cikis: Path, hayalet=None) -> list:
         if g is not None:
             var = mask[i, 11:22]
             g.set_offsets(hayalet[i][var])
+            if og is not None:   # ornekler [N,K,11,2]: üretkenin birkaç örnek konumu
+                og.set_offsets(ornekler[i][:, var].reshape(-1, 2))
             fark.set_segments(np.stack([pos[i, 11:22][var], hayalet[i][var]], axis=1))
             uz = np.linalg.norm(pos[i, 11:22][var] - hayalet[i][var], axis=-1)
             sapma.set_text(f"Gerçek–hayalet ort. sapma: {uz.mean():.1f} m")

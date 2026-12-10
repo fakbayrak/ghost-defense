@@ -1,6 +1,6 @@
 # Ana deney sonuçları (10. hafta, takvim satır 37)
 
-Durum: ONAYLANDI (2026-12-07).
+Durum: ONAYLANDI (2026-12-07); BİTTİ (2026-12-10).
 
 ## Amaç
 Model zincirinin (rol ortalaması / sabit hız → LSTM → Transformer → CVAE → difüzyon) tüm sonuçlarını tek yerde
@@ -52,3 +52,9 @@ uzun koşular arka planda, sırayla (yerelde paralel GPU koşusu yok).
   (KG +1,94 m, G1 +1,29 m, 21/21) ama yine çöküyor (G1'de 11,9 m). Sırada adım 5–7.
 - 2026-12-10: Difüzyon B t1–t2 gerçekçilik satırları eklendi (`gercekcilik.py --devam`, IDSSE + Metrica; günlükler `ana_1b`,
   `ana_2b`, `ana_2c`). Difüzyon artık CVAE ile aynı kapsamda (IDSSE 21/kurulum, Metrica 63/kurulum). Tüm GPU değerlendirmeleri bitti.
+- 2026-12-10: B derinlik W1 farkı incelendi: IDSSE'de difüzyon Transformer'dan +0,05 m (17/21), CVAE'den +0,04 m (15/21) kötü,
+  ortalama derinlik sapması −0,05 m (~32,4 m'nin %0,15'i); Metrica'da tekrarlanmıyor (+0,02 m, 39/63, sapma +0,02 m).
+  Pratik anlamı yok; deney notlarına sınırlılık olarak tek cümle.
+- 2026-12-10: Adım 5–6 (`deney` agent; `scripts/ana_sonuclar.py`, `scripts/ana_mac_takim.py`, `saglamlik.py` şekli, `hayalet_harita.py
+  --difuzyon`; 116 test). Takım ayrımı yerel GPU'da 49 dk; anlamlı fark yok. Takım kararı eşiği agent'ın: ≥0,05 m ve ≥%70 çift.
+  Adım 7: deney notları, takvim (satır 33, 37 tamamlandı), CLAUDE.md.

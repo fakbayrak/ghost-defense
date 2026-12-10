@@ -627,3 +627,47 @@ K_gizle'de B 52 m (modeller "geçmişi görülmemiş savunmacı" görmedi) anlam
 
 **Sınırlılıklar:** OU zaman yapısı 360'tan ölçülemedi (τ duyarlılığı raporlandı); kamera tarafı rastgele; top bozulmadı;
 difüzyon d3 bitince aynı betiğe eklenecek.
+
+## Difüzyon d3 + ana deney sonuçları (AS1 hükmü, Metrica, AS3, maç/takım dökümü) — 2026-12-10
+
+Plan `docs/plans/2026-12-07-ana-deney-sonuclari.md`. Difüzyon `d3_v` (v tahmini, DDIM S = 5, K = 20; A lr varsayılan, B lr 3e-4),
+3 tohum × 7 kat, eğitim L4, tüm ölçüm yerel. Ana tablo `outputs/sonuclar/ana_tablo.md/.csv`, şekiller `ana_zincir.png`,
+`ana_gercekcilik.png`, `ana_mac.png`, `saglamlik.png` (`scripts/ana_sonuclar.py`, yeni ölçüm yok). Mini harita
+`outputs/mini_harita/J03WOH_seg101_hayalet_difuzyon.gif` (`hayalet_harita.py J03WOH --model ayar/d3_v/t0/A --difuzyon`).
+
+**Doğruluk (ADE; üretkende ortADE / minSADE₂₀, m, 3 tohum):**
+
+| | Transformer | CVAE | Difüzyon | Transfer D |
+|---|---|---|---|---|
+| IDSSE A | 5,63 | 5,62 / 5,15 | **5,59 / 5,05** | 5,49 |
+| IDSSE B | 0,98 | 1,01 / 0,98 | **0,96 / 0,92** | — |
+| Metrica A | **5,33** | 5,36 / — | 5,38 / 4,90 | 5,15 |
+| Metrica B | **0,87** | 0,87 / — | 0,89 / 0,86 | — |
+
+Metrica eşli (63 çift): difüzyon A Transformer'dan 0,050 m geride (14/63 önde), LSTM'den 0,10 önde (46/63), transfer C/D'den
+0,19–0,23 geride (1/63); B'de Transformer'dan 0,023 geride (eşik altı). → Difüzyonun doğruluk avantajı IDSSE'ye özgü ve küçük;
+sıfır atışta en iyi yol hâlâ PFF ön eğitimi.
+
+**AS1 hükmü: destekleniyor** (önceden sabit kural: A, genişlik **ve** derinlik W1'inde hem Transformer hem CVAE'den ≥15/21).
+IDSSE A: genişlik W1 difüzyon 1,29 m (Transformer 2,42, CVAE 2,22, pürüzsüz 2,32), derinlik 1,77 (3,42 / 3,15 / 3,48); çiftler
+Transformer'a karşı 20/21 ve 21/21, CVAE'ye karşı 20/21 ve 20/21, pürüzsüze karşı 7/7 ve 7/7. Takım büzülmesi örneklerde
+düzeldi (ortalama genişlik 36,6 m, derinlik 30,8 m; gerçeğe yakın); örnek ortalaması yine büzülür (genişlik W1 2,46) →
+gerçekçilik örnekte, ortalamada değil. Titreme: ivme aşımı %12 (Transformer %97, pürüzsüz %9; hız/ivme W1'inde pürüzsüz 6/7
+önde). Metrica'da aynı yön (genişlik 20/21 ve 19/21, derinlik 21/21 ve 20/21; ortalama genişlik 37,02 = gerçek).
+B: hız/ivme/mesafede difüzyon çoğunlukla daha gerçekçi, genişlik/derinlikte fark yok ya da Transformer/CVAE biraz önde.
+
+**AS3 (alt küme; A: temiz, G0.5, G1, G2, K_tahmin, KG; B: temiz, G1, KG):** A'da difüzyon biraz daha duyarlı — KG Δ +0,14
+(Transformer/CVAE ~+0,09; fark −0,058/−0,057 m, 0/21 → Transformer ve CVAE "daha sağlam"), G1 ve K_tahmin'de anlamlı fark yok.
+B'de difüzyon Transformer'dan çok daha sağlam (KG +1,94 m, G1 +1,29 m, 21/21) ama yine çöker (G1 11,9 m, KG 16,6 m) → yayın
+girişinde A kararı değişmez.
+
+**Maç ve takım dökümü (A):** maçlar arası fark (5,1–6,3 m; J03WQQ en zor, J03WOH en kolay) modeller arası farktan çok büyük;
+sıralama maçtan maça değişiyor (`ana_mac.csv`). 5 Düsseldorf maçında "Düsseldorf savunurken / rakip savunurken" (3997 / 5473
+pencere, `seg_hucum_takim`): hiçbir modelde anlamlı fark yok (Transformer/CVAE/difüzyon Düsseldorf'ta 0,08–0,12 m iyi ama yön
+15 çiftin yalnız 6–9'unda); tek takım olduğu için takıma özel genelleme yapılmaz (`ana_takim.csv`, `scripts/ana_mac_takim.py`;
+"hepsi" satırları saglamlik temiziyle birebir).
+
+**Sınırlılıklar:** B derinlik W1'inde IDSSE'de difüzyon Transformer'dan +0,05 m (17/21), CVAE'den +0,04 m kötü; ortalama
+derinlik −0,05 m (~32,4 m'nin %0,15'i), Metrica'da tekrarlanmıyor → pratik anlamı yok (muhtemelen örnek gürültüsü, ölçülmedi).
+Metrica'da CVAE minSADE yok (L4 Metrica koşusunda CVAE yok). Pürüzsüz Transformer tek tohum (7 çift). AS3'te difüzyon koşul alt
+kümesiyle; C2ST 15. haftada.
