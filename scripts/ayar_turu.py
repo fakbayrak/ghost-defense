@@ -23,6 +23,7 @@ Kullanım:
     python scripts/ayar_turu.py --asama p --paralel 3     # çıkış biçimi adim/puruzsuz, a3 ayarı, A tohum 0 (plan 2026-12-01)
     python scripts/ayar_turu.py --asama o --paralel 3     # PFF ön eğitim tohum 0–2 + B (plan 2026-12-01-transfer-l4-3-tohum)
     python scripts/ayar_turu.py --asama t4 --paralel 3    # transfer 3 tohum: A-ref n3/5, C-og n1/3/5, D n5
+    python scripts/ayar_turu.py --asama r1y --kat J03WOH,J03WPY,J03WMX   # yerel 3 kat: r1 + d3_v referansı (r1_ref)
     python scripts/ayar_turu.py --asama r1 --paralel 3    # ortak üretim (savunma + top dışı hücum), A tohum 0: difüzyon + Transformer (plan 2026-12-10-tepki-veren-hucum.md)
     python scripts/ayar_turu.py --ozet                # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
@@ -250,6 +251,7 @@ def c_kazanani(rs):
 
 # Ortak üretim r1 (plan 2026-12-10-tepki-veren-hucum.md): d3_v A ayarları (dif_d3) ve a3-puruzsuz ayarları + --ortak, A tohum 0
 R1_DF, R1_TR = "r1_df", "r1_tr"
+R1_REF = "r1_ref"   # r1y (yerel katlar): d3_v A ayarlarıyla aynı cihazda referans (E1); L4 katlarında mevcut d3_v
 
 
 def r1_ayarlari(rs):
@@ -408,8 +410,10 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         j = [transformer_isi(e, d, "B", t, k, epoch) for t in (1, 2) for k in katlar]
     elif asama == "p":
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in BICIMLER for k in katlar]
-    elif asama == "r1":
+    elif asama in ("r1", "r1y"):
         ayarlar = r1_ayarlari(rs)
+        if asama == "r1y":
+            ayarlar[R1_REF] = dif_d3(rs)[1]
         print(f"Ortak üretim r1: {ayarlar}")
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in ayarlar.items() for k in katlar]
     elif asama == "c3":
@@ -585,9 +589,9 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1", "r1y"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
-    p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
+    p.add_argument("--kat", default="hepsi", help="yalnız bu test maçlarının katları, virgülle (duman testi / cihazlara bölme)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")
     p.add_argument("--epoch", type=int, default=None, help="epoch sınırını ez (yalnız duman testi)")
     p.add_argument("--liste", action="store_true", help="işleri listele, koşma")
@@ -598,7 +602,7 @@ def main():
         return ozet(satirlar())
     if not a.asama:
         raise SystemExit("--asama ya da --ozet gerekli")
-    katlar = MACLAR if a.kat == "hepsi" else [a.kat]
+    katlar = MACLAR if a.kat == "hepsi" else a.kat.split(",")
     hepsi = isler(a.asama, satirlar(), katlar, a.epoch)
     bekleyen = [(i, k) for i, k in hepsi if not (CIKTI / f"{i}.csv").exists()]
     print(f"Aşama {a.asama}: {len(hepsi)} iş, {len(hepsi) - len(bekleyen)} bitmiş, {len(bekleyen)} bekliyor"

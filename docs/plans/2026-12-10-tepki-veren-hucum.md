@@ -19,6 +19,9 @@ Model ideal değil **tipik** tepkiyi öğrenir; karşı-olgusal senaryonun gerç
 - **1 tohum × 7 kat** (L4). Kurallar ≥5/7 kat. Sonuç iyiyse 2 tohum sonradan eklenebilir.
 - **Epoch seçimi (2026-12-11, inceleme sonrası):** ortak modellerde doğrulama sabit "savunma + tüm top dışı hücum" maskesiyle,
   üretilen tüm oyuncuların hatası (d3_v/a3 seçim metriğinin ortak karşılığı); yalnız-savunma seçimi hücumu yarım bırakabilirdi.
+- **Sapma (2026-12-11, onaylı): r1 cihazlara bölündü** (hız). L4: J03WN1, J03WOY, J03WQQ, J03WR9 (`--asama r1 --kat …`, 8 iş,
+  E1 referansı mevcut L4 d3_v). Yerel RTX 5070: J03WOH, J03WPY, J03WMX (`--asama r1y`, 9 iş: r1_df + r1_tr + aynı cihazda d3_v
+  referansı `r1_ref`). Kurallar kat başına eşli → her kat kendi cihazında; 7 kat ortalaması iki cihazı karıştırır (notlarda belirtilir).
 - **Kıyas:** maske kıyası + **deterministik ortak Transformer** (aynı maskeler, `puruzsuz` çıkış, Transformer A ayarları lr 1e-4).
 
 ## Tasarım
