@@ -19,6 +19,7 @@ from .ortak_format import N_TAKIM, SAHA_X, SAHA_Y, TOP
 VERI_KOK = Path(__file__).resolve().parents[3] / "data" / "processed"
 GECMIS, GELECEK = 20, 30
 SAV = slice(N_TAKIM, TOP)  # savunma yuvaları 11–21
+TEMAS_R, TEMAS_K = 1.5, 1  # topa sahip: topa en yakın hücumcu ≤ R m'de ≥ K ardışık kare (K=1: 2026-12-11 kullanıcı kararı) (plan 2026-12-10-tepki-veren-hucum)
 
 
 def pencere_indeksleri(segment_id: np.ndarray, uzunluk: int, adim: int) -> np.ndarray:
@@ -44,11 +45,28 @@ def denormalize(xy):
     return xy * _olcek(xy)
 
 
+def top_sahibi_hesapla(hucum, top_xy, mask, r: float = TEMAS_R, k: int = TEMAS_K) -> np.ndarray:
+    """Pencere başına topa sahip hücum yuvaları [B,11] bool (pencere boyunca sabit).
+
+    Karede topa en yakın geçerli hücumcu ≤ r m'deyse "temas"; ≥ k ardışık karede temas eden her hücumcu sahiptir.
+    hucum [B,L,11,2] m, top_xy [B,L,2] m, mask [B,L,23] bool (yuva geçerliliği; top = son yuva)."""
+    hucum, top_xy, mask = (np.asarray(a) for a in (hucum, top_xy, mask))
+    d = np.linalg.norm(hucum - top_xy[:, :, None], axis=-1)
+    d = np.where(mask[..., :N_TAKIM] & mask[:, :, None, TOP] & np.isfinite(d), d, np.inf)   # NaN konum/top: temas yok
+    temas = (d <= r) & (d == d.min(-1, keepdims=True))   # [B,L,11]; en yakın ve eşik içinde
+    L = temas.shape[1]
+    if L < k:
+        return np.zeros((temas.shape[0], N_TAKIM), dtype=bool)
+    seri = np.logical_and.reduce([temas[:, i:L - k + 1 + i] for i in range(k)])   # [B,L-k+1,11]
+    return seri.any(1)
+
+
 class PencereVeriSeti(Dataset):
     """Maç listesindeki npz'leri belleğe alır (IDSSE 7 maç ≈ 40 MB) ve pencere örnekleri verir.
 
     Örnek alanları: `hucum` [L,11,2], `top` [L,3] (x, y, z; z kapalıysa 0), `hedef` [L,11,2],
     `mask` [L,23] bool, `gorunur` [L,23] bool (⊆ mask), `rol` [22], `mac` (maç listesindeki indis), `segment`;
+    `top_sahibi` [11] bool (hücum yuvaları, `top_sahibi_hesapla`; yalnız ortak üretim kullanır);
     kurulum B'de ayrıca `savunma_gecmis` [H,11,2].
     """
 
@@ -110,6 +128,7 @@ class PencereVeriSeti(Dataset):
             "hedef": pos[:, :, SAV],
             "mask": self.mask[k],
             "gorunur": self.gorunur[k],
+            "top_sahibi": top_sahibi_hesapla(pos[:, :, :N_TAKIM], pos[:, :, TOP], self.mask[k]),
             "rol": self.rol[b],
             "mac": self.mac[b],
             "segment": self.segment_id[b],

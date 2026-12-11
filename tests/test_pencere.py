@@ -114,3 +114,27 @@ def test_tembel_yigin_birlesik(tmp_path):
     b = dilim(t, torch.tensor([7, 1]))
     beklenen = {k: torch.cat([d1.yigin([1])[k], d2.yigin([2])[k]]) for k in b}
     assert all(torch.equal(b[k], beklenen[k]) for k in b)
+
+
+def test_top_sahibi_hesapla():
+    from ghostdef.data.pencere import top_sahibi_hesapla
+    L = 10
+    hucum = np.zeros((2, L, 11, 2)); hucum[..., 0] = np.arange(11) * 10.0   # yuvalar 10 m arayla
+    top = np.zeros((2, L, 2)); top[..., 0] = 20.0   # yuva 2'nin üstünde
+    mask = np.ones((2, L, 23), dtype=bool)
+    top[1, :2, 0] = 40.0   # örnek 1: yuva 4'te yalnız 2 kare, sonra yuva 2 → 4 sahip değil
+    s = top_sahibi_hesapla(hucum, top, mask, k=3)
+    assert s.shape == (2, 11) and s[0].tolist() == [i == 2 for i in range(11)]
+    assert s[1].tolist() == [i == 2 for i in range(11)]
+    assert top_sahibi_hesapla(hucum, top, mask, k=2)[1, 4]          # k=2 → 4 de sahip
+    assert top_sahibi_hesapla(hucum, top, mask)[1, 4]               # varsayılan K=1
+    m2 = mask.copy(); m2[0, :, 2] = False                           # geçersiz hücumcu sahip olamaz (yuva 1/3 de 10 m uzakta)
+    assert not top_sahibi_hesapla(hucum, top, m2, k=3)[0].any()
+    m3 = mask.copy(); m3[0, :, 22] = False                          # top yok → kimse
+    assert not top_sahibi_hesapla(hucum, top, m3)[0].any()
+
+
+def test_dataset_top_sahibi_alani(tmp_path):
+    sentetik_npz(tmp_path, "M1")
+    o = PencereVeriSeti(["M1"], klasor=tmp_path)[0]
+    assert o["top_sahibi"].shape == (11,) and o["top_sahibi"].dtype == torch.bool

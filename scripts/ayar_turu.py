@@ -23,6 +23,7 @@ Kullanım:
     python scripts/ayar_turu.py --asama p --paralel 3     # çıkış biçimi adim/puruzsuz, a3 ayarı, A tohum 0 (plan 2026-12-01)
     python scripts/ayar_turu.py --asama o --paralel 3     # PFF ön eğitim tohum 0–2 + B (plan 2026-12-01-transfer-l4-3-tohum)
     python scripts/ayar_turu.py --asama t4 --paralel 3    # transfer 3 tohum: A-ref n3/5, C-og n1/3/5, D n5
+    python scripts/ayar_turu.py --asama r1 --paralel 3    # ortak üretim (savunma + top dışı hücum), A tohum 0: difüzyon + Transformer (plan 2026-12-10-tepki-veren-hucum.md)
     python scripts/ayar_turu.py --ozet                # birleşik CSV + Markdown özet + kararlar
     python scripts/ayar_turu.py --asama 1 --liste         # işleri yalnız listele
     python scripts/ayar_turu.py --asama 1 --kat J03WMX --sinir 1 --epoch 2   # duman testi
@@ -247,6 +248,15 @@ def c_kazanani(rs):
     return en_iyi and en_iyi[0]
 
 
+# Ortak üretim r1 (plan 2026-12-10-tepki-veren-hucum.md): d3_v A ayarları (dif_d3) ve a3-puruzsuz ayarları + --ortak, A tohum 0
+R1_DF, R1_TR = "r1_df", "r1_tr"
+
+
+def r1_ayarlari(rs):
+    """{etiket: değişiklik}: ortak difüzyon (d1 kazananı, DIF_EPOCH) ve ortak Transformer (a3 puruzsuz, lr 1e-4)."""
+    return {R1_DF: {**dif_d3(rs)[1], "ortak": True}, R1_TR: {**dict(BICIMLER)["a3_puruzsuz"], "ortak": True}}
+
+
 # ---------------------------------------------------------------- işler
 def deg_arg(deg: dict) -> list:
     a = []
@@ -398,6 +408,10 @@ def isler(asama: str, rs, katlar, epoch) -> list:
         j = [transformer_isi(e, d, "B", t, k, epoch) for t in (1, 2) for k in katlar]
     elif asama == "p":
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in BICIMLER for k in katlar]
+    elif asama == "r1":
+        ayarlar = r1_ayarlari(rs)
+        print(f"Ortak üretim r1: {ayarlar}")
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in ayarlar.items() for k in katlar]
     elif asama == "c3":
         v = cvae_kazanani(rs)
         print(f"CVAE kazananı: {v}")
@@ -571,7 +585,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçının katı (duman testi)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

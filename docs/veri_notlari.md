@@ -29,6 +29,14 @@ Segment = top oyunda + sahiplik değişmeden ≥2 s. Akıl sağlığı: oyuncu h
 12 m/s aşımı <0,01 %; saha dışı (±3 m) <0,01 %; karelerin ≈%80'inde topa en yakın oyuncu hücumcu.
 Ayrıntı: `data/processed/idsse/kontrol_raporu.json`.
 
+**Olay zamanı ≠ temas anı (2026-12-11, J03WMX; `scripts/olay_kayma_tani.py`, `top_sahibi_olay_kontrol.py`):** ham
+`events_raw` EventTime ile konum karesi T mutlak zamanda senkron (sabit ofset yok); kloppy yalnız dönem 1'de olayları +0,37 s
+kaydırıyor (KickOff'a göre). Asıl sorun elle girilmiş damga gürültüsü: pas olayı − son temas karesi (≤1,5 m) p10/50/90
+−0,7/+0,1/+1,7 s; olay anında olay oyuncusu topa medyan 5 m uzak, topa en yakın hücumcu yalnız %52'sinde o. Dönem içi
+sürüklenme yok. Kaynak: ELASTIC (arXiv 2508.09238) "manually recorded event timestamps often suffer from temporal
+inaccuracies"; Bassek vd. 2025'in ifadesi doğrulanmadı. **Sonuç:** iz hattımız olay dosyasını okumuyor (sahiplik/oyun durumu
+konum XML'inden) → etkilenmez; IDSSE olaylarıyla kare düzeyinde iş yapılacaksa senkronizasyon gerekir.
+
 **npz alanları:** `pos` [N,23,2] (0–10 hücum, 11–21 savunma, 22 top; metre, orijin sol alt,
 hücum hep +x), `mask` [N,23], `top_z` [N], `rol` [N,22] (`rol_kodlari` indisi; 0 = boş/bilinmiyor),
 `segment_id`, `period`, `t`, `seg_hucum_takim` [S] (0 ev / 1 dep), `seg_oyuncu` [S,22]

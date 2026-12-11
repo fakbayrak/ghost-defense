@@ -82,8 +82,15 @@ def hedef_maskesi(yigin, gorunur: bool = False) -> torch.Tensor:
 
 def kayip(tahmin, yigin, bas: int = 0, eps: float = 1e-6, gorunur: bool = False) -> torch.Tensor:
     """Maskeli ortalama Öklid uzaklığı (metre). Sıfır uzaklıkta türev NaN olmasın diye eps."""
-    gercek = yigin["hedef"][:, bas:]
-    mask = hedef_maskesi(yigin, gorunur)[:, bas:].to(gercek.dtype)
+    if tahmin.shape[3] == TOP:   # ortak üretim: [B,K,L,22,2], kayıp yalnız üretilen ajanlarda (yigin["uret"])
+        gercek = torch.cat([yigin["hucum"], yigin["hedef"]], 2)[:, bas:]
+        m = yigin["mask"][..., :TOP]
+        if gorunur and "gorunur" in yigin:
+            m = m & yigin["gorunur"][..., :TOP]
+        mask = (m & yigin["uret"][:, None])[:, bas:].to(gercek.dtype)
+    else:
+        gercek = yigin["hedef"][:, bas:]
+        mask = hedef_maskesi(yigin, gorunur)[:, bas:].to(gercek.dtype)
     fark = tahmin[:, :, bas:] - gercek[:, None]
     d = torch.sqrt((fark ** 2).sum(-1) + eps) * mask[:, None]
     return d.sum() / (mask.sum() * tahmin.shape[1]).clamp_min(1)
@@ -96,10 +103,23 @@ def tahmin_et(model, yigin, batch: int = 256) -> torch.Tensor:
     return torch.cat([model(dilim(yigin, slice(i, i + batch))) for i in range(0, n, batch)])
 
 
+def ortak_uret(yigin: dict) -> torch.Tensor:
+    """Ortak üretimin sabit doğrulama/ölçüm maskesi [B,22]: savunma + tüm top dışı hücum (topa sahip hücumcular verilir)."""
+    ts = yigin["top_sahibi"]
+    return torch.cat([~ts, torch.ones(len(ts), N_TAKIM, dtype=torch.bool, device=ts.device)], 1)
+
+
 def degerlendir(model, yigin, bas: int, son: int | None = None, gorunur: bool = False, tahmin=None) -> dict:
-    """`tahmin`: hazır tahmin (üretken modelde aynı örneklerle birden çok aralık ölçmek için)."""
+    """`tahmin`: hazır tahmin (üretken modelde aynı örneklerle birden çok aralık ölçmek için).
+    Çıkış 22 ajanlıysa (ortak üretim, `yigin["uret"]` ile) ölçü yalnız üretilen ve geçerli (mask=1) ajanlar üzerindedir."""
     t = tahmin_et(model, yigin) if tahmin is None else tahmin
     son = son or t.shape[2]
+    if t.shape[3] == TOP:
+        gercek = torch.cat([yigin["hucum"], yigin["hedef"]], 2)
+        m = yigin["mask"][..., :TOP]
+        if gorunur and "gorunur" in yigin:
+            m = m & yigin["gorunur"][..., :TOP]
+        return metrikler.hepsi(t[:, :, bas:son], gercek[:, bas:son], (m & yigin["uret"][:, None])[:, bas:son])
     mask = hedef_maskesi(yigin, gorunur)[:, bas:son]
     return metrikler.hepsi(t[:, :, bas:son], yigin["hedef"][:, bas:son], mask)
 
@@ -124,6 +144,8 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
     opt = torch.optim.AdamW(model.parameters(), lr=ayar.lr, weight_decay=ayar.weight_decay)
     gen = torch.Generator().manual_seed(ayar.tohum)
     n = boyut(egitim)
+    if getattr(model, "ortak", False) and isinstance(dogrulama, dict) and "uret" not in dogrulama:
+        dogrulama = {**dogrulama, "uret": ortak_uret(dogrulama)}   # seçim: üretilen tüm ajanlar (savunma + top dışı hücum)
     cihaz = next(model.parameters()).device
     bf16 = ayar.bf16 and cihaz.type == "cuda"
     if ayar.isinma > 0:   # adım başına: doğrusal ısınma + kosinüs (Transformer)

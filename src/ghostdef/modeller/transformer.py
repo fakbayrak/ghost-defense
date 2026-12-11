@@ -15,6 +15,12 @@ savunmayı görmez (aksi halde bilgi hücum üzerinden dolaylı akar). LSTM'in b
 
 Çıkış başlığı ve arayüz `RolLSTM` ile aynı: [B,1,L,11,2] metre; B'de sabit hız tabanı + kayma.
 
+`ortak=True` (plan docs/plans/2026-12-10-tepki-veren-hucum.md, yalnız A): savunmanın yanında top dışı hücum oyuncuları da
+üretilebilir. Üretim maskesi `uret` [B,22] (yığında `uret` yoksa: eğitimde `uret_ornekle`, çıkarımda "yalnız savunma").
+Üretilen ajanın gerçek konumu hiçbir yoldan girmez (jeton sorgu, dikkat anahtarı hep geçerli, yeni "üretilen" biti);
+verilen ajanlar gerçek yörüngesiyle girer. Top ve topa sahip hücumcular (`top_sahibi`) hep verilir. Çıkış: `uret`
+verilmişse/eğitimde [B,K,L,22,2] (verilenler gerçek değerle), yoksa eski şekil [B,K,L,11,2].
+
 `bicim` (A; plan docs/plans/2026-12-01-titreme-cikis-bicimi.md — kare başına bağımsız konum titriyor):
 `konum` kare başına konum; `adim` ilk kare konumu + ayrı başlıktan metre cinsinden adımların kümülatif toplamı;
 `puruzsuz` konum zamanda `TABAN_K` kübik B-spline tabanına izdüşürülür (düşük geçiren; doğrusal/2. derece yolu tam korur.
@@ -52,14 +58,29 @@ def spline_izdusum(L: int, k: int = TABAN_K) -> torch.Tensor:
     return torch.from_numpy(B @ Bp).float()
 
 
-def jeton_ozellikleri(yigin, kurulum: str) -> torch.Tensor:
-    """[B,L,23,5]: x, y, z, veri var, görünür. Savunma maskesi yalnız B'nin ilk H karesinde kullanılır."""
+def uret_ornekle(top_sahibi: torch.Tensor) -> torch.Tensor:
+    """Ortak üretim eğitim maskesi [B,22] bool (global RNG → `torch.manual_seed` ile tekrarlanır).
+    Örnek başına: yalnız savunma %30 · savunma + tüm top dışı hücum %30 · yalnız top dışı hücum %20 ·
+    savunma + top dışı hücumun rastgele alt kümesi (p 0,5) %20. Topa sahip hücumcular asla üretilmez."""
+    B = top_sahibi.shape[0]
+    dev = top_sahibi.device
+    tur = torch.searchsorted(torch.tensor([0.3, 0.6, 0.8], device=dev), torch.rand(B, device=dev), right=True)[:, None]
+    aday = ~top_sahibi
+    hucum = aday & ((tur == 1) | (tur == 2) | ((tur == 3) & (torch.rand(B, N_TAKIM, device=dev) < 0.5)))
+    return torch.cat([hucum, (tur != 2).expand(B, N_TAKIM)], 1)
+
+
+def jeton_ozellikleri(yigin, kurulum: str, uret=None) -> torch.Tensor:
+    """[B,L,23,5]: x, y, z, veri var, görünür. Savunma maskesi yalnız B'nin ilk H karesinde kullanılır.
+    `uret` [B,22] (ortak): [B,L,23,6]; üretilen ajanlar boş sorgu + 6. kanal "üretilen" = 1, verilen savunma gerçek yörüngesiyle."""
     top, hucum, mask = yigin["top"], yigin["hucum"], yigin["mask"]
     B, L = top.shape[:2]
     dt = top.dtype
     gor = yigin.get("gorunur", mask)
-    oz = torch.zeros(B, L, N_AJAN, OZELLIK, dtype=dt, device=top.device)
+    oz = torch.zeros(B, L, N_AJAN, OZELLIK + (uret is not None), dtype=dt, device=top.device)
     m_h = mask[..., :N_TAKIM].to(dt)
+    if uret is not None:
+        m_h = m_h * (~uret[:, None, :N_TAKIM]).to(dt)
     oz[:, :, :N_TAKIM, :2] = normalize(hucum) * m_h[..., None]
     oz[:, :, :N_TAKIM, 3] = m_h
     oz[:, :, :N_TAKIM, 4] = gor[..., :N_TAKIM].to(dt) * m_h
@@ -68,7 +89,13 @@ def jeton_ozellikleri(yigin, kurulum: str) -> torch.Tensor:
     oz[:, :, TOP, 2] = top[..., 2] / TOP_Z_OLCEK * m_t
     oz[:, :, TOP, 3] = m_t
     oz[:, :, TOP, 4] = gor[..., TOP].to(dt) * m_t
-    if kurulum == "B":
+    if uret is not None:
+        m_s = mask[..., SAV].to(dt) * (~uret[:, None, N_TAKIM:]).to(dt)
+        oz[:, :, SAV, :2] = normalize(yigin["hedef"]) * m_s[..., None]
+        oz[:, :, SAV, 3] = m_s
+        oz[:, :, SAV, 4] = gor[..., SAV].to(dt) * m_s
+        oz[:, :, :TOP, 5] = uret[:, None].to(dt)
+    elif kurulum == "B":
         g = yigin["savunma_gecmis"]
         H = g.shape[1]
         m_s = mask[:, :H, SAV].to(dt)
@@ -111,7 +138,8 @@ class Katman(nn.Module):
 
 class HayaletTransformer(nn.Module):
     def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
-                 dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, bicim: str = "konum"):
+                 dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, bicim: str = "konum",
+                 ortak: bool = False):
         super().__init__()
         if kurulum not in ("A", "B"):
             raise ValueError(f"kurulum 'A' veya 'B' olmalı, {kurulum!r} verildi")
@@ -125,7 +153,12 @@ class HayaletTransformer(nn.Module):
         if bicim != "konum":   # eski kayıtlar bu anahtarsız yüklenir
             self.ayar["bicim"] = bicim
         self.bicim = bicim
-        self.girdi = nn.Linear(OZELLIK, d)
+        if ortak and (kurulum != "A" or not savunma_etkilesim or bicim == "adim"):
+            raise ValueError("ortak üretim yalnız A kurulumunda, savunma etkileşimiyle ve 'konum'/'puruzsuz' çıkışla")
+        self.ortak = ortak
+        if ortak:   # eski kayıtlar bu anahtarsız yüklenir
+            self.ayar["ortak"] = True
+        self.girdi = nn.Linear(OZELLIK + ortak, d)
         self.ajan = nn.Embedding(N_AJAN, d)
         self.kare = nn.Embedding(kare, d)
         self.zaman = nn.ModuleList(Katman(d, baslik, ff, dropout) for _ in range(blok))
@@ -146,36 +179,68 @@ class HayaletTransformer(nn.Module):
         if bicim == "puruzsuz":
             self.register_buffer("izdusum", spline_izdusum(kare), persistent=False)
 
-    def sosyal_izin(self, yigin) -> torch.Tensor:
-        """[B*L,1,23,23]: yapısal izin ∧ anahtar geçerli (hücum/top maskesi; savunma hep geçerli)."""
+    def sosyal_izin(self, yigin, uret=None) -> torch.Tensor:
+        """[B*L,1,23,23]: yapısal izin ∧ anahtar geçerli (hücum/top maskesi; savunma hep geçerli).
+        `uret`: üretilen hücumcu hep geçerli (gerçek maskesi sızmasın)."""
         mask = yigin["mask"]
         B, L = mask.shape[:2]
         gecerli = torch.ones(B, L, N_AJAN, dtype=torch.bool, device=mask.device)
-        gecerli[..., :N_TAKIM] = mask[..., :N_TAKIM]
+        gecerli[..., :N_TAKIM] = mask[..., :N_TAKIM] if uret is None else mask[..., :N_TAKIM] | uret[:, None, :N_TAKIM]
         gecerli[..., TOP] = mask[..., TOP]
         izin = self.yapisal_izin[None] & gecerli.reshape(B * L, 1, N_AJAN)
         # Her satırda en az kendisi: tamamen maskeli satır NaN üretmesin (çıktısı zaten kullanılmaz).
         izin = izin | torch.eye(N_AJAN, dtype=torch.bool, device=mask.device)[None]
         return izin[:, None]
 
-    def kodla(self, yigin, ek=None, oz=None) -> torch.Tensor:
-        """Savunma jetonlarının son gizli durumu [B,L,11,d], fp32 + son LN.
+    def kodla(self, yigin, ek=None, oz=None, uret=None) -> torch.Tensor:
+        """Savunma jetonlarının son gizli durumu [B,L,11,d], fp32 + son LN (`uret` verilirse 22 ajan: [B,L,22,d]).
         `ek` [B,d]: her jetona eklenen koşul (CVAE z / difüzyon gürültü seviyesi); `oz`: hazır jeton özellikleri."""
-        oz = jeton_ozellikleri(yigin, self.kurulum) if oz is None else oz   # [B,L,23,5]
+        oz = jeton_ozellikleri(yigin, self.kurulum, uret) if oz is None else oz   # [B,L,23,5]
         B, L, N, _ = oz.shape
         x = self.girdi(oz) + self.ajan.weight[None, None] + self.kare.weight[:L, None][None]
         if ek is not None:
             x = x + ek[:, None, None]
         d = x.shape[-1]
-        izin = self.sosyal_izin(yigin)
+        izin = self.sosyal_izin(yigin, uret)
         for zaman, sosyal in zip(self.zaman, self.sosyal):
             x = zaman(x.transpose(1, 2).reshape(B * N, L, d)).view(B, N, L, d).transpose(1, 2)
             x = sosyal(x.reshape(B * L, N, d), izin).view(B, L, N, d)
         with torch.autocast(x.device.type, enabled=False):      # başlık fp32 (bf16 eğitimde de)
-            return self.son_ln(x[:, :, SAV].float())
+            return self.son_ln(x[:, :, SAV if uret is None else slice(0, TOP)].float())
+
+    def uret_maskesi(self, yigin):
+        """(uret [B,22], tam): yığında `uret` varsa o; eğitimde örneklenip yığına yazılır (kayıp okur); yoksa yalnız savunma."""
+        if "uret" in yigin:
+            return yigin["uret"], True
+        if self.training:
+            yigin["uret"] = uret_ornekle(yigin["top_sahibi"])
+            return yigin["uret"], True
+        u = torch.zeros(len(yigin["top"]), TOP, dtype=torch.bool, device=yigin["top"].device)
+        u[:, N_TAKIM:] = True
+        return u, False
+
+    @staticmethod
+    def birlestir(yigin, tahmin, uret, tam) -> torch.Tensor:
+        """tahmin [B,L,22,2] metre → [B,1,L,22,2] (verilen ajanlar gerçek) ya da tam=False: savunma [B,1,L,11,2]."""
+        gercek = torch.cat([yigin["hucum"], yigin["hedef"]], 2)
+        cik = torch.where(uret[:, None, :, None], tahmin.to(gercek.dtype), gercek)
+        return (cik if tam else cik[:, :, N_TAKIM:])[:, None]
+
+    def ortak_forward(self, yigin, ek=None) -> torch.Tensor:
+        uret, tam = self.uret_maskesi(yigin)
+        h = self.kodla(yigin, ek, uret=uret)
+        L = h.shape[1]
+        with torch.autocast(h.device.type, enabled=False):
+            y = self.cikis(h)
+            if self.bicim == "puruzsuz":
+                P = self.izdusum if L == len(self.izdusum) else spline_izdusum(L).to(y.device)
+                y = torch.einsum("ts,bsnc->btnc", P, y)
+        return self.birlestir(yigin, denormalize(y), uret, tam)
 
     def forward(self, yigin, ek=None) -> torch.Tensor:
         """`ek` [B,d]: her jetona eklenen koşul (CVAE'nin z gömmesi); deterministik modelde yok."""
+        if self.ortak:
+            return self.ortak_forward(yigin, ek)
         h = self.kodla(yigin, ek)
         L = h.shape[1]
         with torch.autocast(h.device.type, enabled=False):

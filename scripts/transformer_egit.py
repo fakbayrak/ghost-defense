@@ -21,7 +21,7 @@ from ghostdef.data.bolme import mac_disari_katlar
 from ghostdef.data.idsse import MACLAR
 from ghostdef.data.pencere import VERI_KOK, PencereVeriSeti
 from ghostdef.data.sablon import Sablon
-from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet, tahmin_et
+from ghostdef.egitim import EgitimAyari, betik_calistir, cihaza, degerlendir, egit, kaydet, ortak_uret, tahmin_et
 from ghostdef.modeller.cvae import HayaletCVAE
 from ghostdef.modeller.difuzyon import HayaletDifuzyon
 from ghostdef.modeller.transformer import HayaletTransformer
@@ -83,6 +83,16 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
          "ADE_tam": tam.get("ADE", np.nan), "en_iyi_epoch": en_iyi_ep, "sure_s": round(sure),
          "dogrulama_ADE": gunluk[en_iyi_ep]["dogrulama_ADE"], "tohum": ayar.tohum, "etiket": etiket,
          "gpu": gpu_adi(cihaz), "torch": torch.__version__}
+    if getattr(model, "ortak", False):   # ana ADE/FDE yukarıdaki gibi yalnız savunma (E1); ek: üretilen tüm ajanlar
+        tum = {**yiginlar["test"], "uret": ortak_uret(yiginlar["test"])}
+        torch.manual_seed(ayar.tohum)
+        go = degerlendir(model, tum, H, L)
+        r.update(ADE_ortak=go["ADE"], FDE_ortak=go["FDE"])
+        if sinif is not HayaletTransformer:
+            r.update(minSADE_ortak=go["minSADE"], ortADE_ortak=go["ortADE"])
+    if str(cihaz).startswith("cuda"):
+        r["tepe_vram_gb"] = round(torch.cuda.max_memory_allocated() / 2**30, 2)
+        print(f"tepe VRAM (ayrılan) {r['tepe_vram_gb']} GB; epoch süreleri günlük CSV'de", flush=True)
     if sinif is not HayaletTransformer:   # üretken: K örnek metrikleri; β seçimi için doğrulama tam K ile bir kez
         torch.manual_seed(ayar.tohum)
         dg = degerlendir(model, yiginlar["dogrulama"], H, L)   # tam K ile
@@ -146,7 +156,14 @@ def main():
     p.add_argument("--tahmin", default="x0", choices=["x0", "v"])
     p.add_argument("--T", type=int, default=100, help="difüzyon adımı (eğitim)")
     p.add_argument("--secim-S", type=int, default=5, help="epoch seçiminde örnekleme adımı (hız)")
+    p.add_argument("--ortak", action="store_true",
+                   help="ortak üretim: savunma + top dışı hücum (plan 2026-12-10-tepki-veren-hucum.md; yalnız A; "
+                        "Transformer'da çıkış 'puruzsuz')")
     a = p.parse_args()
+    if a.ortak and (a.kurulum != "A" or a.etkilesimsiz or a.cvae):
+        raise SystemExit("--ortak yalnız --kurulum A ile, etkileşimsiz/CVAE olmadan")
+    if a.ortak and not a.difuzyon:
+        a.bicim = "puruzsuz"
     if a.etkilesimsiz:
         model_adi, klasor_adi = "Transformer (etkileşimsiz, şablon)", "transformer_etkilesimsiz"
     elif a.cvae:
@@ -155,6 +172,8 @@ def main():
         model_adi, klasor_adi = "Difüzyon (şablon)", "difuzyon"
     else:
         model_adi, klasor_adi = "Transformer (şablon)", "transformer"
+    if a.ortak:
+        model_adi = model_adi.replace(" (şablon)", " ortak (şablon)")
     if a.etiket:
         model_adi = f"{model_adi} [{a.etiket}]"
     if a.model_klasor:
@@ -162,6 +181,8 @@ def main():
     model_ayar = dict(d=a.d, ff=a.ff, blok=a.blok, dropout=a.dropout)
     if a.bicim != "konum":
         model_ayar["bicim"] = a.bicim
+    if a.ortak:
+        model_ayar["ortak"] = True
     sinif = HayaletTransformer
     if a.cvae:
         sinif = HayaletCVAE

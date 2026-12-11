@@ -161,6 +161,14 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   → `saglamlik.csv/png`; yalnız değerlendirme, yerel): A gerçekçi yayın bozulmasında (360 kamera + OU) +0,08–0,12 m; kadraj dışını
   maskelemek ADE'yi ~2× yapar, tahminle doldurmak giderir; PFF ön eğitimi sağlamlık kazandırmıyor (C-og vs A-ref anlamlı fark yok);
   B gürültülü geçmişte çöker (0,6 m medyanda 3,5 m; SG yumuşatma yalnız %20) → yayın girişinde A kurulumu. Difüzyon eklendi (2026-12-10).
+- Sürüyor (2026-12-11): **Tepki veren hücum, Kademe 1** (plan `docs/plans/2026-12-10-tepki-veren-hucum.md`): `ortak=True` ile
+  difüzyon + deterministik Transformer savunma + top dışı hücumu maskeli üretir; topa sahip = izden temas (R 1,5 m, K 1;
+  `pencere.top_sahibi`). Epoch seçimi karma maskeyle (savunma + top dışı hücum). Adım 1–3 bitti (129→135 test, duman: epoch süresi
+  ≈ d3_v); L4 `ayar_turu.py --asama r1` (14 iş, defter `notebooks/colab_ortak.ipynb`, ~34–49 saat) sırada; E1–E5 12. haftada.
+  IDSSE DFL olay damgaları temastan ±1 s gürültülü (veri notları) → olayla kare düzeyi iş senkronizasyon ister.
+- Bitti (2026-12-11): **Oyuncu gözü 3D v1** (`web3d/`, `scripts/sahne3d_aktar.py`; plan `2026-12-10-oyuncu-gozu-3d-v1.md`):
+  `python -m http.server` → `web3d/index.html?veri=/outputs/sahne3d/J03WOH_seg101.json`; etkileşim kullanıcı denetiminde.
+- Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); kayda yalnız onaylananlar girer.
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
