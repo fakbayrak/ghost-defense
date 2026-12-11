@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyuncu gözü 3D · Hayalet savunma</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="sahne" aria-label="Üç boyutlu saha görünümü" tabindex="-1"></canvas>
+
+<header class="ust">
+  <div>
+    <h1>Oyuncu gözü</h1>
+    <p id="baslik">Veri yüklenmedi</p>
+  </div>
+  <label class="dosya">
+    <span>JSON aç…</span>
+    <input id="dosya" type="file" accept=".json,application/json">
+  </label>
+</header>
+
+<div id="durum" role="status" aria-live="polite"></div>
+
+<section class="kontrol" aria-label="Oynatma ve kamera kontrolleri">
+  <button id="oynat" type="button" aria-label="Oynat" title="Oynat / durdur (Boşluk)">▶</button>
+  <input id="zaman" type="range" min="0" max="1" value="0" step="1" aria-label="Zaman çubuğu">
+  <output id="saat">0,0 / 0,0 sn</output>
+
+  <div class="grup" role="group" aria-label="Oynatma hızı" id="hizlar">
+    <button type="button" data-hiz="0.5" aria-pressed="false">0,5×</button>
+    <button type="button" data-hiz="1" aria-pressed="true">1×</button>
+    <button type="button" data-hiz="2" aria-pressed="false">2×</button>
+  </div>
+
+  <div class="grup" role="group" aria-label="Kamera modu" id="kameralar">
+    <button type="button" data-mod="orbit" aria-pressed="true" title="Serbest kamera (K)">Serbest</button>
+    <button type="button" data-mod="goz" aria-pressed="false" title="Oyuncu gözü (K)">Oyuncu gözü</button>
+  </div>
+
+  <label class="secim">Oyuncu
+    <select id="oyuncu"></select>
+  </label>
+  <label class="onay"><input id="hayaletAc" type="checkbox" checked disabled> Hayalet</label>
+</section>
+
+<aside class="ipucu" aria-label="Klavye kısayolları">
+  <b>Boşluk</b> oynat · <b>←/→</b> 1 sn · <b>,</b> <b>.</b> oyuncu · <b>K</b> kamera · <b>1 2 3</b> hız · <b>H</b> hayalet
+  <div class="renk"><i class="h"></i>Hücum <i class="s"></i>Savunma <i class="g"></i>Hayalet </div>
+</aside>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
