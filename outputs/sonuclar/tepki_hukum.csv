@@ -1,0 +1,13 @@
+olcut,alt,deger,esik,kat_sayisi,hukum
+E1,"ortADE fark (r1_df − r1_ref, 7 kat ort., yerel; r1_E1.csv)",-0.007,"≤ +0,05 m",5/7,geçti
+E1,"genislik W1 fark (r1_df − r1_ref, ort.)",0.349,"≤ +0,25 m",2/7,kaldı
+E1,"derinlik W1 fark (r1_df − r1_ref, ort.)",0.136,"≤ +0,25 m",3/7,geçti
+E2,savunmayı kullanma: (sav+hücum) − (yalnız hücum) ortADE,1.33,"≥ 0,10 m, ≥5/7 kat",7/7,geçti
+E2,df yalnız-hücum ortADE < hücum topa göre rol ort.,7.527,"< rol ort., ≥5/7 kat",7/7,geçti
+E3,"ivme aşımı (difüzyon, üretilen hücum)",0.2009,"≤ 0,20",3/7,kaldı
+E3,çarpışma oranı / gerçek,1.021,"≤ 1,5",7/7,geçti
+E3,saha dışı,0.0154,"≤ 0,005",0/7,kaldı
+E3-AS1,hücum genişlik W1: difüzyon < Transformer,-0.054,≥5/7 kat,3/7,kaldı
+E3-AS1,hücum derinlik W1: difüzyon < Transformer,-1.03,≥5/7 kat,6/7,geçti
+E4,Difüzyon: tüm pencere Δ_test medyanı (kontrol 0.408),0.309,"≤ −0,5 m","0/7 (Δ<0), 5/7 (test<kontrol)",kaldı
+E4 (rapor),Transformer: tüm pencere Δ_test medyanı (kontrol 0.543),0.381,"≤ −0,5 m","0/7 (Δ<0), 5/7 (test<kontrol)",kaldı

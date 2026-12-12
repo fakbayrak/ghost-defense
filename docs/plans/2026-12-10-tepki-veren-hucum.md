@@ -71,9 +71,25 @@ Model ideal değil **tipik** tepkiyi öğrenir; karşı-olgusal senaryonun gerç
 - [x] 1 Temas kuralı + olay tutarlılığı (2026-12-11; K 1, kayma tanısı veri notlarında)
 - [x] 2 Model + testler (2026-12-11; tests/test_ortak.py, 129 test geçti)
 - [x] 3 Yerel duman + süre (2026-12-11; epoch süresi ≈ d3_v → L4 r1 tahmini 34–49 saat)
-- [ ] 4 L4 r1 (hazır 2026-12-11: ayar_turu.py --asama r1, notebooks/colab_ortak.ipynb; karma doğrulama, 135 test; koşu kullanıcıda)
-- [ ] 5 Değerlendirme (12. hafta)
-- [ ] 6 Notlar, takvim, CLAUDE.md
+- [x] 4 r1 eğitimi (2026-12-12): L4 4 kat (J03WN1, J03WOY, J03WQQ, J03WR9) bitti; yerel 3 kat (J03WOH, J03WPY, J03WMX) bitti; yerelde 4 katın tekrarı + `r1_ref` sürüyor (12 işten 8). E1 ön bakış (ortADE r1_df − aynı cihaz ref, eşik ≤ +0,05): L4 +0,14/−0,05/−0,06/+0,20; yerel +0,08/−0,06/−0,08; 7 kat ort. ≈ +0,02, 4/7 kat eşikte; erken epoch seçimi inceleniyor
+- [x] 5 Değerlendirme (12. hafta, 2026-12-12). Onaylı sıra (2026-12-12, yerel r1 12/12 bitince): (a) 7 kat kesin E1 tablosu, iki cihaz
+  ayrı (L4: r1_df_L4 − d3_v L4; yerel: r1_df − r1_ref) + J03WN1 cihazlar arası fark (+0,14 / +0,02 → kat başı gürültü ~0,1 m;
+  hüküm kat ortalamasıyla); (b) sabır sınaması: r1_tr J03WPY, J03WQQ yerelde sabır 16 + en az 40 epoch (adil kıyas için aynı
+  kuralla referans Transformer da, ya da farkı E1 notunda belirt); düzelme varsa kural tüm ortak modellere; (c) E2–E5
+  (`tepki_degerlendir.py`, `hayalet_harita.py --ortak`), hücumcu kalitesi referansla (sabit hız vb.). Yerelde tek GPU koşusu;
+  arada 3D fps ölçümü (GPU boşken).
+  - (a) bitti 2026-12-12: `outputs/sonuclar/r1_E1.csv` — yerel 7 kat r1_df − r1_ref ort. −0,01 (5/7 eşikte); L4 4 kat +0,06
+    (2/4); aynı katta cihazlar arası fark −0,27…+0,13 → hüküm yerel 7 kat ortalamasıyla (E1 geçti).
+  - (b) bitti 2026-12-12: `en_az_epoch` (egitim.py) + `ayar_turu.py --asama r1s`; r1_tr_s16 (sabır 16, en az 40) vs ref_s16
+    (ortak olmayan `puruzsuz`, aynı kural), 7 kat yerel: r1_tr ort. −0,20 m iyileşti; E1 Transformer ort. +0,03 (3/7 eşikte,
+    3 kat +0,05–0,06 sınırda) → `outputs/sonuclar/r1_E1_transformer_s16.csv`. Karar (Faruk, 2026-12-12): r1_df YENİDEN
+    EĞİTİLMEZ (E1 geçiyor; erken seçim yalnız L4 J03WN1); raporda "yeni sabır kuralı yalnız Transformer'a" notu.
+  - 3D fps bitti (GPU boşken ~144 fps vsync tavanı, kod değişmedi; bkz. 3D v2 planı adım 5).
+  - (c) bitti 2026-12-12: `scripts/tepki_degerlendir.py` → `outputs/sonuclar/tepki_*.csv`, `tepki_hukum.csv`, `tepki_ozet.png`;
+    E5 `hayalet_harita.py --ortak [--bosluk]` → `outputs/mini_harita/*_ortak.gif`, `J03WOH_bosluk_*.gif`. **Kademe 1 KALDI**
+    (E1 genişlik W1 +0,35 m, E3 ivme %20,1, saha dışı %1,54) → hayalet için d3_v kalır. E2 geçti, E4 kısmi, AS1 karşılığı kısmi.
+    Ayrıntı ve E4 tanım netleştirmeleri `docs/deney_notlari.md`.
+- [x] 6 Notlar, takvim, CLAUDE.md (2026-12-12)
 
 ## Kapsam dışı
 B kurulumu, Kademe 2 (kapalı döngü), Kademe 3 (pas kararlarının değişmesi), PFF ön eğitimli ortak model, Metrica'da ortak

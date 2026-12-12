@@ -254,6 +254,16 @@ R1_DF, R1_TR = "r1_df", "r1_tr"
 R1_REF = "r1_ref"   # r1y (yerel katlar): d3_v A ayarlarıyla aynı cihazda referans (E1); L4 katlarında mevcut d3_v
 
 
+# r1s (plan 5b, yerel): sabır sınaması — sabır 16 + en az 40 epoch; ref = r1_tr'nin ortak olmayan karşılığı (a3_puruzsuz)
+R1S_TR, R1S_REF = "r1_tr_s16", "ref_s16"
+R1S_SABIR = {"sabir": 16, "en-az-epoch": 40}
+
+
+def r1s_ayarlari():
+    a3 = dict(BICIMLER)["a3_puruzsuz"]
+    return {R1S_TR: {**a3, "ortak": True, **R1S_SABIR}, R1S_REF: {**a3, **R1S_SABIR}}
+
+
 def r1_ayarlari(rs):
     """{etiket: değişiklik}: ortak difüzyon (d1 kazananı, DIF_EPOCH) ve ortak Transformer (a3 puruzsuz, lr 1e-4)."""
     return {R1_DF: {**dif_d3(rs)[1], "ortak": True}, R1_TR: {**dict(BICIMLER)["a3_puruzsuz"], "ortak": True}}
@@ -416,6 +426,8 @@ def isler(asama: str, rs, katlar, epoch) -> list:
             ayarlar[R1_REF] = dif_d3(rs)[1]
         print(f"Ortak üretim r1: {ayarlar}")
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in ayarlar.items() for k in katlar]
+    elif asama == "r1s":
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in r1s_ayarlari().items() for k in katlar]
     elif asama == "c3":
         v = cvae_kazanani(rs)
         print(f"CVAE kazananı: {v}")
@@ -589,7 +601,7 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1", "r1y"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1", "r1y", "r1s"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçlarının katları, virgülle (duman testi / cihazlara bölme)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")

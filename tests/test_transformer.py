@@ -163,3 +163,12 @@ def test_spline_izdusum_dogrusal_yolu_korur_gurultuyu_bastirir():
     gurultu = torch.randn(50, generator=torch.Generator().manual_seed(0)) * 0.3
     ivme = lambda v: (v[2:] - 2 * v[1:-1] + v[:-2]).abs().mean() / 0.01
     assert ivme(P @ gurultu) < 0.1 * ivme(gurultu)
+
+
+def test_en_az_epoch_erken_durmayi_geciktirir():
+    # lr=0: doğrulama hiç iyileşmez → sabır dolunca durur; en_az_epoch'a kadar durmaz
+    def kos(en_az):
+        ayar = EgitimAyari(lr=0.0, batch=8, epoch=10, sabir=1, en_az_epoch=en_az, metrik_bas=0)
+        return len(egit(model(dropout=0.0), sentetik_yigin(), sentetik_yigin(), ayar)[1])
+    assert kos(0) == 2
+    assert kos(6) == 6

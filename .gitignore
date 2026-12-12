@@ -12,3 +12,6 @@ __pycache__/
 /outputs/*
 !/outputs/sonuclar/
 !/outputs/sablon/
+
+# 3D varlıklar (Mixamo vb., yalnız yerel)
+web3d/assets/

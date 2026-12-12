@@ -22,7 +22,7 @@ from matplotlib.collections import LineCollection
 from mplsoccer import Pitch
 
 KOK = Path(__file__).resolve().parents[1]
-HUCUM, SAVUNMA, TOP_R, HAYALET = "#d1495b", "#00798c", "#f2f2f2", "#8fd3e0"
+HUCUM, SAVUNMA, TOP_R, HAYALET, URETILEN = "#d1495b", "#00798c", "#f2f2f2", "#8fd3e0", "#f2c14e"
 
 
 def segment_sec(d, min_s=15.0, maks_s=25.0) -> int:
@@ -36,7 +36,9 @@ def segment_sec(d, min_s=15.0, maks_s=25.0) -> int:
     return en_iyi
 
 
-def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None) -> list:
+def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=None) -> list:
+    """`ortak` = (h [N,22,2], uretilen [N,22] bool) (tepki veren hücum): üretilen hücumcunun gerçek konumu soluk, üretimi altın renk;
+    `nokta` [2]: işaretlenecek boşluk noktası (E4)."""
     k = d["segment_id"] == s
     pos, mask, z = d["pos"][k], d["mask"][k], d["top_z"][k]
     # Görünür = dolu daire; tahmin (PFF ESTIMATED) = takım renginde içi boş daire.
@@ -52,6 +54,11 @@ def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None) -> list:
     tv = ax.scatter([], [], s=140, facecolors="none", edgecolors=SAVUNMA, linewidths=2, zorder=3)
     if tahmin[:, :22].any():
         ax.scatter([], [], s=140, facecolors="none", edgecolors="#888888", linewidths=2, label="Tahmin")
+    if ortak is not None:
+        hf = ax.scatter([], [], s=140, c=HUCUM, alpha=0.25, edgecolors="white", zorder=2, label="Gerçek hücum (üretilen)")
+        hu = ax.scatter([], [], s=140, c=URETILEN, edgecolors="white", zorder=3, label="Üretilen hücum")
+    if nokta is not None:
+        ax.scatter([nokta[0]], [nokta[1]], s=220, marker="X", c="yellow", edgecolors="black", zorder=4, label="Boşluk noktası")
     g = ax.scatter([], [], s=140, facecolors="none", edgecolors=HAYALET, linestyles="--",
                    zorder=2, label="Hayalet") if hayalet is not None else None
     og = ax.scatter([], [], s=14, c=HAYALET, alpha=0.5, zorder=2, label="Örnekler") if ornekler is not None else None
@@ -63,7 +70,13 @@ def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None) -> list:
     ax.legend(loc="upper left", bbox_to_anchor=(0, 1.08), ncol=4, frameon=False)
 
     def kare(i):
-        h.set_offsets(pos[i, :11][gor[i, :11]])
+        if ortak is not None:
+            uh = ortak[1][i, :11] & mask[i, :11]
+            h.set_offsets(pos[i, :11][gor[i, :11] & ~uh])
+            hf.set_offsets(pos[i, :11][uh])
+            hu.set_offsets(ortak[0][i, :11][uh])
+        else:
+            h.set_offsets(pos[i, :11][gor[i, :11]])
         v.set_offsets(pos[i, 11:22][gor[i, 11:22]])
         th.set_offsets(pos[i, :11][tahmin[i, :11]])
         tv.set_offsets(pos[i, 11:22][tahmin[i, 11:22]])

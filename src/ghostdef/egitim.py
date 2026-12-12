@@ -23,6 +23,7 @@ class EgitimAyari:
     batch: int = 256
     epoch: int = 40
     sabir: int = 6
+    en_az_epoch: int = 0        # bu epoch'a kadar erken durma yok (en iyi epoch yine tüm epoch'lardan seçilir)
     tohum: int = 0
     kayip_bas: int = 0          # kaybın başladığı kare (A: 0, B: geçmiş uzunluğu)
     metrik_bas: int = 20        # doğrulama ADE'sinin başladığı kare (son 3 s)
@@ -199,7 +200,7 @@ def egit(model, egitim: dict, dogrulama: dict, ayar: EgitimAyari, gunluk_yolu: P
                   f" ({g['sure_s']:.0f} s)", flush=True)
         if dog < en_iyi:
             en_iyi, en_iyi_durum, en_iyi_epoch = dog, copy.deepcopy(model.state_dict()), ep
-        elif ep - en_iyi_epoch >= ayar.sabir:
+        elif ep + 1 >= ayar.en_az_epoch and ep - en_iyi_epoch >= ayar.sabir:
             break
     model.load_state_dict(en_iyi_durum)
     if gunluk_yolu is not None:

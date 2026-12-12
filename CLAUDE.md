@@ -33,9 +33,10 @@ Araştırma soruları:
 Çekirdek: 1) veri hattı 2) hayalet savunma modeli (deterministik baseline + üretken ana
 model) 3) değerlendirme ve model karşılaştırma 4) transfer deneyi (MUTLAKA yapılacak)
 5) 2D mini harita görselleştirme
-Ek hedefler: 6) sadeleştirilmiş oyuncu gözü 3D görünüm (Three.js) 7) pas isabet modeli
+Ek hedefler: 6) gerçekçi 3D görünüm (Three.js; riglenmiş insan modelleri (Mixamo) + hıza bağlı animasyon, gerçekçi saha/stadyum,
+yayın kamerası / oyuncu gözü / serbest kamera, hayalet savunma yarı saydam + gerçek–hayalet fark bağı; karar 2026-12-11) 7) pas isabet modeli
 (StatsBomb 360 + PFF) 8) yayın görüntüsünden giriş (SoccerNet sn-gamestate hazır kodu)
-Kapsam dışı: fotogerçekçi görüntü, takıma özel taktik model, RL ile "optimal" savunma,
+Kapsam dışı: fotogerçekçi görüntü (gerçek oyuncu yüzü/benzerliği, yayın görüntüsü; oyun-motoru düzeyinde gerçekçi 3D görünüm Ek hedef 6 olarak kapsamdadır), takıma özel taktik model, RL ile "optimal" savunma,
 video modellerini sıfırdan eğitmek, gerçek zamanlı sistem, telifli yayın görüntüsü.
 
 ## Veri kaynakları
@@ -66,11 +67,11 @@ Veriyi yeniden dağıtma, ham verileri git'e ekleme.
 - Ürettiğin tüm belgelerde Türkçe karakterler (ö, ü, ş, ç, ğ, ı, İ) doğru görünmeli.
 
 ## Tamamlananlar (Kasım 2026 başı)
-- Literatür taraması bitti: tabloda 21 makale (en yeniden en eskiye), yedekte 18.
+- Literatür taraması bitti: tabloda 32 makale (21 ilk tarama + 11 pas modeli; en yeniden en eskiye), yedekte 18 (kayıt toplam 50).
   Tek doğru kaynak `docs/literatur_kayit.json`; tabloyu `python -I scripts/literatur_tablosu_guncelle.py`
   yazar (biçimi korur). Yeni makale yalnız onayımla eklenir; uydurma bilgi yok,
-  emin olunmayan "doğrulanmadı" diye işaretlenir. Pas modeli makaleleri 11. haftada eklenecek.
-- Taslak v0.3 danışman onaylı; güncel dosya v0.4 (`docs/Proje_Taslagi_Hayalet_Savunma.docx`,
+  emin olunmayan "doğrulanmadı" diye işaretlenir. Pas modeli makaleleri eklendi (2026-12-11, 11 makale).
+- Taslak v0.3 danışman onaylı; güncel dosya v0.5 (`docs/Proje_Taslagi_Hayalet_Savunma.docx`; v0.5: Ek hedef 6 gerçekçi 3D görünüm; v0.4 `docs/arsiv/`'de;
   yalnız SoccerNet NDA düzeltmesi). Eski sürümler `docs/arsiv/`.
 - Danışmanın isteğiyle yeni Ek hedef 1: tepki veren hücum (difüzyonla savunma + top dışı hücum
   ortak üretimi, top yolu sabit). Ek hedef sırası: 1) tepki veren hücum, 2) oyuncu gözü 3D,
@@ -161,18 +162,31 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   → `saglamlik.csv/png`; yalnız değerlendirme, yerel): A gerçekçi yayın bozulmasında (360 kamera + OU) +0,08–0,12 m; kadraj dışını
   maskelemek ADE'yi ~2× yapar, tahminle doldurmak giderir; PFF ön eğitimi sağlamlık kazandırmıyor (C-og vs A-ref anlamlı fark yok);
   B gürültülü geçmişte çöker (0,6 m medyanda 3,5 m; SG yumuşatma yalnız %20) → yayın girişinde A kurulumu. Difüzyon eklendi (2026-12-10).
-- Sürüyor (2026-12-11): **Tepki veren hücum, Kademe 1** (plan `docs/plans/2026-12-10-tepki-veren-hucum.md`): `ortak=True` ile
+- Bitti (2026-12-12): **Tepki veren hücum, Kademe 1** (plan `docs/plans/2026-12-10-tepki-veren-hucum.md`): `ortak=True` ile
   difüzyon + deterministik Transformer savunma + top dışı hücumu maskeli üretir; topa sahip = izden temas (R 1,5 m, K 1;
-  `pencere.top_sahibi`). Epoch seçimi karma maskeyle (savunma + top dışı hücum). Adım 1–3 bitti (129→135 test, duman: epoch süresi
-  ≈ d3_v); L4 `ayar_turu.py --asama r1` (14 iş, defter `notebooks/colab_ortak.ipynb`, ~34–49 saat) sırada; E1–E5 12. haftada.
-  IDSSE DFL olay damgaları temastan ±1 s gürültülü (veri notları) → olayla kare düzeyi iş senkronizasyon ister.
+  `pencere.top_sahibi`). Epoch seçimi karma maskeyle. Adım 1–3 bitti. **r1 eğitimi bitti (2026-12-12):** yerel 7 kat (r1_df, r1_tr,
+  r1_ref = d3_v ayarı yerelde) + L4 4 kat (`outputs/modeller/ayar/r1_df_L4/`, `r1_tr_L4/`). **E1** (`outputs/sonuclar/r1_E1.csv`,
+  ortADE r1_df − aynı cihaz ref, eşik ≤ +0,05 m): yerel 7 kat ort. −0,01 (5/7) → geçti; L4 +0,06 (2/4); aynı katta cihazlar arası fark
+  ±0,1–0,27 m → kat başı gürültü büyük, hüküm kat ortalamasıyla. **Sabır sınaması:** erken epoch seçimi (sabır 8 + gürültülü karma doğrulama)
+  ortak Transformer'ı bozuyordu → `en_az_epoch` + `--asama r1s`: r1_tr_s16 (sabır 16, en az 40) ort. −0,20 m; ref_s16 ile E1 Transformer
+  +0,03 (`r1_E1_transformer_s16.csv`). Karar (2026-12-12): r1_df yeniden eğitilmez (kural yalnız Transformer'a; raporda not). **E2–E5** (`scripts/tepki_degerlendir.py`
+  → `outputs/sonuclar/tepki_*`, `hayalet_harita.py --ortak`): **Kademe 1 KALDI** (E1 genişlik W1 +0,35 m > 0,25; E3 ivme %20,1 > 20,
+  saha dışı %1,54 > 0,5) → hayalet için d3_v kalır. E2 geçti (savunmayı kullanıyor 7/7), çarpışma geçti, E4 boşluk testi kısmi
+  (boşluğa yaklaşmıyor), AS1 karşılığı kısmi (derinlik 6/7, genişlik 3/7). Difüzyon pencere uçlarında hız sıçraması (deney notları). Bu iş için
+  laptop RTX 5070 L4'ten ~3× hızlı (epoch süresi); 3D görünüm GPU boşken ~144 fps (Chrome için Windows grafik ayarı "yüksek performans"). IDSSE DFL olay damgaları temastan ±1 s gürültülü
+  (veri notları) → olayla kare düzeyi iş senkronizasyon ister.
 - Bitti (2026-12-11): **Oyuncu gözü 3D v1** (`web3d/`, `scripts/sahne3d_aktar.py`; plan `2026-12-10-oyuncu-gozu-3d-v1.md`):
   `python -m http.server` → `web3d/index.html?veri=/outputs/sahne3d/J03WOH_seg101.json`; etkileşim kullanıcı denetiminde.
-- Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); kayda yalnız onaylananlar girer.
+- Bitti (2026-12-11/12): **Gerçekçi 3D v2** (plan `docs/plans/2026-12-11-gercekci-3d-v2.md`; `web3d/main.js`, `oyuncular.js`, `saha.js`,
+  `stadyum.js`, `scripts/mixamo_glb.py`, varlıklar `web3d/assets/` gitignore'da, lisanslar `web3d/LISANSLAR.md`): Mixamo Shannon + 10 klip GLB
+  (+LOD), Catmull-Rom ara değer, mevkiye göre 1–11 numara + Türkçe mevki adı, hayalet bağ şeridi/halka/etiket, yayın/oyuncu gözü/serbest
+  kamera; hayalet pencere birleştirme Hann + pencere başına aynı gürültü (`hayalet_uret`, sıçrama max 73→13 m/s, p99 7,5). Adım 3
+  (saha/stadyum) Antigravity'de. fps (eğitim yükü altında) yüksek 35 / düşük 51–56; GPU boşken ölçüm ve stadyum hafifletme sırada.
+- Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); onaylanan 11'i kayda ve tabloya eklendi (2026-12-11); kalanlar eklenmedi.
 
 ## Bekleyen işler
 - **Colab L4 sırası (2026-11-29 kararı; 600 ek birim alındı):** CVAE c3 (bitti) → etkileşimsiz ablasyon (plan
   `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları (bitti). Planlı Colab işi yok. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
   L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
   Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
-- Sırada: pas modeli (11. hafta), C2ST (15. hafta), Ek hedef 1 tepki veren hücum (plan yazılmadı; L4 gerekebilir).
+- Sırada: pas modeli (11. hafta), C2ST (15. hafta). Ek hedef 1 Kademe 1 bitti (kaldı); Kademe 2 kararı bekliyor.

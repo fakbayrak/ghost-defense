@@ -1,0 +1,2 @@
+model,kurulum,test_mac,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,tohum,etiket,gpu,torch,ADE_ortak,FDE_ortak,tepe_vram_gb
+Transformer ortak (şablon) [r1_tr_s16],A,J03WOY,1641,5.911253452301025,6.020613670349121,5.904262542724609,52,1960,7.522374153137207,0,r1_tr_s16,NVIDIA GeForce RTX 5070 Laptop GPU,2.11.0+cu128,7.473453998565674,7.406203746795654,2.71

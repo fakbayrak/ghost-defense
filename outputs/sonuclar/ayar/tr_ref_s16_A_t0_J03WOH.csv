@@ -1,0 +1,2 @@
+model,kurulum,test_mac,pencere,ADE,FDE,ADE_tam,en_iyi_epoch,sure_s,dogrulama_ADE,tohum,etiket,gpu,torch,tepe_vram_gb
+Transformer (şablon) [ref_s16],A,J03WOH,1602,5.046162128448486,5.08945894241333,5.091518402099609,31,1590,5.810815811157227,0,ref_s16,NVIDIA GeForce RTX 5070 Laptop GPU,2.11.0+cu128,2.71

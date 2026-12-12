@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oyuncu gözü 3D · Hayalet savunma</title>
+<title>Hayalet savunma · 3D maç görünümü</title>
+<style>[hidden]{display:none!important}</style>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": {
@@ -13,47 +14,84 @@
 </script>
 </head>
 <body>
-<canvas id="sahne" aria-label="Üç boyutlu saha görünümü" tabindex="-1"></canvas>
+<canvas id="sahne" aria-label="Üç boyutlu maç görünümü. Oyuncu seçmek için tıklayın veya listeyi kullanın." tabindex="-1"></canvas>
 
-<header class="ust">
-  <div>
-    <h1>Oyuncu gözü</h1>
+<header class="ust bant">
+  <div class="kimlik">
+    <h1>Hayalet savunma</h1>
     <p id="baslik">Veri yüklenmedi</p>
   </div>
-  <label class="dosya">
-    <span>JSON aç…</span>
-    <input id="dosya" type="file" accept=".json,application/json">
-  </label>
+  <div class="sag">
+    <output id="fps" title="Çizim hızı">– fps</output>
+    <div class="grup" role="group" aria-label="Görüntü kalitesi" id="kalite">
+      <button type="button" data-kalite="yuksek" aria-pressed="true" title="Yüksek kalite (Q)">Yüksek</button>
+      <button type="button" data-kalite="dusuk" aria-pressed="false" title="Düşük kalite (Q)">Düşük</button>
+    </div>
+    <label class="dosya" title="Başka bir sahne JSON'u aç">
+      <span>JSON aç…</span>
+      <input id="dosya" type="file" accept=".json,application/json" aria-label="JSON dosyası aç">
+    </label>
+  </div>
 </header>
 
+<aside class="lejant" aria-label="Renk açıklaması">
+  <ul>
+    <li><i class="h"></i>Hücum takımı</li>
+    <li><i class="s"></i>Savunma · gerçek konum</li>
+    <li><i class="g"></i>Hayalet · tipik savunma konumu</li>
+    <li><i class="bag"></i>Fark bağı <small>yakın → uzak (1,5 – 9 m)</small></li>
+  </ul>
+  <details class="kisayol">
+    <summary>Klavye kısayolları</summary>
+    <dl>
+      <dt>Boşluk</dt><dd>oynat / durdur</dd>
+      <dt>← →</dt><dd>1 sn geri / ileri</dd>
+      <dt>1 2 3</dt><dd>0,5× · 1× · 2×</dd>
+      <dt>Y G S</dt><dd>yayın · oyuncu gözü · serbest</dd>
+      <dt>K</dt><dd>kamerayı değiştir</dd>
+      <dt>, .</dt><dd>önceki / sonraki oyuncu</dd>
+      <dt>H B T</dt><dd>hayalet · bağ · etiket</dd>
+      <dt>Q</dt><dd>kalite</dd>
+      <dt>Esc</dt><dd>seçimi kaldır</dd>
+    </dl>
+  </details>
+</aside>
+
+<div id="kart" class="kart" hidden>
+  <b id="kartAd"></b>
+  <span id="kartFark"></span>
+</div>
+<div id="duyuru" class="sr" role="status" aria-live="polite"></div>
 <div id="durum" role="status" aria-live="polite"></div>
 
-<section class="kontrol" aria-label="Oynatma ve kamera kontrolleri">
-  <button id="oynat" type="button" aria-label="Oynat" title="Oynat / durdur (Boşluk)">▶</button>
-  <input id="zaman" type="range" min="0" max="1" value="0" step="1" aria-label="Zaman çubuğu">
-  <output id="saat">0,0 / 0,0 sn</output>
-
-  <div class="grup" role="group" aria-label="Oynatma hızı" id="hizlar">
-    <button type="button" data-hiz="0.5" aria-pressed="false">0,5×</button>
-    <button type="button" data-hiz="1" aria-pressed="true">1×</button>
-    <button type="button" data-hiz="2" aria-pressed="false">2×</button>
+<section class="kontrol panel" aria-label="Oynatma ve kamera kontrolleri">
+  <div class="satir">
+    <button id="oynat" type="button" aria-label="Oynat" title="Oynat / durdur (Boşluk)"></button>
+    <input id="zaman" type="range" min="0" max="1" value="0" step="1" aria-label="Zaman çubuğu">
+    <output id="saat">0,0 / 0,0 sn</output>
   </div>
-
-  <div class="grup" role="group" aria-label="Kamera modu" id="kameralar">
-    <button type="button" data-mod="orbit" aria-pressed="true" title="Serbest kamera (K)">Serbest</button>
-    <button type="button" data-mod="goz" aria-pressed="false" title="Oyuncu gözü (K)">Oyuncu gözü</button>
+  <div class="satir">
+    <div class="grup" role="group" aria-label="Oynatma hızı" id="hizlar">
+      <button type="button" data-hiz="0.5" aria-pressed="false" title="Yarım hız (1)">0,5×</button>
+      <button type="button" data-hiz="1" aria-pressed="true" title="Normal hız (2)">1×</button>
+      <button type="button" data-hiz="2" aria-pressed="false" title="Çift hız (3)">2×</button>
+    </div>
+    <div class="grup" role="group" aria-label="Kamera" id="kameralar">
+      <button type="button" data-mod="yayin" aria-pressed="true" title="Yayın kamerası (Y)">Yayın</button>
+      <button type="button" data-mod="goz" aria-pressed="false" title="Oyuncu gözü (G)">Oyuncu gözü</button>
+      <button type="button" data-mod="serbest" aria-pressed="false" title="Serbest kamera (S)">Serbest</button>
+    </div>
+    <label class="secim">Oyuncu
+      <select id="oyuncu" aria-label="Oyuncu seç"></select>
+    </label>
+    <div class="cipler" role="group" aria-label="Katmanlar">
+      <label class="cip" title="Hayalet savunma (H)"><input id="hayaletAc" type="checkbox" checked disabled>Hayalet</label>
+      <label class="cip" title="Gerçek–hayalet bağı (B)"><input id="bagAc" type="checkbox" checked disabled>Bağ</label>
+      <label class="cip" title="Hayalet numara etiketi (T)"><input id="etiketAc" type="checkbox" checked disabled>Etiket</label>
+      <label class="cip" title="Hayalet hücum (tepki veren hücum çıktısı olan dosyalarda)"><input id="hucumAc" type="checkbox" checked disabled>Hayalet hücum</label>
+    </div>
   </div>
-
-  <label class="secim">Oyuncu
-    <select id="oyuncu"></select>
-  </label>
-  <label class="onay"><input id="hayaletAc" type="checkbox" checked disabled> Hayalet</label>
 </section>
-
-<aside class="ipucu" aria-label="Klavye kısayolları">
-  <b>Boşluk</b> oynat · <b>←/→</b> 1 sn · <b>,</b> <b>.</b> oyuncu · <b>K</b> kamera · <b>1 2 3</b> hız · <b>H</b> hayalet
-  <div class="renk"><i class="h"></i>Hücum <i class="s"></i>Savunma <i class="g"></i>Hayalet </div>
-</aside>
 
 <script type="module" src="main.js"></script>
 </body>

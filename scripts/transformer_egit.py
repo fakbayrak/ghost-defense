@@ -141,6 +141,8 @@ def main():
     p.add_argument("--batch", type=int, default=64)
     p.add_argument("--fp32", action="store_true", help="bf16 autocast kapalı")
     p.add_argument("--tohum", type=int, default=0)
+    p.add_argument("--sabir", type=int, default=8, help="erken durdurma sabrı (epoch)")
+    p.add_argument("--en-az-epoch", type=int, default=0, help="bu epoch'a kadar erken durma yok")
     p.add_argument("--etiket", default="", help="model adına eklenir (ayar turu adayı)")
     p.add_argument("--cikti", type=Path, default=SONUC, help="sonuç CSV'si")
     p.add_argument("--model-klasor", default=None, help="outputs/modeller altındaki klasör")
@@ -210,6 +212,7 @@ def main():
                 print(f"{kurulum} {kat['test'][0]}: zaten var, atlandı")
                 continue
             ayar = varsayilan_ayar(a.epoch, a.lr, a.wd, a.batch, not a.fp32, a.tohum)
+            ayar.sabir, ayar.en_az_epoch = a.sabir, a.en_az_epoch
             if a.cvae or a.difuzyon:
                 ayar.secim_metrik, ayar.secim_K = "minSADE", a.secim_K
             if a.difuzyon:

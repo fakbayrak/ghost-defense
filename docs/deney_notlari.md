@@ -671,3 +671,44 @@ pencere, `seg_hucum_takim`): hiçbir modelde anlamlı fark yok (Transformer/CVAE
 derinlik −0,05 m (~32,4 m'nin %0,15'i), Metrica'da tekrarlanmıyor → pratik anlamı yok (muhtemelen örnek gürültüsü, ölçülmedi).
 Metrica'da CVAE minSADE yok (L4 Metrica koşusunda CVAE yok). Pürüzsüz Transformer tek tohum (7 çift). AS3'te difüzyon koşul alt
 kümesiyle; C2ST 15. haftada.
+
+## Difüzyon pencere uçlarında hız sıçraması (3D sahne dışa aktarımı) — 2026-12-12
+
+Difüzyon pencere çıktısının uç 1–3 karesinde kare arası hız 12–21 m/s'ye çıkıyor (J03WN1 seg46, r1_df_L4, tek pencere ilk/son
+50 kare; iç kareler 6–12 m/s, gerçek oyuncu max ~8,6). Kaynak birleştirme ağırlığı değil, ham model çıktısı. Segment içinde
+örtüşen pencerelerin Hann + ortak gürültü birleştirmesi bunu bastırıyor; segment kenarında bastıramıyor. Gerçekçilik ölçütlerinde
+(ivme eşiği) pencere uçları ayrıca incelenmeli. 3D sahnede `sahne3d_aktar.py --kenar 5` ile 0,5 s kırpılıyor (yalnız gösterim).
+
+## Tepki veren hücum, Kademe 1: E1–E5 (yerel 7 kat, tohum 0, K 20, DDIM S 5) — 2026-12-12
+
+Betik `scripts/tepki_degerlendir.py` → `outputs/sonuclar/tepki_{kat,E1,E2,E3,E4_df,E4_tr,hukum}.csv`, `tepki_ozet.png`; E4 pencere
+Δ'ları `outputs/tepki/E4_<kat>.npz`. Modeller: difüzyon `r1_df`, deterministik ortak Transformer `r1_tr_s16`, referans `r1_ref`
+(aynı cihazda d3_v ayarı). Eşikler plandaki gibi, sonuçtan önce sabit. Hükümler 7 kat ortalamasıyla (kat sayıları yanda).
+
+| Ölçüt | Değer | Eşik | Kat | Hüküm |
+|---|---|---|---|---|
+| E1 ortADE r1_df − r1_ref | −0,007 m | ≤ +0,05 | 5/7 | geçti |
+| E1 genişlik W1 farkı | +0,349 m (1,49 / 1,14) | ≤ +0,25 | 2/7 | **kaldı** |
+| E1 derinlik W1 farkı | +0,136 m | ≤ +0,25 | 3/7 | geçti |
+| E2 (sav+hücum) − (yalnız hücum) hücum ortADE | +1,33 m (8,86 / 7,53) | ≥ 0,10 | 7/7 | geçti |
+| E2 yalnız-hücum < hücum topa göre rol ort. | 7,53 < 12,10 | — | 7/7 | geçti |
+| E3 ivme aşımı (üretilen hücum) | %20,09 (Transformer %7,3, gerçek %0,04) | ≤ %20 | 3/7 | **kaldı** (sınırda) |
+| E3 çarpışma / gerçek | 1,02× | ≤ 1,5× | 7/7 | geçti |
+| E3 saha dışı | %1,54 (Transformer %0,83, gerçek %0,14) | ≤ %0,5 | 0/7 | **kaldı** |
+| AS1 karşılığı genişlik W1 df < Tr | 3,08 / 3,14 | ≥5/7 | 3/7 | kaldı |
+| AS1 karşılığı derinlik W1 df < Tr | 1,46 / 2,49 | ≥5/7 | 6/7 | geçti → **kısmi** |
+| E4 Δ_test medyanı (kontrol) | +0,31 m (+0,41) | ≤ −0,5; Δ<0 ≥5/7; test<kontrol ≥5/7 | 0/7; 5/7 | **kısmi** |
+
+- **Kademe 1 hükmü: kaldı** (E1 genişlik W1, E3 ivme, E3 saha dışı). Plan gereği ortak model hayalet için kullanılmaz, d3_v kalır.
+- E2: model savunmayı kullanıyor (savunma verilince hücum hatası 7/7 katta 1,0–1,7 m düşük). Sabit hız hücum 1,41 m, ama
+  gerçek 2 s geçmişi görüyor (A'da model görmüyor) → kıyaslanamaz, yalnız bilgi. Transformer yalnız-hücum 7,58 / sav+hücum 8,85.
+- E4: üretilen hücumcular açılan boşluğa yaklaşmıyor (Δ > 0 her katta); kaydırma kontrole göre uzaklaşmayı biraz az artırıyor.
+  Transformer de aynı (+0,38 / +0,54, 0/7, 5/7). Kat başına 291–401 pencere; kaydırması sahadan çıkan 44–75/kat atıldı.
+- E4 tanım netleştirmeleri (plan bırakmıştı, sonuçtan önce betikte sabitlendi): "top rakip yarısında" = tüm karelerde top
+  x > 52,5; son hat = kaleci hariç son karede x'i en büyük 4 savunmacı; yön = savunmacı y − top y işareti, yani topun tersine (son kare, 0 ise +);
+  kaydırma 8 m, tüm karelerde sabit; test ya da kontrol sahadan çıkarsa pencere iki koldan da atılır.
+- Saha dışı ve ivme tek başına sonradan işlemeyle (sahaya kırpma, yumuşatma) düzeltilebilir görünüyor; bu sonradan bir tasarım
+  değişikliği olur, hükmü değiştirmez. Difüzyon pencere uçlarındaki hız sıçraması (önceki not) ivme aşımına katkı veriyor olabilir.
+- E5: `outputs/mini_harita/J03WOH_seg101_ortak.gif`, `J03WPY_seg77_ortak.gif`, `J03WQQ_seg71_ortak.gif` (difüzyon test ortADE ile
+  en kolay/orta/en zor maç), boşluk örneği `J03WOH_bosluk_kaydirmasiz.gif` / `_kaydirmali.gif` (ilk uygun pencere).
+- Süre: kat başına 11–17 dk, toplam ~95 dk (RTX 5070). Tek tohum; tohum duyarlılığı bakılmadı.

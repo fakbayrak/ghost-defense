@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyuncu denemesi · Hayalet savunma</title>
+<style>[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="sahne" aria-label="Oyuncu animasyon denemesi" tabindex="-1"></canvas>
+<header class="ust"><div><h1>Oyuncu denemesi</h1><p id="baslik">Yükleniyor…</p></div></header>
+<output id="bilgi" class="ust" role="status" aria-live="polite" hidden style="top:auto;bottom:4.5rem;right:auto;pointer-events:none"></output>
+<div class="kontrol">
+  <button id="oynat" aria-label="Oynat / durdur">❚❚</button>
+  <input id="zaman" type="range" min="0" max="0" value="0" aria-label="Zaman">
+  <output id="fps">– fps</output>
+  <label><input id="hayaletAc" type="checkbox" checked> Hayalet savunma</label>
+  <label><input id="hucumAc" type="checkbox" checked> Hayalet hücum</label>
+  <label><input id="bagAc" type="checkbox" checked> Bağ</label>
+  <label><input id="etiketAc" type="checkbox" checked> Etiket</label>
+  <label><input id="dusuk" type="checkbox"> Düşük kalite</label>
+</div>
+<script type="module" src="oyuncu_test.js"></script>
+</body>
+</html>

@@ -1,6 +1,8 @@
 # Pas isabet / pas başarı olasılığı modeli: aday literatür (2026-12-10)
 
-Durum: yalnız ADAY listesi; literatur_kayit.json ve xlsx'e eklenmedi. `docs/literatur_kayit.json`'daki 35 makale (tablo + yedek) tekrar önerilmedi (TacticAI ve "Better Prevent than Tackle" zaten kayıtlı, bu yüzden yok).
+Not (2026-12-11): 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12 numaralı adaylar onaylanıp `literatur_kayit.json`'a (grup `6-pas-modeli`) ve tabloya eklendi; 8, 13, 14, 15 eklenmedi.
+
+Durum (ilk yazım): yalnız ADAY listesi; literatur_kayit.json ve xlsx'e eklenmedi. `docs/literatur_kayit.json`'daki 35 makale (tablo + yedek) tekrar önerilmedi (TacticAI ve "Better Prevent than Tackle" zaten kayıtlı, bu yüzden yok).
 "Doğrulama" sütunu: "doğrulandı" = başlık/yazar/yayın yeri/yıl birincil veya yayıncı sayfasından görüldü; "kısmen" = künye doğrulandı ama belirtilen alan(lar) doğrulanamadı. Sayılar kaynaktan aynen alındı; bulunamayanlar "doğrulanmadı".
 
 | # | Makale İsmi | Yazarların İsmi | Makale Nerede Yayınlandı? | Yıl | Kullanılan Yöntemler | Kullanılan Metrikler | Başarı Oranı | Makale Linki | Doğrulama |
