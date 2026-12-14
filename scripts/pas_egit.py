@@ -4,7 +4,7 @@ Kaynaklar: `pff` (tam 22 oyuncu), `sb` (360, kısmi), `sb_hedefsiz` (SB'de hedef
 hgb + transformer). Seçim (hiperparametre, erken durdurma, T) yalnız eğitim maçlarından ayrılan 8 doğrulama maçıyla; test
 maçlarına seçimde bakılmaz. Kat başına ara sonuç `outputs/pas/ara/kat{k}.pkl`; 8 kat da varsa CSV + OOF yazılır.
 
-Kullanım: .venv/Scripts/python scripts/pas_egit.py [--kat 0] [--yeniden] [--ozet]
+Kullanım: .venv/Scripts/python scripts/pas_egit.py [--kat 0] [--yeniden] [--ozet] [--tohum 1]
 """
 import argparse
 import csv
@@ -58,7 +58,17 @@ def _hgb_sec(Xtr, ytr, Xdog, ydog):
     return tahmin, en[3]
 
 
-def kat_kos(k: int, kat_of: dict, cihaz, veriler: dict) -> dict:
+def ara_yol(k: int, tohum: int = 0) -> Path:
+    return ARA / (f"t{tohum}" if tohum else "") / f"kat{k}.pkl"
+
+
+def oof_yol(ad: str, tohum: int = 0) -> Path:
+    return KOK / "outputs" / "pas" / (f"t{tohum}" if tohum else "") / f"oof_{ad}.npz"
+
+
+def kat_kos(k: int, kat_of: dict, cihaz, veriler: dict, tohum: int = 0) -> dict:
+    """tohum = yalnız model tohumu (Transformer); bölme TOHUM'da sabit. tohum != 0: yalnız Transformer (naif/lojistik/HGB
+    deterministik: HGB'de alt örnekleme/erken durdurma yok, random_state etkisiz)."""
     sonuc = {}
     for ad, (kay, hs) in KAYNAKLAR.items():
         t0 = time.time()
@@ -72,9 +82,10 @@ def kat_kos(k: int, kat_of: dict, cihaz, veriler: dict) -> dict:
         y = d["etiket"].astype(np.float32)
         X, _ = pm.ozellikler(d, kay, veriler[kay + "_kat"], hs)
         p, p_ol, bilgi = {}, {}, {}
-        p["naif"] = np.full(test.sum(), y[tr].mean())
+        if not tohum:
+            p["naif"] = np.full(test.sum(), y[tr].mean())
         for model, sec in (("lojistik", _lr_sec), ("hgb", _hgb_sec)):
-            if model not in MODELLER[ad]:
+            if tohum or model not in MODELLER[ad]:
                 continue
             f, b = sec(X[tr], y[tr], X[dog], y[dog])
             T = pm.sicaklik_bul(pm.logit_den(f(X[dog])), y[dog])
@@ -82,7 +93,7 @@ def kat_kos(k: int, kat_of: dict, cihaz, veriler: dict) -> dict:
             p_ol[model] = pm.sigmoid(pm.logit_den(p[model]) / T)
         oy, mk, ps = pm.jetonlar(d, kay, veriler[kay + "_kat"], hs)
         girdi = lambda m: (oy[m], mk[m], ps[m])
-        model = pm.transformer_egit((*girdi(tr), y[tr]), (*girdi(dog), y[dog]), cihaz, TOHUM,
+        model = pm.transformer_egit((*girdi(tr), y[tr]), (*girdi(dog), y[dog]), cihaz, tohum,
                                     log=lambda s: print(s, flush=True))
         z_dog = pm.logit_tahmin(model, girdi(dog)).cpu().numpy()
         z_test = pm.logit_tahmin(model, girdi(test)).cpu().numpy()
@@ -125,7 +136,7 @@ def ozetle(kat_sonuc: dict, n_boot: int = 1000):
         kat = np.concatenate([np.full(len(kat_sonuc[k][ad]["y"]), k) for k in sorted(kat_sonuc)])
         s = np.argsort(satir)
         (KOK / "outputs" / "pas").mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(KOK / "outputs" / "pas" / f"oof_{ad}.npz", satir=satir[s], kat=kat[s], y=y[s], mac=mac[s],
+        np.savez_compressed(oof_yol(ad), satir=satir[s], kat=kat[s], y=y[s], mac=mac[s],
                             **{f"p_{m}" + ("_olcekli" if ol else ""): np.concatenate(v)[s] for (m, ol), v in oof.items()})
         for (m, ol), v in oof.items():
             p = np.concatenate(v)
@@ -143,6 +154,21 @@ def ozetle(kat_sonuc: dict, n_boot: int = 1000):
     _csv(SONUC / "pas_ozet.csv", ozet)
 
 
+def oof_yaz(kat_sonuc: dict, tohum: int):
+    """Tohum != 0: yalnız Transformer OOF'u (outputs/pas/t{tohum}/oof_*.npz); CSV'lere dokunmaz."""
+    for ad in KAYNAKLAR:
+        ks = sorted(kat_sonuc)
+        c = lambda f: np.concatenate([f(kat_sonuc[k][ad]) for k in ks])
+        satir = c(lambda r: r["satir"])
+        s = np.argsort(satir)
+        yol = oof_yol(ad, tohum)
+        yol.parent.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(yol, satir=satir[s], kat=np.concatenate([np.full(len(kat_sonuc[k][ad]["y"]), k) for k in ks])[s],
+                            y=c(lambda r: r["y"])[s], mac=c(lambda r: r["mac"])[s],
+                            p_transformer=c(lambda r: r["p"]["transformer"])[s],
+                            p_transformer_olcekli=c(lambda r: r["p_olcekli"]["transformer"])[s])
+
+
 def _csv(yol, satirlar):
     yol.parent.mkdir(parents=True, exist_ok=True)
     with open(yol, "w", newline="", encoding="utf-8") as f:
@@ -156,6 +182,7 @@ def main():
     ap.add_argument("--kat", type=int, nargs="*", default=list(range(pm.N_KAT)))
     ap.add_argument("--yeniden", action="store_true")
     ap.add_argument("--ozet", action="store_true", help="eğitmeden yalnız ara sonuçlardan CSV yaz")
+    ap.add_argument("--tohum", type=int, default=0, help="model tohumu (0 = mevcut sonuçlar); bölme sabit")
     a = ap.parse_args()
     cihaz = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     veriler = {}
@@ -171,21 +198,22 @@ def main():
         dm = pm.dogrulama_maclari({x for x, kk in kat_of.items() if kk != k}, k, tohum=TOHUM)
         for m in sorted(kat_of):
             satirlar.append(dict(pff_mac_id=m, kat=k, rol="test" if kat_of[m] == k else "dogrulama" if m in dm else "egitim"))
-    _csv(SONUC / "pas_katlar.csv", satirlar)
-    ARA.mkdir(parents=True, exist_ok=True)
+    if not a.tohum:
+        _csv(SONUC / "pas_katlar.csv", satirlar)
+    ara_yol(0, a.tohum).parent.mkdir(parents=True, exist_ok=True)
     if not a.ozet:
         for k in a.kat:
-            yol = ARA / f"kat{k}.pkl"
+            yol = ara_yol(k, a.tohum)
             if yol.exists() and not a.yeniden:
                 print(f"kat {k}: ara sonuç var, atlandı")
                 continue
             t0 = time.time()
-            yol.write_bytes(pickle.dumps(kat_kos(k, kat_of, cihaz, veriler)))
+            yol.write_bytes(pickle.dumps(kat_kos(k, kat_of, cihaz, veriler, a.tohum)))
             print(f"kat {k} toplam {time.time() - t0:.0f} s", flush=True)
-    kayitli = {k: pickle.loads((ARA / f"kat{k}.pkl").read_bytes()) for k in range(pm.N_KAT) if (ARA / f"kat{k}.pkl").exists()}
+    kayitli = {k: pickle.loads(ara_yol(k, a.tohum).read_bytes()) for k in range(pm.N_KAT) if ara_yol(k, a.tohum).exists()}
     if len(kayitli) == pm.N_KAT:
         t0 = time.time()
-        ozetle(kayitli)
+        oof_yaz(kayitli, a.tohum) if a.tohum else ozetle(kayitli)
         print(f"özet yazıldı ({time.time() - t0:.0f} s)")
     else:
         print(f"{len(kayitli)}/{pm.N_KAT} kat tamam; özet yazılmadı")

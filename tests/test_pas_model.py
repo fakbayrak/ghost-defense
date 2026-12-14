@@ -90,3 +90,26 @@ def test_transformer_eksik_yuvalardan_etkilenmez():
     mk2 = mk.copy()
     mk2[:, 12] = False                                                    # dolu bir yuvayı maskele → çıktı değişir
     assert not np.allclose(a, pm.logit_tahmin(model, (oy, mk2, ps)).numpy(), atol=1e-5)
+
+
+def test_tohum_yollari_ayri_ve_egitim_tekrarlanabilir():
+    import importlib.util
+    from pathlib import Path
+    yol = Path(__file__).resolve().parents[1] / "scripts" / "pas_egit.py"
+    sp = importlib.util.spec_from_file_location("pas_egit", yol)
+    pe = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(pe)
+    assert pe.ara_yol(3).name == "kat3.pkl" and pe.ara_yol(3).parent.name == "ara"
+    assert pe.ara_yol(3, 2).parent.name == "t2" and pe.ara_yol(3, 2) != pe.ara_yol(3)
+    assert pe.oof_yol("pff").parent.name == "pas" and pe.oof_yol("pff", 2).parent.name == "t2"
+    d = _tablo(64)
+    d["oyuncu_xy"] = d["oyuncu_xy"] + np.random.default_rng(0).normal(size=d["oyuncu_xy"].shape)
+    oy, mk, ps = pm.jetonlar(d, "sb", KAT)
+    y = (np.arange(64) % 2).astype(np.float32)
+    g = lambda m: (oy[m], mk[m], ps[m])
+    sl = np.arange(64) < 48
+
+    def egit(t):
+        m = pm.transformer_egit((*g(sl), y[sl]), (*g(~sl), y[~sl]), torch.device("cpu"), t, batch=16, en_cok=3)
+        return pm.logit_tahmin(m, g(~sl)).numpy()
+    assert np.allclose(egit(1), egit(1)) and not np.allclose(egit(1), egit(2))

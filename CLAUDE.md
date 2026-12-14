@@ -189,7 +189,8 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `data/processed/pas/{pff,sb}.npz`; `ghostdef.modeller.pas`, `scripts/pas_egit.py` → `outputs/sonuclar/pas_*.csv`, OOF `outputs/pas/`). Açık oyun:
   PFF olay anlık görüntüsü (pas+orta, 61 218; anlık görüntü = pas anı, hız yok) + SB 360 (54 307); PFF–SB eşleme zaman tabanlı 52 189 çift;
   PFF 'U' kodu dışlandı. Maç bazlı 8 kat (8 test / 8 iç doğrulama / 48 eğitim). OOF log-loss/AUC: PFF Transformer 0,299/0,885 ≈ HGB 0,304/0,881;
-  SB hedefli 0,224 sızıntılı (`end_location`) → SB için hedefsiz 0,314/0,868 raporlanır; sıcaklık ölçekleme ~etkisiz. Sırada: tohum testi, adım 4 (P2 görünürlük).
+  SB hedefli 0,224 sızıntılı (`end_location`) → SB için hedefsiz 0,314/0,868 raporlanır; sıcaklık ölçekleme ~etkisiz. Tohum testi (3 tohum,
+  `scripts/pas_tohum.py`): Transformer PFF 0,298 ± 0,002 (21/24 kat×tohum HGB'den iyi), SB hedefsiz 0,312 ± 0,001 (24/24). Sırada: adım 4 (P2 görünürlük).
 - Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); onaylanan 11'i kayda ve tabloya eklendi (2026-12-11); kalanlar eklenmedi.
 
 ## Bekleyen işler
