@@ -21,6 +21,7 @@ import math
 import torch
 from torch import nn
 
+from .. import gercekcilik as gc
 from ..baseline.basit import SabitHiz
 from ..data.ortak_format import N_TAKIM, TOP
 from ..data.pencere import denormalize, normalize
@@ -53,8 +54,16 @@ class ZamanGomme(nn.Module):
 class HayaletDifuzyon(HayaletTransformer):
     def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
                  dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, tahmin: str = "x0",
-                 T: int = 100, K: int = 20, S: int = 10, ortak: bool = False):
-        super().__init__(kurulum, d, baslik, blok, ff, dropout, kare, savunma_etkilesim, ortak=ortak)
+                 T: int = 100, K: int = 20, S: int = 10, ortak: bool = False,
+                 saha_izdusum: bool = False, uret_oranlar: tuple | None = None, ivme_ceza: float = 0.0,
+                 ivme_esik: float | None = None):
+        super().__init__(kurulum, d, baslik, blok, ff, dropout, kare, savunma_etkilesim, ortak=ortak, saha_izdusum=saha_izdusum,
+                         uret_oranlar=uret_oranlar)
+        if ivme_ceza and not (ortak and ivme_esik):
+            raise ValueError("ivme cezası ortak üretimde ve ivme_esik (m/s²) ile verilir")
+        self.ivme_ceza, self.ivme_esik = ivme_ceza, ivme_esik
+        if ivme_ceza:   # eski kayıtlar bu anahtarsız yüklenir
+            self.ayar.update(ivme_ceza=ivme_ceza, ivme_esik=ivme_esik)
         if tahmin not in ("x0", "v"):
             raise ValueError(f"tahmin 'x0' veya 'v' olmalı, {tahmin!r} verildi")
         self.ayar.update(tahmin=tahmin, T=T, K=K, S=S)
@@ -104,11 +113,25 @@ class HayaletDifuzyon(HayaletTransformer):
             a = self.abar[t][:, None, None, None]
             return a.sqrt() * c_t - (1 - a).sqrt() * cik
 
+    def saha_kirp(self, c0, taban, n: int = 3):
+        """x0 katsayı tahmini → yörünge saha sınırına kırpılır → B⁺ ile katsayıya geri izdüşer (n kez; son işlem izdüşüm)."""
+        Bm, Bp = self.taban_matrisleri(taban.shape[1], c0.device)
+        for _ in range(n):
+            x = (taban + self.olcek * torch.einsum("nk,bkac->bnac", Bm, c0)).clamp(0.0, 1.0)
+            c0 = torch.einsum("kn,bnac->bkac", Bp, (x - taban) / self.olcek)
+        return c0
+
     def yorunge(self, yigin, c0, taban) -> torch.Tensor:
         """Katsayı → [B,L,11,2] metre (B'de gözlenen geçmiş aynen başta)."""
         Bm, _ = self.taban_matrisleri(taban.shape[1], c0.device)
-        x = denormalize(taban + self.olcek * torch.einsum("nk,bkac->bnac", Bm, c0))
+        x = taban + self.olcek * torch.einsum("nk,bkac->bnac", Bm, c0)
+        x = denormalize(x.clamp(0.0, 1.0) if self.saha_izdusum else x)   # izdüşüm sınırda mm–cm taşabilir → son kırpma
         return x if self.kurulum == "A" else torch.cat([yigin["savunma_gecmis"].to(x.dtype), x], 1)
+
+    def ivme_asimi(self, x, uret, mask) -> torch.Tensor:
+        """Üretilen ve geçerli ajanların kare ivmesinin (gercekcilik tanımı) eşiği aşan kısmı, ortalama m/s² (menteşe)."""
+        a = gc.ivme(x, mask & uret[:, None])
+        return (a - self.ivme_esik).clamp_min(0).sum() / a.numel() if a.numel() else x.sum() * 0
 
     def forward(self, yigin) -> torch.Tensor:
         bas, taban = self.taban(yigin)
@@ -128,6 +151,8 @@ class HayaletDifuzyon(HayaletTransformer):
             a = self.abar[t][:, None, None, None]
             c_t = a.sqrt() * c0 + (1 - a).sqrt() * torch.randn_like(c0)
             x = self.yorunge(yigin, self.x0_tahmini(yigin, c_t, t, bas, taban, uret), taban)
+            if self.ivme_ceza:   # `egit` ek_kayip'i ana kayba ekler (CVAE KL ile aynı yol)
+                self.ek_kayip = self.ivme_ceza * self.ivme_asimi(x, uret, yigin["mask"][..., :TOP])
             return self.birlestir(yigin, x, uret, tam) if self.ortak else x[:, None]
         adimlar = torch.linspace(self.T - 1, 0, self.S).round().long().unique_consecutive().tolist()
         ornekler = []
@@ -136,6 +161,8 @@ class HayaletDifuzyon(HayaletTransformer):
             for i, t in enumerate(adimlar):
                 tt = torch.full((n_b,), t, device=c.device, dtype=torch.long)
                 c0 = self.x0_tahmini(yigin, c, tt, bas, taban, uret)
+                if self.saha_izdusum:   # verilen ajanlar birlestir'de gerçek değerine döner
+                    c0 = self.saha_kirp(c0, taban)
                 if i + 1 < len(adimlar):
                     a, a_on = self.abar[t], self.abar[adimlar[i + 1]]
                     eps = (c - a.sqrt() * c0) / (1 - a).sqrt()

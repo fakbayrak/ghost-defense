@@ -712,3 +712,34 @@ Betik `scripts/tepki_degerlendir.py` → `outputs/sonuclar/tepki_{kat,E1,E2,E3,E
 - E5: `outputs/mini_harita/J03WOH_seg101_ortak.gif`, `J03WPY_seg77_ortak.gif`, `J03WQQ_seg71_ortak.gif` (difüzyon test ortADE ile
   en kolay/orta/en zor maç), boşluk örneği `J03WOH_bosluk_kaydirmasiz.gif` / `_kaydirmali.gif` (ilk uygun pencere).
 - Süre: kat başına 11–17 dk, toplam ~95 dk (RTX 5070). Tek tohum; tohum duyarlılığı bakılmadı.
+
+## Tepki veren hücum, Kademe 1b: sonradan iyileştirme (yerel 7 kat) — 2026-12-14
+
+Plan `docs/plans/2026-12-12-kademe1b-iyilestirme.md`. Eşikler Kademe 1 ile aynı; seçim yalnız doğrulama maçlarında, test bir kez.
+Kademe 1 hükmü (kaldı) olduğu gibi geçerli; bu sonuç "sonradan iyileştirme" olarak ayrı raporlanır.
+
+- **Adım 1, eğitimsiz** (`saha_izdusum`: her DDIM adımında x0 yörüngesi sahaya kırpılıp B-spline'a geri izdüşülür; doğrulama, 7 kat ort.,
+  `outputs/ayar_gunluk/tepki1b_dogrulama.log`): saha dışı %1,54 → %0,00, ADE değişmiyor. İvme S5/S10/S20 %19,9/%27,6/%34,8; savunma
+  genişlik W1 1,64/1,27/1,19 (r1_ref 1,25) → daha çok adım genişliği düzeltip ivmeyi bozuyor (az adım yörüngeyi ortalayıp yumuşatıyor
+  ve takımı büzüyor). Hiçbir aday kuralı (ivme ≤ %18) sağlamadı → test koşulmadı.
+- **Adım 2, ince ayar** `r1b_df_l0.04` (r1_df'ten; yalnız savunma maskesi %30 → %50; ivme cezası = gerçek hücum p99,9'u 9,06 m/s²'yi aşan
+  kısma menteşe, yalnız üretilen ajanlar; lr 1e-4, en az 10 / en çok 30 epoch, sabır 8). λ J03WMX doğrulamasıyla: 0,04 (ivme %15,9)
+  > 0,4 (%17,0). 7 kat doğrulama izdüşüm S5: ivme %14,9, saha dışı 0, ortADE −0,077 → kural sağlandı.
+- **Test** (`outputs/sonuclar/tepki1b_*`, `tepki1b_hukum.csv`, `tepki1b_ozet.png`; Transformer `r1_tr_s16` aynı izdüşümle):
+
+| Ölçüt | Kademe 1 | Kademe 1b | Eşik | Kat (1b) | Hüküm (1b) |
+|---|---|---|---|---|---|
+| E1 ortADE farkı | −0,007 | −0,049 | ≤ +0,05 | 5/7 | geçti |
+| E1 genişlik W1 farkı | +0,349 | +0,163 | ≤ +0,25 | 5/7 | geçti |
+| E1 derinlik W1 farkı | +0,136 | **+0,434** | ≤ +0,25 | 3/7 | **kaldı** |
+| E2 savunmayı kullanma | +1,33 | +1,37 | ≥ 0,10 | 7/7 | geçti |
+| E3 ivme aşımı | %20,1 | %14,9 | ≤ %20 | 7/7 | geçti |
+| E3 çarpışma / gerçek | 1,02× | 1,02× | ≤ 1,5× | 7/7 | geçti |
+| E3 saha dışı | %1,54 | %0,00 | ≤ %0,5 | 7/7 | geçti |
+| AS1 genişlik / derinlik (df < Tr) | 3/7 · 6/7 | 4/7 · 6/7 | ≥5/7 | — | kısmi |
+| E4 Δ_test (kontrol) | +0,31 (+0,41) | +0,33 (+0,47) | ≤ −0,5 | 0/7 · 6/7 | kısmi |
+
+- **Hüküm:** E2 + E3 geçti → ortak üretim hücumu tutarlı ve gerçekçi üretiyor; E1 derinlikten kaldı → ortak modelin yalnız-savunma
+  hayaleti d3_v'nin yerine geçmez (d3_v kalır). Ödünleşim: maske payı genişliği düzeltti, derinliği bozdu. E4 değişmedi (top yolu
+  sabit → boşluğa koşu pasla tutarsız; Kademe 3'ün işi).
+- J03WMX'te λ 0,04 en iyi epoch ince ayarın ilk epoch'u (karma doğrulama sonrası epoch'larda düzelmedi). Tek tohum.

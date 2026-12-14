@@ -43,7 +43,7 @@ def gpu_adi(cihaz) -> str:
 
 
 def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_ayar=None, etiket="",
-             sinif=HayaletTransformer):
+             sinif=HayaletTransformer, baslangic=None):
     sab = Sablon.ogren(kat["egitim"], VERI_KOK / "idsse")
     yiginlar = {}
     for ad, maclar, adim in [("egitim", kat["egitim"], 5), ("dogrulama", kat["dogrulama"], 10),
@@ -57,6 +57,10 @@ def calistir(kat, kurulum, ayar, cihaz, etkilesim, model_adi, klasor_adi, model_
     t0 = time.time()
     torch.manual_seed(ayar.tohum)
     model = sinif(kurulum, kare=L, savunma_etkilesim=etkilesim, **(model_ayar or {})).to(cihaz)
+    if baslangic:   # ince ayar: aynı katın önceki modelinin ağırlıklarından başla (Kademe 1b)
+        k0 = torch.load(KOK / "modeller" / baslangic / kurulum / f"{test_mac}.pt", map_location=cihaz, weights_only=True)
+        assert test_mac in k0["kat"]["test"]
+        model.load_state_dict(k0["durum"])
     model, gunluk, en_iyi_ep = egit(model, yiginlar["egitim"], yiginlar["dogrulama"], ayar,
                                     gunluk_yolu=hedef_klasor / f"{test_mac}_gunluk.csv")
     s_dog = {}
@@ -161,7 +165,12 @@ def main():
     p.add_argument("--ortak", action="store_true",
                    help="ortak üretim: savunma + top dışı hücum (plan 2026-12-10-tepki-veren-hucum.md; yalnız A; "
                         "Transformer'da çıkış 'puruzsuz')")
+    p.add_argument("--uret-oranlar", default=None, help="ortak üretim maske oranları, virgülle 4 sayı (varsayılan 0.3,0.3,0.2,0.2)")
+    p.add_argument("--ivme-ceza", type=float, default=0.0, help="difüzyon ortak: eşik üstü ivme menteşe kaybı ağırlığı λ (plan kademe1b Adım 2)")
+    p.add_argument("--baslangic", default=None, help="outputs/modeller altındaki klasör (<klasör>/<kurulum>/<kat>.pt) ağırlıklarından ince ayar")
     a = p.parse_args()
+    if a.ivme_ceza and not (a.ortak and a.difuzyon):
+        raise SystemExit("--ivme-ceza yalnız --ortak --difuzyon ile")
     if a.ortak and (a.kurulum != "A" or a.etkilesimsiz or a.cvae):
         raise SystemExit("--ortak yalnız --kurulum A ile, etkileşimsiz/CVAE olmadan")
     if a.ortak and not a.difuzyon:
@@ -194,6 +203,11 @@ def main():
             raise SystemExit("--difuzyon zaten B-spline uzayında; --bicim verme")
         sinif = HayaletDifuzyon
         model_ayar.update(tahmin=a.tahmin, T=a.T, K=a.K)
+        if a.ivme_ceza:
+            from tepki_degerlendir import esik_hucum   # eşik E3 ile aynı kaynaktan (gerçek hücum p99,9)
+            model_ayar.update(ivme_ceza=a.ivme_ceza, ivme_esik=float(esik_hucum()[1]))
+    if a.uret_oranlar:
+        model_ayar["uret_oranlar"] = tuple(float(x) for x in a.uret_oranlar.split(","))
     bitmis = set()
     if a.devam and a.cikti.exists():
         with open(a.cikti, encoding="utf-8") as f:
@@ -218,7 +232,7 @@ def main():
             if a.difuzyon:
                 ayar.secim_S = a.secim_S
             yeni.append(calistir(kat, kurulum, ayar, cihaz, not a.etkilesimsiz, model_adi, klasor_adi,
-                                 model_ayar, a.etiket, sinif))
+                                 model_ayar, a.etiket, sinif, a.baslangic))
             sonuclari_yaz(yeni, a.cikti)   # her kattan sonra yaz: yarıda kesilirse kayıp olmasın
     print(f"CSV: {a.cikti}")
 

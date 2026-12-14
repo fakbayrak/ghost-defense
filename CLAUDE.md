@@ -172,7 +172,10 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   +0,03 (`r1_E1_transformer_s16.csv`). Karar (2026-12-12): r1_df yeniden eğitilmez (kural yalnız Transformer'a; raporda not). **E2–E5** (`scripts/tepki_degerlendir.py`
   → `outputs/sonuclar/tepki_*`, `hayalet_harita.py --ortak`): **Kademe 1 KALDI** (E1 genişlik W1 +0,35 m > 0,25; E3 ivme %20,1 > 20,
   saha dışı %1,54 > 0,5) → hayalet için d3_v kalır. E2 geçti (savunmayı kullanıyor 7/7), çarpışma geçti, E4 boşluk testi kısmi
-  (boşluğa yaklaşmıyor), AS1 karşılığı kısmi (derinlik 6/7, genişlik 3/7). Difüzyon pencere uçlarında hız sıçraması (deney notları). Bu iş için
+  (boşluğa yaklaşmıyor), AS1 karşılığı kısmi (derinlik 6/7, genişlik 3/7). **Kademe 1b** (2026-12-14, plan `docs/plans/2026-12-12-kademe1b-iyilestirme.md`,
+  sonradan iyileştirme, ayrı raporlanır): çıkarımda saha izdüşümü (`saha_izdusum`) + ince ayar `r1b_df_l0.04` (yalnız savunma maskesi %50,
+  ivme cezası λ 0,04) → test `tepki1b_*`: E2 + E3 geçti (ivme %14,9, saha dışı 0), E1 derinlik W1 +0,43 kaldı (genişlik +0,16 geçti),
+  E4/AS1 kısmi → hücum üretiminde r1b kullanılabilir, hayalet savunma d3_v. Daha çok DDIM adımı ivmeyi kötüleştiriyor (S10 %27,6). Difüzyon pencere uçlarında hız sıçraması (deney notları). Bu iş için
   laptop RTX 5070 L4'ten ~3× hızlı (epoch süresi); 3D görünüm GPU boşken ~144 fps (Chrome için Windows grafik ayarı "yüksek performans"). IDSSE DFL olay damgaları temastan ±1 s gürültülü
   (veri notları) → olayla kare düzeyi iş senkronizasyon ister.
 - Bitti (2026-12-11): **Oyuncu gözü 3D v1** (`web3d/`, `scripts/sahne3d_aktar.py`; plan `2026-12-10-oyuncu-gozu-3d-v1.md`):

@@ -8,6 +8,9 @@ Kullanım:
     .venv/Scripts/python scripts/tepki_degerlendir.py --kat J03WMX       # tek kat (duman testi), tepki_kat.csv'ye ekler
     .venv/Scripts/python scripts/tepki_degerlendir.py --devam            # eksik katları koş + özet
     .venv/Scripts/python scripts/tepki_degerlendir.py --ozet             # yalnız CSV'den tablolar, hükümler, şekil
+Kademe 1b (plan docs/plans/2026-12-12-kademe1b-iyilestirme.md): eğitimsiz çıkarım düzeltmesi (saha izdüşümü, DDIM adımı S):
+    .venv/Scripts/python scripts/tepki_degerlendir.py --dogrulama            # aday seçimi, YALNIZ doğrulama maçları → tepki1b_dogrulama.csv
+    .venv/Scripts/python scripts/tepki_degerlendir.py --izdusum --S 5 --onek tepki1b   # seçilen yapılandırmayla test (bir kez), tepki1b_*
 Çıktılar (outputs/sonuclar/): tepki_kat.csv (kat × model ham ölçütler), tepki_E1..E4.csv (kat satırları + ORT),
 tepki_hukum.csv, tepki_ozet.png; E4 pencere düzeyi Δ'lar outputs/tepki/E4_<kat>.npz.
 """
@@ -39,7 +42,8 @@ GERCEK, ROL, SABIT = "Gerçek", "Topa göre rol ort. (hücum)", "Sabit hız (hü
 MODELLER = {DF: (HayaletDifuzyon, "ayar/r1_df/t0/A/{kat}.pt"), TR: (HayaletTransformer, "ayar/r1_tr_s16/t0/A/{kat}.pt"),
             REF: (HayaletDifuzyon, "ayar/r1_ref/t0/A/{kat}.pt")}
 KAYDIRMA_M, ESIK_X = 8.0, SAHA_X / 2   # E4: yana kaydırma, "top rakip yarısında"
-CSV = KOK / "sonuclar" / "tepki_kat.csv"
+ONEK = "tepki"             # çıktı öneki (Kademe 1b: tepki1b); `main` --onek ile değiştirir
+AYAR = {"izdusum": False, "S": None}   # difüzyon/Transformer'a uygulanan çıkarım düzeltmesi (REF'e asla uygulanmaz)
 HUKUM_NOTLARI = [
     "E1 W1: hüküm 7 kat ortalamasıyla (r1_df W1 ≤ r1_ref W1 + 0,25 m, genişlik ve derinlik ayrı); ortADE kısmı r1_E1.csv (yerel).",
     "E2: hücum ortADE son 3 s'de, yalnız top dışı hücum maskesi; 'savunmayı kullanma' farkı = (savunma+hücum) − (yalnız hücum); "
@@ -152,6 +156,10 @@ def e4_delta(model, y, b: dict) -> tuple:
 def yukle_model(ad, km, cihaz):
     sinif, yol = MODELLER[ad]
     model, k = yukle(KOK / "modeller" / yol.format(kat=km), sinif, cihaz)
+    if ad != REF:
+        model.saha_izdusum = AYAR["izdusum"]
+        if AYAR["S"] and ad == DF:
+            model.S = AYAR["S"]
     return model.eval(), Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"])), k
 
 
@@ -222,13 +230,118 @@ def kat_satirlari(kat, cihaz, esik) -> list:
                          "e4_dT_ort": float(dt.mean()), "e4_dK_ort": float(dk.mean()), "e4_atlanan_hat": b["n_yetersiz_hat"],
                          "e4_atlanan_saha": b["n_saha_disi"], "e4_rakip": b["n_rakip"]}
     (KOK / "tepki").mkdir(exist_ok=True)
-    np.savez(KOK / "tepki" / f"E4_{km}.npz", **npz)
+    np.savez(e4_yol(km), **npz)
     print(f"{km}: tamam ({time.time() - t0:.0f} s)", flush=True)
     return list(satirlar.values())
 
 
+# ---------------------------------------------------------------- Kademe 1b: doğrulama ile aday seçimi
+# Plan: önce izdüşüm + S 5; ivme kuralı tutmazsa S 10, sonra S 20. Seçim kuralı sonuçlardan önce sabit (7 kat ort., doğrulama maçları).
+ADAYLAR = [("izdusum_S5", True, 5), ("izdusum_S10", True, 10), ("izdusum_S20", True, 20)]
+KURAL = {"ivme_asim": 0.18, "saha_disi": 0.004, "ortADE_fark": 0.05}
+
+
+def dogrulama_kat(ad, kat, cihaz, esik) -> dict:
+    """Katın KENDİ doğrulama maçında: yalnız-savunma ölçütleri (E1 karşılığı) ve difüzyon için E3 (üretilen hücum)."""
+    km = kat["test"][0]
+    model, sab, k = yukle_model(ad, km, cihaz)
+    assert km in k["kat"]["test"] and kat["dogrulama"][0] not in kat["test"] + kat["egitim"]
+    y = cihaza(PencereVeriSeti(kat["dogrulama"], kurulum="A", adim=10, sablon=sab).yigin(), cihaz)
+    sav_mask = y["mask"][..., N_TAKIM:TOP]
+    gercek_sav = gc.dagilimlar(y["hedef"][:, SON:], sav_mask[:, SON:])
+    torch.manual_seed(0)
+    t = tahmin_et(model, y).float()[:, :, SON:]
+    dg = gc.dagilimlar(t, sav_mask[:, SON:])
+    o = {"kat": km, "pencere": len(y["top"]), "e1_ortADE": float(metrikler.ort_ade(t, y["hedef"][:, SON:], sav_mask[:, SON:])),
+         "e1_genislik_W1": gc.w1(dg["genislik"], gercek_sav["genislik"]), "e1_derinlik_W1": gc.w1(dg["derinlik"], gercek_sav["derinlik"])}
+    del t
+    if ad == DF:
+        mk = y["mask"][..., :N_TAKIM] & ~y["top_sahibi"][:, None]
+        gercek_h = gc.dagilimlar(y["hucum"][:, SON:], mk[:, SON:])
+        u = ortak_uret(y)
+        o |= {f"e3_{a}": v for a, v in e3_olc(uret_tahmin(model, y, u), y, u, esik, gercek_h).items()}
+    return o
+
+
+def dogrulama(cihaz, esik):
+    """Adayları sırayla 7 katın doğrulama maçlarında ölç; kuralı sağlayan ilk (en küçük S) seçilir, yoksa durur."""
+    global AYAR
+    katlar = mac_disari_katlar(MACLAR)
+    satirlar, secilen = [], None
+
+    def olc(ad_aday, ad, izdusum, S):
+        global AYAR
+        AYAR = {"izdusum": izdusum, "S": S}
+        t0 = time.time()
+        rs = [{"aday": ad_aday, **dogrulama_kat(ad, kat, cihaz, esik)} for kat in katlar]
+        ort = {"aday": ad_aday, "kat": "ORT", **{a: float(np.mean([r[a] for r in rs])) for a in rs[0] if a not in ("aday", "kat")}}
+        print(f"{ad_aday}: {time.time() - t0:.0f} s | " + " ".join(f"{a}={v:.4f}" for a, v in ort.items() if a not in ("aday", "kat", "pencere")), flush=True)
+        satirlar.extend(rs + [ort])
+        return rs, ort
+
+    _, ref = olc("referans_r1_ref", REF, False, None)
+    taban_rs, taban = olc("taban_r1_df_izdusumsuz_S5", DF, False, 5)
+    for ad_aday, izd, S in ADAYLAR:
+        rs, ort = olc(ad_aday, DF, izd, S)
+        for r, b in zip(rs, taban_rs):
+            r["ortADE_fark"] = r["e1_ortADE"] - b["e1_ortADE"]
+        ort["ortADE_fark"] = ort["e1_ortADE"] - taban["e1_ortADE"]
+        kat_say = {"aday": ad_aday, "kat": "KAT_SAYISI(kural sağlayan)",
+                   "e3_ivme_asim": sum(r["e3_ivme_asim"] <= KURAL["ivme_asim"] for r in rs),
+                   "e3_saha_disi": sum(r["e3_saha_disi"] <= KURAL["saha_disi"] for r in rs),
+                   "ortADE_fark": sum(r["ortADE_fark"] <= KURAL["ortADE_fark"] for r in rs)}
+        satirlar.append(kat_say)
+        gecti = (ort["e3_ivme_asim"] <= KURAL["ivme_asim"] and ort["e3_saha_disi"] <= KURAL["saha_disi"]
+                 and ort["ortADE_fark"] <= KURAL["ortADE_fark"])
+        print(f"  kural: ivme {ort['e3_ivme_asim']:.4f}≤0,18 saha dışı {ort['e3_saha_disi']:.5f}≤0,004 ortADE fark {ort['ortADE_fark']:+.3f}≤0,05 → "
+              f"{'SAĞLANDI' if gecti else 'sağlanmadı'}; kat sayıları {kat_say['e3_ivme_asim']}/{kat_say['e3_saha_disi']}/{kat_say['ortADE_fark']} (7)", flush=True)
+        yaz(satirlar, csv_yol("dogrulama"))
+        if gecti:
+            secilen = (ad_aday, izd, S)
+            break
+    print("SEÇİLEN:", secilen or "HİÇBİRİ SAĞLAMADI → test koşulmaz", flush=True)
+    print("referans ort.:", {a: round(v, 4) for a, v in ref.items() if a.startswith("e1")})
+
+
+def dogrulama_r1b(etiket, katlar, cihaz, esik, tam: bool):
+    """Kademe 1b Adım 2: r1b modeli, katın doğrulama maçı. tam=False (λ seçimi, tek kat): izdüşüm + S 5 → tepki1b_r1b_lambda_<etiket>.csv;
+    tam=True: izdüşüm + S 5, sonra S 10 (kural sağlayan ilk) → tepki1b_r1b_dogrulama.csv. ortADE farkı Adım 1'in ölçtüğü
+    r1_df izdüşümsüz S5 taban satırlarına göre (tepki1b_dogrulama.csv)."""
+    global AYAR
+    taban = {r["kat"]: float(r["e1_ortADE"]) for r in oku(csv_yol("dogrulama")) if r["aday"] == "taban_r1_df_izdusumsuz_S5" and r["kat"] != "ORT"}
+    ad_csv = "r1b_dogrulama" if tam else f"r1b_lambda_{etiket}"
+    satirlar = []
+    for ad_aday, S in [("izdusum_S5", 5)] + ([("izdusum_S10", 10)] if tam else []):
+        AYAR = {"izdusum": True, "S": S}
+        t0 = time.time()
+        rs = [{"aday": ad_aday, "etiket": etiket, **dogrulama_kat(DF, kat, cihaz, esik)} for kat in katlar]
+        for r in rs:
+            r["ortADE_fark"] = r["e1_ortADE"] - taban[r["kat"]]
+        ort = {"aday": ad_aday, "etiket": etiket, "kat": "ORT", **{a: float(np.mean([r[a] for r in rs])) for a in rs[0] if a not in ("aday", "etiket", "kat")}}
+        kat_say = {"aday": ad_aday, "etiket": etiket, "kat": "KAT_SAYISI(kural sağlayan)",
+                   "e3_ivme_asim": sum(r["e3_ivme_asim"] <= KURAL["ivme_asim"] for r in rs),
+                   "e3_saha_disi": sum(r["e3_saha_disi"] <= KURAL["saha_disi"] for r in rs),
+                   "ortADE_fark": sum(r["ortADE_fark"] <= KURAL["ortADE_fark"] for r in rs)}
+        satirlar += rs + [ort, kat_say]
+        gecti = (ort["e3_ivme_asim"] <= KURAL["ivme_asim"] and ort["e3_saha_disi"] <= KURAL["saha_disi"] and ort["ortADE_fark"] <= KURAL["ortADE_fark"])
+        print(f"{etiket} {ad_aday}: {time.time() - t0:.0f} s | " + " ".join(f"{a}={v:.4f}" for a, v in ort.items() if a not in ("aday", "etiket", "kat", "pencere"))
+              + f" | kural {'SAĞLANDI' if gecti else 'sağlanmadı'}; kat sayıları {kat_say['e3_ivme_asim']}/{kat_say['e3_saha_disi']}/{kat_say['ortADE_fark']} ({len(rs)})", flush=True)
+        yaz(satirlar, csv_yol(ad_csv))
+        if gecti:
+            break
+
+
 # ---------------------------------------------------------------- CSV ve özet
-def oku(yol=CSV) -> list:
+def csv_yol(ad="kat") -> Path:
+    return KOK / "sonuclar" / f"{ONEK}_{ad}.csv"
+
+
+def e4_yol(km) -> Path:
+    return KOK / "tepki" / f"E4_{km}.npz" if ONEK == "tepki" else KOK / "tepki" / f"E4_{ONEK}_{km}.npz"
+
+
+def oku(yol=None) -> list:
+    yol = yol or csv_yol()
     if not Path(yol).exists():
         return []
     with open(yol, encoding="utf-8") as f:
@@ -245,7 +358,7 @@ def yaz(rs, yol, alanlar=None):
 
 def kaydet_kat(yeni):
     anahtar = {(r["kat"], r["model"]) for r in yeni}
-    yaz([r for r in oku() if (r["kat"], r["model"]) not in anahtar] + yeni, CSV)
+    yaz([r for r in oku() if (r["kat"], r["model"]) not in anahtar] + yeni, csv_yol())
 
 
 def sayi(rs, model, alan) -> dict:
@@ -257,7 +370,7 @@ def tablo_yaz(ad, kolonlar: dict, katlar, ozet_satirlari: dict):
     satirlar = [{"kat": k, **{c: v.get(k, "") for c, v in kolonlar.items()}} for k in katlar]
     satirlar.append({"kat": "ORT", **{c: float(np.mean([v[k] for k in katlar if k in v])) for c, v in kolonlar.items()}})
     satirlar += [{"kat": a, **d} for a, d in ozet_satirlari.items()]
-    yaz(satirlar, KOK / "sonuclar" / f"tepki_{ad}.csv", ["kat", *kolonlar])
+    yaz(satirlar, csv_yol(ad), ["kat", *kolonlar])
 
 
 def say(a: dict, b: dict, katlar, kosul) -> int:
@@ -279,10 +392,14 @@ def ozet():
         print(f"{olcut} | {alt} | {deger} | eşik {esik} | {sayim} | {'GEÇTİ' if gecti else 'KALDI'}")
 
     # E1
-    e1 = {r["kat"]: r for r in oku(KOK / "sonuclar" / "r1_E1.csv") if r["cihaz"] == "yerel"}
-    ortfark = {k: float(e1[k]["fark"]) for k in katlar if k in e1}
-    cols = {"ortADE_df": {k: float(e1[k]["r1_df"]) for k in ortfark}, "ortADE_ref": {k: float(e1[k]["ref"]) for k in ortfark},
-            "ortADE_fark": ortfark, "ortADE_df_bu_betik": S(DF, "e1_ortADE"), "ortADE_ref_bu_betik": S(REF, "e1_ortADE")}
+    if ONEK == "tepki":
+        e1 = {r["kat"]: r for r in oku(KOK / "sonuclar" / "r1_E1.csv") if r["cihaz"] == "yerel"}
+        ortfark = {k: float(e1[k]["fark"]) for k in katlar if k in e1}
+        cols = {"ortADE_df": {k: float(e1[k]["r1_df"]) for k in ortfark}, "ortADE_ref": {k: float(e1[k]["ref"]) for k in ortfark}}
+    else:   # Kademe 1b: r1_E1.csv izdüşümsüz Kademe 1'in; ortADE farkı bu betiğin ölçümünden
+        ortfark = {k: S(DF, "e1_ortADE")[k] - S(REF, "e1_ortADE")[k] for k in katlar}
+        cols = {}
+    cols |= {"ortADE_fark": ortfark, "ortADE_df_bu_betik": S(DF, "e1_ortADE"), "ortADE_ref_bu_betik": S(REF, "e1_ortADE")}
     for a in ("genislik", "derinlik"):
         cols[f"{a}_W1_df"], cols[f"{a}_W1_ref"] = S(DF, f"e1_{a}_W1"), S(REF, f"e1_{a}_W1")
         cols[f"{a}_W1_fark"] = {k: cols[f"{a}_W1_df"][k] - cols[f"{a}_W1_ref"][k] for k in katlar}
@@ -335,8 +452,8 @@ def ozet():
     for ad in (DF, TR):
         dt, dk = S(ad, "e4_dT_med"), S(ad, "e4_dK_med")
         cols = {"n_pencere": S(ad, "e4_n"), "dT_medyan": dt, "dK_medyan": dk, "dT_ort": S(ad, "e4_dT_ort"), "dK_ort": S(ad, "e4_dK_ort")}
-        tum_t = np.concatenate([np.load(KOK / "tepki" / f"E4_{k}.npz")[f"{ad}_test"] for k in katlar])
-        tum_k = np.concatenate([np.load(KOK / "tepki" / f"E4_{k}.npz")[f"{ad}_kontrol"] for k in katlar])
+        tum_t = np.concatenate([np.load(e4_yol(k))[f"{ad}_test"] for k in katlar])
+        tum_k = np.concatenate([np.load(e4_yol(k))[f"{ad}_kontrol"] for k in katlar])
         neg, ust = sum(v < 0 for v in dt.values()), say(dt, dk, katlar, lambda a, b: a < b)
         tablo_yaz(f"E4_{'df' if ad == DF else 'tr'}", cols, katlar,
                   {"tüm pencere medyanı": {"dT_medyan": float(np.median(tum_t)), "dK_medyan": float(np.median(tum_k))},
@@ -350,7 +467,7 @@ def ozet():
         if ad == DF:
             kismi = "destekleniyor" if ok else "kısmi" if (med <= -0.5 or neg >= 5 or ust >= 5) else "desteklenmiyor"
             print(f"  E4 hükmü (difüzyon): {kismi}")
-    yaz(hukum, KOK / "sonuclar" / "tepki_hukum.csv")
+    yaz(hukum, csv_yol("hukum"))
     kademe = all(x["hukum"] == "geçti" for x in hukum if x["olcut"] in ("E1", "E2", "E3"))
     print(f"\nKADEME 1 (E1 + E2 + E3): {'ortak üretim çalışıyor' if kademe else 'ölçütlerden biri kaldı'}")
     sekil(rs, katlar)
@@ -392,8 +509,8 @@ def sekil(rs, katlar):
     for a in ax.ravel():
         a.tick_params(axis="x", labelrotation=45)
     fig.tight_layout()
-    fig.savefig(KOK / "sonuclar" / "tepki_ozet.png", dpi=130)
-    print("Şekil:", KOK / "sonuclar" / "tepki_ozet.png")
+    fig.savefig(KOK / "sonuclar" / f"{ONEK}_ozet.png", dpi=130)
+    print("Şekil:", KOK / "sonuclar" / f"{ONEK}_ozet.png")
 
 
 def main():
@@ -401,7 +518,21 @@ def main():
     p.add_argument("--kat", default="hepsi", help="test maçı kimliği (virgülle çoklu) veya 'hepsi'")
     p.add_argument("--devam", action="store_true", help="CSV'de olan katları atla")
     p.add_argument("--ozet", action="store_true", help="yalnız özet (hesaplama yok)")
+    p.add_argument("--dogrulama", action="store_true", help="Kademe 1b: doğrulama maçlarında aday seçimi (test yok)")
+    p.add_argument("--izdusum", action="store_true", help="Kademe 1b: saha izdüşümü (difüzyon + Transformer); --onek tepki1b gerekir")
+    p.add_argument("--S", type=int, default=None, help="Kademe 1b: DDIM adımı (yalnız difüzyon)")
+    p.add_argument("--r1b", default=None, help="Kademe 1b Adım 2: ince ayarlı difüzyon etiketi (ayar/<etiket>/t0/A/<kat>.pt); "
+                   "--dogrulama ile birlikte: aday seçimi (--kat ile tek kat = λ seçimi), tek başına: test için difüzyon modeli")
+    p.add_argument("--onek", default="tepki", help="çıktı öneki (Kademe 1 dosyaları için 'tepki' dokunulmaz)")
     a = p.parse_args()
+    global ONEK
+    ONEK = "tepki1b" if a.dogrulama else a.onek
+    AYAR.update(izdusum=a.izdusum, S=a.S)
+    if a.r1b:
+        MODELLER[DF] = (HayaletDifuzyon, f"ayar/{a.r1b}/t0/A/{{kat}}.pt")
+        ONEK = "tepki1b"
+    if (a.izdusum or a.S) and ONEK == "tepki":
+        raise SystemExit("--izdusum/--S için --onek tepki1b verin (Kademe 1 çıktıları değişmez)")
     if a.ozet:
         return ozet()
     cihaz = "cuda" if torch.cuda.is_available() else "cpu"
@@ -409,6 +540,10 @@ def main():
     katlar = [k for k in mac_disari_katlar(MACLAR) if a.kat == "hepsi" or k["test"][0] in secili]
     bitmis = {r["kat"] for r in oku()} if a.devam else set()
     esik = esik_hucum()
+    if a.dogrulama and a.r1b:
+        return dogrulama_r1b(a.r1b, katlar, cihaz, esik, a.kat == "hepsi")
+    if a.dogrulama:
+        return dogrulama(cihaz, esik)
     print(f"Cihaz {cihaz} | {len(katlar)} kat | gerçek hücum p99,9: hız {esik[0]:.2f} m/s, ivme {esik[1]:.2f} m/s²", flush=True)
     for kat in katlar:
         if kat["test"][0] in bitmis:

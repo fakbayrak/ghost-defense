@@ -264,6 +264,17 @@ def r1s_ayarlari():
     return {R1S_TR: {**a3, "ortak": True, **R1S_SABIR}, R1S_REF: {**a3, **R1S_SABIR}}
 
 
+# r1b (Kademe 1b Adım 2, plan 2026-12-12-kademe1b-iyilestirme.md): r1_df'ten ince ayar; yalnız savunma %50 maskesi + ivme cezası λ
+LAM = None   # main --lam ile doldurur
+R1B_ORANLAR = "0.5,0.214,0.143,0.143"
+
+
+def r1b_ayari(rs, lam: float) -> tuple:
+    d = {**r1_ayarlari(rs)[R1_DF], "epoch": 30, "sabir": 8, "en-az-epoch": 10,
+         "uret-oranlar": R1B_ORANLAR, "ivme-ceza": lam, "baslangic": f"ayar/{R1_DF}/t0"}
+    return f"r1b_df_l{lam:g}", d
+
+
 def r1_ayarlari(rs):
     """{etiket: değişiklik}: ortak difüzyon (d1 kazananı, DIF_EPOCH) ve ortak Transformer (a3 puruzsuz, lr 1e-4)."""
     return {R1_DF: {**dif_d3(rs)[1], "ortak": True}, R1_TR: {**dict(BICIMLER)["a3_puruzsuz"], "ortak": True}}
@@ -426,6 +437,10 @@ def isler(asama: str, rs, katlar, epoch) -> list:
             ayarlar[R1_REF] = dif_d3(rs)[1]
         print(f"Ortak üretim r1: {ayarlar}")
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in ayarlar.items() for k in katlar]
+    elif asama == "r1b":
+        e, d = r1b_ayari(rs, LAM)
+        print(f"Kademe 1b ince ayar: {e} {d}")
+        j = [transformer_isi(e, d, "A", 0, k, epoch) for k in katlar]
     elif asama == "r1s":
         j = [transformer_isi(e, d, "A", 0, k, epoch) for e, d in r1s_ayarlari().items() for k in katlar]
     elif asama == "c3":
@@ -601,15 +616,20 @@ def ozet(rs):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1", "r1y", "r1s"])
+    p.add_argument("--asama", choices=["1", "2", "3", "t2", "t3", "b", "b3", "l", "c1", "c3", "e", "p", "o", "t4", "d1", "d3", "d3b", "r1", "r1y", "r1s", "r1b"])
     p.add_argument("--paralel", type=int, default=1, help="aynı anda koşan süreç sayısı")
     p.add_argument("--kat", default="hepsi", help="yalnız bu test maçlarının katları, virgülle (duman testi / cihazlara bölme)")
     p.add_argument("--sinir", type=int, default=None, help="en çok bu kadar iş koş (duman testi / süre ölçümü)")
     p.add_argument("--epoch", type=int, default=None, help="epoch sınırını ez (yalnız duman testi)")
+    p.add_argument("--lam", type=float, default=None, help="r1b: ivme cezası ağırlığı λ")
     p.add_argument("--liste", action="store_true", help="işleri listele, koşma")
     p.add_argument("--ozet", action="store_true")
     a = p.parse_args()
     CIKTI.mkdir(parents=True, exist_ok=True)
+    global LAM
+    LAM = a.lam
+    if a.asama == "r1b" and not a.lam:
+        raise SystemExit("--asama r1b için --lam gerekli")
     if a.ozet:
         return ozet(satirlar())
     if not a.asama:

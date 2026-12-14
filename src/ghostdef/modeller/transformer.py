@@ -58,13 +58,24 @@ def spline_izdusum(L: int, k: int = TABAN_K) -> torch.Tensor:
     return torch.from_numpy(B @ Bp).float()
 
 
-def uret_ornekle(top_sahibi: torch.Tensor) -> torch.Tensor:
+def saha_kirp(y, P=None, n: int = 3):
+    """y [B,L,N,2] normalize → saha sınırına [0,1] kırp; P [L,L] (B-spline izdüşümü) verilirse geri izdüşür (n kez). İzdüşüm
+    sınırda hafif (mm–cm) taşabilir → son adım kırpma (sapma: çıktı sınırda mm ölçeğinde spline dışı olabilir)."""
+    for _ in range(0 if P is None else n):
+        y = torch.einsum("ts,bsnc->btnc", P, y.clamp(0.0, 1.0))
+    return y.clamp(0.0, 1.0)
+
+
+URET_ORANLAR = (0.3, 0.3, 0.2, 0.2)   # yalnız savunma · savunma + tüm hücum · yalnız hücum · savunma + rastgele hücum alt kümesi
+
+
+def uret_ornekle(top_sahibi: torch.Tensor, oranlar=URET_ORANLAR) -> torch.Tensor:
     """Ortak üretim eğitim maskesi [B,22] bool (global RNG → `torch.manual_seed` ile tekrarlanır).
-    Örnek başına: yalnız savunma %30 · savunma + tüm top dışı hücum %30 · yalnız top dışı hücum %20 ·
+    Örnek başına (varsayılan oranlar): yalnız savunma %30 · savunma + tüm top dışı hücum %30 · yalnız top dışı hücum %20 ·
     savunma + top dışı hücumun rastgele alt kümesi (p 0,5) %20. Topa sahip hücumcular asla üretilmez."""
     B = top_sahibi.shape[0]
     dev = top_sahibi.device
-    tur = torch.searchsorted(torch.tensor([0.3, 0.6, 0.8], device=dev), torch.rand(B, device=dev), right=True)[:, None]
+    tur = torch.searchsorted(torch.tensor(np.cumsum(oranlar)[:3].tolist(), device=dev), torch.rand(B, device=dev), right=True)[:, None]
     aday = ~top_sahibi
     hucum = aday & ((tur == 1) | (tur == 2) | ((tur == 3) & (torch.rand(B, N_TAKIM, device=dev) < 0.5)))
     return torch.cat([hucum, (tur != 2).expand(B, N_TAKIM)], 1)
@@ -139,7 +150,7 @@ class Katman(nn.Module):
 class HayaletTransformer(nn.Module):
     def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
                  dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, bicim: str = "konum",
-                 ortak: bool = False):
+                 ortak: bool = False, saha_izdusum: bool = False, uret_oranlar: tuple | None = None):
         super().__init__()
         if kurulum not in ("A", "B"):
             raise ValueError(f"kurulum 'A' veya 'B' olmalı, {kurulum!r} verildi")
@@ -155,6 +166,14 @@ class HayaletTransformer(nn.Module):
         self.bicim = bicim
         if ortak and (kurulum != "A" or not savunma_etkilesim or bicim == "adim"):
             raise ValueError("ortak üretim yalnız A kurulumunda, savunma etkileşimiyle ve 'konum'/'puruzsuz' çıkışla")
+        if saha_izdusum and kurulum != "A":
+            raise ValueError("saha izdüşümü yalnız A kurulumunda")
+        self.saha_izdusum = saha_izdusum
+        if saha_izdusum:   # eski kayıtlar bu anahtarsız yüklenir
+            self.ayar["saha_izdusum"] = True
+        self.uret_oranlar = tuple(uret_oranlar) if uret_oranlar else URET_ORANLAR
+        if uret_oranlar:   # eski kayıtlar bu anahtarsız yüklenir
+            self.ayar["uret_oranlar"] = list(uret_oranlar)
         self.ortak = ortak
         if ortak:   # eski kayıtlar bu anahtarsız yüklenir
             self.ayar["ortak"] = True
@@ -213,7 +232,7 @@ class HayaletTransformer(nn.Module):
         if "uret" in yigin:
             return yigin["uret"], True
         if self.training:
-            yigin["uret"] = uret_ornekle(yigin["top_sahibi"])
+            yigin["uret"] = uret_ornekle(yigin["top_sahibi"], self.uret_oranlar)
             return yigin["uret"], True
         u = torch.zeros(len(yigin["top"]), TOP, dtype=torch.bool, device=yigin["top"].device)
         u[:, N_TAKIM:] = True
@@ -235,6 +254,8 @@ class HayaletTransformer(nn.Module):
             if self.bicim == "puruzsuz":
                 P = self.izdusum if L == len(self.izdusum) else spline_izdusum(L).to(y.device)
                 y = torch.einsum("ts,bsnc->btnc", P, y)
+            if self.saha_izdusum:   # yalnız çıktıya bir kez; verilen ajanlar birlestir'de gerçek değerine döner
+                y = saha_kirp(y, P if self.bicim == "puruzsuz" else None)
         return self.birlestir(yigin, denormalize(y), uret, tam)
 
     def forward(self, yigin, ek=None) -> torch.Tensor:
@@ -251,6 +272,8 @@ class HayaletTransformer(nn.Module):
             if self.bicim == "puruzsuz":
                 P = self.izdusum if L == len(self.izdusum) else spline_izdusum(L).to(y.device)
                 y = torch.einsum("ts,bsnc->btnc", P, y)
+            if self.saha_izdusum:
+                y = saha_kirp(y, P if self.bicim == "puruzsuz" else None)
         if self.kurulum == "A":
             return denormalize(y)[:, None]
         g = yigin["savunma_gecmis"]

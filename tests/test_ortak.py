@@ -2,6 +2,7 @@
 import pytest
 import torch
 
+from ghostdef.data.ortak_format import TOP
 from ghostdef.egitim import EgitimAyari, egit, kayip
 from ghostdef.modeller.difuzyon import HayaletDifuzyon
 from ghostdef.modeller.transformer import HayaletTransformer, uret_ornekle
@@ -187,3 +188,67 @@ def test_karma_dogrulama_metrigi_sekli_ve_secim(sinif):
     ayar = EgitimAyari(lr=1e-2, batch=16, epoch=1, sabir=1, isinma=1, metrik_bas=20)
     _, gunluk, _ = egit(model(sinif, dropout=0.0), yigin(32, 1), {k: v for k, v in y.items() if k != "uret"}, ayar)
     assert torch.isfinite(torch.tensor(gunluk[0]["dogrulama_ADE"]))
+
+
+@pytest.mark.parametrize("sinif", SINIFLAR)
+def test_saha_izdusum(sinif):
+    from ghostdef.gercekcilik import saha_disi_orani
+    y = yigin()
+    y["uret"] = torch.cat([~y["top_sahibi"], torch.ones(8, 11, dtype=torch.bool)], 1)
+
+    def calistir(m):
+        torch.nn.init.normal_(m.cikis.weight, std=0.5)   # sahadan taşan çıktı
+        torch.manual_seed(3)
+        return m.eval()(y).float()
+    kapali = calistir(model(sinif))
+    m = model(sinif, saha_izdusum=True)
+    assert m.ayar["saha_izdusum"] and "saha_izdusum" not in model(sinif).ayar   # eski kayıtlar etkilenmez
+    acik = calistir(m)
+    gercek = torch.cat([y["hucum"], y["hedef"]], 2)[:, None]
+    for t in (kapali, acik):   # verilen ajanlar (üretilmeyen top sahipleri) her iki durumda gerçek yörüngesinde
+        v = ~y["uret"]
+        assert v.any() and torch.equal(t[:, 0].transpose(1, 2)[v], gercek[:, 0].transpose(1, 2)[v])
+    mk = y["uret"][:, None].expand(-1, L, -1)
+    assert saha_disi_orani(kapali, mk) > 0.01     # sentetik model sahadan taşıyor
+    assert saha_disi_orani(acik, mk) < 1e-3
+    assert acik.shape == kapali.shape and torch.isfinite(acik).all()
+
+
+def test_uret_oranlari_varsayilan_eski_ve_ozel():
+    ts = torch.rand(20000, 11) < 0.2
+    torch.manual_seed(1)
+    tur = torch.searchsorted(torch.tensor([0.3, 0.6, 0.8]), torch.rand(20000), right=True)[:, None]   # eski kodun aynısı
+    hucum = ~ts & ((tur == 1) | (tur == 2) | ((tur == 3) & (torch.rand(20000, 11) < 0.5)))
+    eski = torch.cat([hucum, (tur != 2).expand(20000, 11)], 1)
+    torch.manual_seed(1)
+    assert torch.equal(uret_ornekle(ts), eski)
+    assert "uret_oranlar" not in HayaletTransformer("A", **KUCUK, ortak=True).ayar
+    torch.manual_seed(2)
+    u = uret_ornekle(ts, (0.5, 0.214, 0.143, 0.143))
+    assert (~u[:, :11].any(1)).float().mean() == pytest.approx(0.5, abs=0.02)   # yalnız savunma (hücum üretilmez) %50
+    assert u[:, 11:].all(1).float().mean() == pytest.approx(0.857, abs=0.02)    # savunma üretilmeyen yalnız-hücum türü %14,3
+
+
+def test_ivme_cezasi_varsayilan_kapali_ve_yalniz_uretilene_etki_eder():
+    d = model(HayaletDifuzyon)
+    assert not d.ivme_ceza and "ivme_ceza" not in d.ayar
+    d = model(HayaletDifuzyon, ivme_ceza=2.0, ivme_esik=9.0)
+    assert d.ayar["ivme_ceza"] == 2.0 and d.ayar["ivme_esik"] == 9.0
+    with pytest.raises(ValueError):
+        model(HayaletDifuzyon, ivme_ceza=1.0)   # eşik verilmeden olmaz
+    B = 2
+    mask = torch.ones(B, L, TOP, dtype=torch.bool)
+    uret = torch.zeros(B, TOP, dtype=torch.bool)
+    uret[:, 12] = True
+    x = torch.zeros(B, L, TOP, 2)
+    x[:, ::2, 3, 0] = 5.0       # verilen ajan 3 çok titrek (ivme 5·2/0,01 = 1000 m/s²) → cezaya girmemeli
+    assert d.ivme_asimi(x, uret, mask) == 0
+    x[:, ::2, 12, 0] = 0.5      # üretilen ajan 12 titrek: ivme 100 m/s²
+    ceza = d.ivme_asimi(x, uret, mask)
+    assert ceza > 0
+    assert d.ivme_asimi(x * 0.05, uret, mask) == 0   # eşik altı (ivme 5 < 9) → 0
+    assert d.ivme_asimi(x, uret, mask & False) == 0  # geçerli ajan yok
+    d.train()
+    y = yigin()
+    out = d(y)
+    assert d.ek_kayip.ndim == 0 and torch.isfinite(d.ek_kayip) and out.shape[3] == TOP
