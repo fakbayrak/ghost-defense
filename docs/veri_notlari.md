@@ -213,6 +213,31 @@ y yukarı (y = 68 − f(y)). Kareler olay takımı bakışında (hücum +x); mut
 koordinatlı 360 kareleri) ve `data/processed/statsbomb/kamera_alanlari.npz` (P2 kütüphanesi). Sonuçlar
 `docs/deney_notlari.md` → "PFF–StatsBomb 360".
 
+## Pas verisi (PFF olay + StatsBomb 360) — işlendi 2026-12-14
+
+Plan `docs/plans/2026-12-14-pas-modeli.md`. `ghostdef.data.pas`, `scripts/pas_veri.py` → `data/processed/pas/{pff,sb}.npz`
+(satır = pas, oyuncu dizileri [N,22,…]: yuva 0–10 pasörün takımı, 11–21 rakip; hücum +x, metre 105×68).
+- **PFF:** pas (PA) + orta (CR; sonuç `crossOutcomeType`, pasör `crosserPlayerId`). Şartname v2.5: B engellendi, C tamam,
+  D savunma kesmesi, O saha dışı, S duruş, I/G istemsiz şut/kendi kale; veride şartnamede olmayan 'U' (dışlandı).
+  Açık oyun = `gameEvents.setpieceType == "O"`. Ters dönemler (10506/10517 uzatma) dışarıda. **61 636 açık oyun pas
+  (%82,7 başarı; 1 615 orta, %20,6)**. Hedefi bulunamayan 418 (%0,68, çoğu orta) → `hedef_xy` NaN.
+- **Olay anlık görüntüsü = pas anı:** `eventTime` anındaki ham tracking karesiyle oyuncu/top farkı 0,000 m (3 maç × 150 pas);
+  `startTime` ile 1,2–1,8 m. Anlık görüntüde **hız yok** (jerseyNum, x, y, visibility, confidence, positionGroupType);
+  yumuşatılmamış konum, %39 ESTIMATED; pasör %86,6 VISIBLE. Pasör–top medyan 2,0 m (p99 29 m, ESTIMATED topta hatalı).
+- **SB 360:** açık oyun (Open play / Recovery / Interception), 360 karesi olan **54 307 pas (%83,4)**; yuva doluluğu ort.
+  15,2/22; hedef = `end_location` (başarısızda kesilme yeri → etiket sızıntısı); top z yok.
+- **Eşleme (2026-12-14, zaman tabanlı):** maç + dönem + takım, δ-düzeltmeli |dt| ≤ 0,5 s (δ dönem başına, medyan −0,49 s),
+  Macar maliyeti |dt|, mesafe eşiği yok; pasör PFF–SB farkı `eslesme_uzaklik` (medyan 2,7 m, p90 6,8 m, >10 m %5,5) →
+  **52 189 çift** (PFF %84,7, SB %96,1), etiket uyuşmazlığı %1,1. Eski kural (±1 s + pasör ≤6 m) 45 770 veriyordu; kaçan
+  çiftlerin zaman farkı medyan 0,06 s, etiket uyumu %96–98 → mesafe farkı PFF'nin ESTIMATED pasör konumundan.
+  **Seçim yanlılığı:** eşleşen/eşleşmeyen pasör VISIBLE %94,0/%44,2, başarı %84,0/%75,2 (eşleşmeyenlerin çoğu SB'de 360
+  karesi olmayan kadraj dışı paslar) → P2 yalnız eşleşenlerde, bu yanlılıkla birlikte raporlanır. Sorunlu yerler: uzatma
+  dönemleri, 10512 d1 ilk ~15 dk (yerel δ ≈1,8 s farklı; düzeltilmedi, ~220 pas). "Orta" tanımı kaynaklar arasında farklı
+  → çapraz kıyasta `ortada`'ya güvenme.
+- **PFF 'U' kodu:** şartnamede ve değişiklik günlüğünde yok; yalnız ortalarda (96, açık oyunda 83). Hepsinde
+  `incompletionReasonType` dolu ama alıcı/kesen/engelleyen yok; sonraki olay 54 aynı takım / 39 rakip, SB %70 "Complete"
+  → anlamı belirsiz, **dışlandı**.
+
 ## Açık kontroller
 - **Şablon kalecisi PFF'de kodla bulunmuyor:** `sablon.TW` yalnız DFL'nin "TW" kodu; PFF'de kod "GK" → her zaman
   yedek yol (kendi kalesine en yakın). PFF ön eğitim planında düzeltilmeli (6. hafta).

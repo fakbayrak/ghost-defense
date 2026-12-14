@@ -185,6 +185,11 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   (+LOD), Catmull-Rom ara değer, mevkiye göre 1–11 numara + Türkçe mevki adı, hayalet bağ şeridi/halka/etiket, yayın/oyuncu gözü/serbest
   kamera; hayalet pencere birleştirme Hann + pencere başına aynı gürültü (`hayalet_uret`, sıçrama max 73→13 m/s, p99 7,5). Adım 3
   (saha/stadyum) Antigravity'de. fps (eğitim yükü altında) yüksek 35 / düşük 51–56; GPU boşken ölçüm ve stadyum hafifletme sırada.
+- Sürüyor (2026-12-14): **Pas isabet modeli** (plan `docs/plans/2026-12-14-pas-modeli.md`; `ghostdef.data.pas`, `scripts/pas_veri.py` →
+  `data/processed/pas/{pff,sb}.npz`; `ghostdef.modeller.pas`, `scripts/pas_egit.py` → `outputs/sonuclar/pas_*.csv`, OOF `outputs/pas/`). Açık oyun:
+  PFF olay anlık görüntüsü (pas+orta, 61 218; anlık görüntü = pas anı, hız yok) + SB 360 (54 307); PFF–SB eşleme zaman tabanlı 52 189 çift;
+  PFF 'U' kodu dışlandı. Maç bazlı 8 kat (8 test / 8 iç doğrulama / 48 eğitim). OOF log-loss/AUC: PFF Transformer 0,299/0,885 ≈ HGB 0,304/0,881;
+  SB hedefli 0,224 sızıntılı (`end_location`) → SB için hedefsiz 0,314/0,868 raporlanır; sıcaklık ölçekleme ~etkisiz. Sırada: tohum testi, adım 4 (P2 görünürlük).
 - Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); onaylanan 11'i kayda ve tabloya eklendi (2026-12-11); kalanlar eklenmedi.
 
 ## Bekleyen işler
@@ -192,4 +197,4 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları (bitti). Planlı Colab işi yok. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
   L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
   Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
-- Sırada: pas modeli (11. hafta), C2ST (15. hafta). Ek hedef 1 Kademe 1 bitti (kaldı); Kademe 2 kararı bekliyor.
+- Sırada: pas modeli adım 4 (P2 görünürlük), C2ST (15. hafta). Ek hedef 1 Kademe 1 bitti (kaldı); Kademe 2 kararı bekliyor.

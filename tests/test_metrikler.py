@@ -1,4 +1,5 @@
 """Metriklerin elle hesaplanmış küçük örneklerle testi."""
+import numpy as np
 import pytest
 import torch
 
@@ -65,3 +66,41 @@ def test_k1_icin_min_metrikler_ade_ile_ayni():
     assert s["minSADE"] == pytest.approx(s["ADE"], rel=1e-5)
     assert s["minFDE"] == pytest.approx(s["FDE"], rel=1e-5)
     assert s["ortADE"] == pytest.approx(s["ADE"], rel=1e-5) and s["APD"] == 0.0
+
+
+# --- ikili olasılık metrikleri ---
+
+def _rastgele_pas(n=500, seed=0):
+    rng = np.random.default_rng(seed)
+    p = np.round(rng.uniform(0, 1, n), 1)           # yuvarlama → çok sayıda eşit tahmin
+    y = (rng.uniform(size=n) < p).astype(int)
+    return p, y
+
+
+def test_pas_metrikleri_sklearn_ile_ayni():
+    from sklearn import metrics as sk
+    p, y = _rastgele_pas()
+    assert M.log_loss(p, y) == pytest.approx(sk.log_loss(y, np.clip(p, 1e-7, 1 - 1e-7)), abs=1e-9)
+    assert M.brier(p, y) == pytest.approx(sk.brier_score_loss(y, p))
+    assert M.roc_auc(p, y) == pytest.approx(sk.roc_auc_score(y, p))
+
+
+def test_ece_elle_hesaplanmis():
+    # 2 kutu: [0,.5) → p .2,.2 ; y 0,1 (|.2-.5|=.3) ; [.5,1] → p .8,.8 ; y 1,1 (|.8-1|=.2) → (2*.3+2*.2)/4 = .25
+    assert M.ece([0.2, 0.2, 0.8, 0.8], [0, 1, 1, 1], kutu=2) == pytest.approx(0.25)
+
+
+def test_ece_mukemmel_kalibrasyonda_sifira_yakin():
+    rng = np.random.default_rng(1)
+    p = rng.uniform(size=200_000)
+    y = (rng.uniform(size=p.size) < p).astype(int)
+    assert M.ece(p, y) < 0.01
+    assert set(M.pas_hepsi(p, y)) == {"log_loss", "brier", "roc_auc", "ece"}
+
+
+def test_mac_bootstrap_kapsar_ve_tekrarlanir():
+    p, y = _rastgele_pas(900)
+    mac = np.repeat(np.arange(9), 100)
+    alt, ust = M.mac_bootstrap(p, y, mac, M.brier, n=200)
+    assert alt <= M.brier(p, y) <= ust
+    assert (alt, ust) == M.mac_bootstrap(p, y, mac, M.brier, n=200)
