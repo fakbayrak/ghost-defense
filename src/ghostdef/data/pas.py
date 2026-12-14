@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from matplotlib.path import Path as _Yol
 from scipy.optimize import linear_sum_assignment
 
 from . import pff, statsbomb
@@ -326,3 +327,66 @@ def kaydet(tablo: dict, ad: str, klasor: Path = KOK) -> Path:
 def yukle(ad: str, klasor: Path = KOK) -> dict:
     with np.load(klasor / f"{ad}.npz") as z:
         return {k: z[k] for k in z.files}
+
+
+# ---------------------------------------------------------------- P2: görünürlük koşulları
+def kadrajda(xy: np.ndarray, poligon: np.ndarray) -> np.ndarray:
+    """xy [K,2] noktalarının (NaN → False) poligon [M,2] içinde olup olmadığı [K]; poligon <3 köşeliyse hepsi False."""
+    xy = np.asarray(xy, float)
+    ic = np.zeros(len(xy), bool)
+    ok = ~np.isnan(xy).any(1)
+    if len(poligon) >= 3 and ok.any():
+        ic[ok] = _Yol(np.asarray(poligon, float)).contains_points(xy[ok])
+    return ic
+
+
+def sb_poligonlari(sb_t: dict, satirlar: np.ndarray) -> list:
+    """SB satırlarının 360 karesindeki `visible_area` poligonları (pasör takımı bakışı, hücum +x, metre; satır başına [M,2])."""
+    cikti = {}
+    for mid in np.unique(sb_t["mac_id"][satirlar]):
+        d = statsbomb.yukle_360(int(mid))
+        kare = {o: i for i, o in enumerate(d["olay_id"])}
+        for r in satirlar[sb_t["mac_id"][satirlar] == mid]:
+            k = kare[sb_t["olay_id"][r]]
+            cikti[r] = d["poligon_xy"][d["poligon_bas"][k]:d["poligon_bas"][k + 1]]
+    return [cikti[r] for r in satirlar]
+
+
+def pff_sb_kayma(pff_t: dict, sb_t: dict, i: np.ndarray, en_az: int = 10, azami_uzaklik: float = 6.0) -> np.ndarray:
+    """Eşleşen PFF satırları i için PFF → SB konum kayması [len(i),2], pasör-hedef normalize çerçevede.
+    Kayma mutlak çerçevede sabit (y ≈ +1,5 m) olduğundan normalize çerçevede işareti hücum yönüyle döner; bu yüzden
+    (maç, dönem, takım) başına VISIBLE pasörlerin (SB − PFF) medyanı alınır (≥ en_az satır; yoksa 0)."""
+    j = pff_t["sb_satir"][i]
+    fark = sb_t["pasor_xy"][j] - pff_t["pasor_xy"][i]
+    gor = pff_t["oyuncu_gorunur"][i][np.arange(len(i)), pff_t["oyuncu_pasor"][i].argmax(1)]
+    iyi = gor & (pff_t["eslesme_uzaklik"][i] <= azami_uzaklik)
+    anahtar = np.char.add(np.char.add(pff_t["mac_id"][i].astype(str), "_"), np.char.add(pff_t["period"][i].astype(str), pff_t["takim"][i].astype(str)))
+    kayma = np.zeros((len(i), 2))
+    for a in np.unique(anahtar):
+        g = anahtar == a
+        if (g & iyi).sum() >= en_az:
+            kayma[g] = np.median(fark[g & iyi], 0)
+    return kayma
+
+
+def gorunurluk_kosullari(pff_t: dict, sb_t: dict, i: np.ndarray, poligonlar: list, kayma: np.ndarray) -> dict:
+    """P2 koşul tabloları: aynı eşleşen satır kümesi i (PFF satır indisleri, `sb_satir` ≥ 0 ve hedef var) için
+    {ad: (tablo, kaynak, hedefsiz)}; hepsinde `etiket` PFF etiketi, `pff_satir` = i. Eksik oyuncu = `oyuncu_var` False
+    (xy NaN); pasör ve hedef oyuncu hiçbir koşulda atılmaz."""
+    j = pff_t["sb_satir"][i]
+    dp = {k: v[i].copy() for k, v in pff_t.items()}
+    ds = {k: v[j].copy() for k, v in sb_t.items()}
+    dp["pff_satir"] = np.asarray(i)
+    ds["etiket"] = dp["etiket"].copy()
+    ozel = dp["oyuncu_pasor"] | dp["oyuncu_hedef"]
+
+    def ele(tut):
+        d = {k: v.copy() for k, v in dp.items()}
+        d["oyuncu_var"] = dp["oyuncu_var"] & (tut | ozel)
+        d["oyuncu_xy"] = np.where(d["oyuncu_var"][..., None], dp["oyuncu_xy"], np.nan)
+        return d
+    ic = np.stack([kadrajda(dp["oyuncu_xy"][r] + kayma[r], poligonlar[r]) for r in range(len(i))])
+    sbh = {k: v.copy() for k, v in ds.items()}
+    sbh["hedef_xy"] = dp["hedef_xy"].copy()
+    return {"pff_tam": (dp, "pff", False), "pff_kadraj": (ele(ic), "pff", False), "pff_gorunur": (ele(dp["oyuncu_gorunur"]), "pff", False),
+            "sb_hedefsiz": (ds, "sb", True), "sb_pffhedef": (sbh, "sb", False)}

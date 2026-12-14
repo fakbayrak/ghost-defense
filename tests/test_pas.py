@@ -74,3 +74,47 @@ def test_pff_orta_alanlari(tmp_path):
     t, sayac = pas.pff_paslari("1", tmp_path)
     assert list(t["ortada"]) == [True, False] and list(t["etiket"]) == [1, 0] and sayac["orta"] == 1
     assert np.allclose(t["pasor_xy"][0], [1 + 52.5, 34.0]) and t["oyuncu_hedef"][0].sum() == 1
+
+
+def test_kadrajda_poligon_ici():
+    kare = np.array([[0.0, 0], [10, 0], [10, 10], [0, 10]])
+    xy = np.array([[5.0, 5], [11, 5], [np.nan, np.nan], [1, 9]])
+    assert pas.kadrajda(xy, kare).tolist() == [True, False, False, True]
+    assert not pas.kadrajda(xy, kare[:2]).any()                    # <3 köşe → hepsi dışarıda
+
+
+def _gorunurluk_tablolari(n=3):
+    """Sentetik PFF (n eşleşen + 1 eşleşmeyen) ve SB tabloları; oyuncu 0 pasör, 1 hedef, 2 kadrajda VISIBLE, 3 kadraj dışı ESTIMATED."""
+    def oyuncu(xy3):
+        xy = np.full((n + 1, 22, 2), np.nan)
+        xy[:, :4] = xy3
+        var = np.zeros((n + 1, 22), bool)
+        var[:, :4] = True
+        return xy, var
+    xy, var = oyuncu([[10, 10], [20, 10], [5, 5], [50, 50]])
+    z = lambda: np.zeros((n + 1, 22), bool)
+    pff = dict(oyuncu_xy=xy, oyuncu_var=var, oyuncu_pasor=z(), oyuncu_hedef=z(), oyuncu_gorunur=z(),
+               etiket=np.array([1, 0, 1, 1]), hedef_xy=np.tile([[20.0, 10.0]], (n + 1, 1)), pasor_xy=np.tile([[10.0, 10.0]], (n + 1, 1)),
+               mac_id=np.array(["m"] * (n + 1)), sb_satir=np.array(list(range(n)) + [-1]))
+    pff["oyuncu_pasor"][:, 0] = pff["oyuncu_hedef"][:, 1] = True
+    pff["oyuncu_gorunur"][:, :3] = True
+    sxy, svar = oyuncu([[10, 10], [5, 5], [20, 10], [60, 60]])
+    sb = dict(oyuncu_xy=sxy[:n], oyuncu_var=svar[:n], etiket=np.array([0, 0, 0]), hedef_xy=np.tile([[99.0, 9.0]], (n, 1)),
+              pff_satir=np.arange(n))
+    return pff, sb
+
+
+def test_gorunurluk_kosullari_ayni_satirlar_ve_eksik_oyuncu():
+    pff, sb = _gorunurluk_tablolari()
+    i = np.arange(3)
+    kare = np.array([[0.0, 0], [30, 0], [30, 30], [0, 30]])
+    kos = pas.gorunurluk_kosullari(pff, sb, i, [kare] * 3, np.zeros((3, 2)))
+    assert list(kos) == ["pff_tam", "pff_kadraj", "pff_gorunur", "sb_hedefsiz", "sb_pffhedef"]
+    for d, _, _ in kos.values():                                    # hepsinde aynı satır sayısı ve aynı etiket
+        assert len(d["etiket"]) == 3 and (d["etiket"] == pff["etiket"][:3]).all()
+    d = kos["pff_kadraj"][0]
+    assert d["oyuncu_var"][:, :4].tolist() == [[True, True, True, False]] * 3 and np.isnan(d["oyuncu_xy"][0, 3]).all()
+    pff["oyuncu_gorunur"][:, 1] = False                             # hedef VISIBLE değil → yine tutulur
+    g = pas.gorunurluk_kosullari(pff, sb, i, [kare] * 3, np.zeros((3, 2)))["pff_gorunur"][0]
+    assert g["oyuncu_var"][0, :4].tolist() == [True, True, True, False]
+    assert np.allclose(kos["sb_pffhedef"][0]["hedef_xy"], [20, 10]) and np.allclose(kos["sb_hedefsiz"][0]["hedef_xy"], [99, 9])

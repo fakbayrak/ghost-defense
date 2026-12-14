@@ -743,3 +743,64 @@ Kademe 1 hükmü (kaldı) olduğu gibi geçerli; bu sonuç "sonradan iyileştirm
   hayaleti d3_v'nin yerine geçmez (d3_v kalır). Ödünleşim: maske payı genişliği düzeltti, derinliği bozdu. E4 değişmedi (top yolu
   sabit → boşluğa koşu pasla tutarsız; Kademe 3'ün işi).
 - J03WMX'te λ 0,04 en iyi epoch ince ayarın ilk epoch'u (karma doğrulama sonrası epoch'larda düzelmedi). Tek tohum.
+
+## Pas isabet modeli (Ek hedef 3: P1 + P2) — 2026-12-14
+
+Plan `docs/plans/2026-12-14-pas-modeli.md` · `ghostdef.data.pas`, `ghostdef.modeller.pas`, `scripts/pas_egit.py`, `pas_tohum.py`,
+`pas_gorunurluk.py`, `pas_grafik.py` · `outputs/sonuclar/pas_{kat,ozet,tohum,gorunurluk}.csv`, `pas_guvenilirlik.png`, `pas_gorunurluk.png`.
+
+**Veri / bölme.** Açık oyun pasları (PFF 61 636, SB 360 54 307; PFF–SB eşleşen 52 189 çift, ayrıntı veri notları → "Pas verisi").
+Etiket = takım arkadaşına ulaştı. Bölme: PFF maçlarına göre sabit 8 kat (8 test maçı; SB'de aynı maç aynı katta), seçim (HGB
+hiperparametreleri, Transformer erken durdurma, sıcaklık T) yalnız eğitim maçlarından ayrılan 8 doğrulama maçıyla. Zincir: naif →
+lojistik → HGB → oyuncu jetonlu Transformer (el yapımı özellikler: uzaklık, açı, koridor/en yakın rakip, yükseklik, gövde). Metrikler
+8 kat dışarıda (OOF) birleşik; GA = maç bootstrap.
+
+**Ana tablo (ölçekli, OOF, tohum 0).**
+
+| Kaynak | Model | Log-loss | AUC | ECE |
+|---|---|---|---|---|
+| PFF (22 oyuncu) | lojistik / HGB / Transformer | 0,314 / 0,304 / **0,299** | 0,873 / 0,881 / **0,885** | 0,020 / 0,005 / 0,006 |
+| SB hedefsiz | HGB / Transformer | 0,322 / **0,314** | 0,857 / **0,868** | 0,004 / 0,004 |
+| SB hedefli (SIZINTILI) | HGB / Transformer | 0,224 / 0,224 | 0,939 / 0,939 | 0,005 / 0,003 |
+
+SB hedefli: hedef = `end_location`, başarısız pasta kesilme yeri → etiket sızıntısı; yalnız üst sınır, kıyasa girmez. Tohum testi
+(3 tohum): Transformer PFF 0,298 ± 0,002, SB hedefsiz 0,312 ± 0,001; HGB'den iyi (PFF 21/24, SB 24/24 kat×tohum). Sıcaklık
+ölçekleme ECE'ye ~etkisiz (T 0,92–1,02). Lojistik belirgin kötü kalibre (ECE 0,02, güvenilirlik şeklinde).
+
+**P2 görünürlük (yalnız eşleşen 51 870 pas, 64 maç, tüm koşullarda aynı satır/kat/PFF etiketi; ölçekli).**
+
+| Koşul | HGB ll / AUC | Transformer ll (3 tohum) | AUC | ECE | pff_tam'a göre Δll (24 kat×tohum) |
+|---|---|---|---|---|---|
+| pff_tam | 0,2879 / 0,884 | 0,2824 ± 0,0011 | 0,889 | 0,0039 | — |
+| pff_kadraj (360 poligonu içi) | 0,2912 / 0,880 | 0,2835 ± 0,0005 | 0,888 | 0,0043 | +0,0011 (14/24 kötü) |
+| pff_gorunur (yalnız VISIBLE) | 0,2908 / 0,881 | 0,2844 ± 0,0005 | 0,887 | 0,0050 | +0,0020 (18/24 kötü) |
+| sb_hedefsiz | 0,3135 / 0,852 | 0,3047 ± 0,0007 | 0,865 | 0,0039 | +0,0223 (24/24 kötü) |
+| sb_pffhedef | 0,2794 / 0,892 | 0,2729 ± 0,0007 | 0,898 | 0,0043 | −0,0094 (0/24 kötü) |
+
+HGB'de farklar aynı yönde (kadraj +0,0033 8/8 kötü, görünür +0,0030 7/8, SB hedefsiz +0,0257 8/8, SB+PFF hedef −0,0084 0/8).
+Transformer GA (tohum 0) PFF koşullarında örtüşüyor (0,272–0,296).
+
+**Poligon hizalama.** SB `visible_area` pasör takımı bakışında (hücum +x), PFF satırıyla aynı normalize çerçevede; ama P1'deki
+y kayması (~1,5 m) mutlak çerçevede sabit → normalize çerçevede hücum yönüyle işaret değiştiriyor (266 maç×dönem×takım grubunda 133 +/133 −,
+medyan |dy| 1,51 m). Bu yüzden PFF konumu, grup başına (VISIBLE pasörlerde SB − PFF medyanı) kaymayla SB çerçevesine taşınıp test
+edildi (44 satır, küçük grup → kayma 0). Doğrulama: PFF VISIBLE oyuncuların poligon içi oranı %95,8 (kaymasız %95,1), ESTIMATED %15,8
+(%14,9), SB'nin kendi oyuncuları kendi poligonunda %98,4, pasör %97,9 → hizalama doğru; ESTIMATED'ların çoğu zaten kadraj dışı.
+
+**Seçim yanlılığı** (mevcut tohum-0 PFF OOF'u, ölçekli): eşleşen 51 870 pas: başarı %84,5, pasör VISIBLE %94,0, Transformer ll 0,284 /
+AUC 0,888; eşleşmeyen 9 348 pas: başarı %75,9, VISIBLE %44,5, ll 0,383 / AUC 0,866 (HGB: eşleşen 0,287, eşleşmeyen 0,396). Eşleşmeyenler (çoğunlukla
+kadraj dışı) daha zor → P2 mutlak sayıları tüm PFF'den ~0,015 iyimser; koşullar arası kıyas aynı satırlarda olduğundan etkilenmez.
+
+**Yorum.** (i) Görünmeyen oyuncuların katkısı çok küçük: kadraj dışını atmak yalnız +0,001 ll (AUC −0,001), yalnız VISIBLE +0,002 →
+ESTIMATED (tahminle doldurulmuş) konumlar pas zorluğuna neredeyse bilgi katmıyor (yön doğru ama etki ~tohum std'nin 1–2 katı).
+(ii) SB'nin sızıntısız gerçek performansı: hedefsiz 0,305 (PFF tam 0,282'ye +0,022, 24/24); hedef bilgisi geri verilince (PFF hedefi)
+0,273 → fark görünürlükten değil hedefe bağlı özelliklerin (uzaklık/açı/koridor) çıkarılmasından. (iii) sb_pffhedef pff_tam'dan iyi
+(−0,009, 24/24): beklenmedikti; olası nedenler SB konumlarının daha az gürültülü olması (P1: VISIBLE ~2,5 m fark), SB yükseklik/gövde
+sınıflarının farklılığı; nedensel ayrım yapılmadı. (iv) Kalibrasyon tüm koşullarda iyi (ECE ≤ 0,005, Transformer/HGB).
+
+**Literatür (kaba, veri/etiket farklı, birebir değil):** Fernández 2021 log-loss 0,190 / ECE 0,0047; SoccerMap 0,217; xPass 360
+0,205–0,274; Anzer AUC 0,934. Bizim PFF 0,298 / AUC 0,886 (hedefsiz SB 0,312 / 0,869) → hedefli SB'nin 0,224 / 0,939'u sızıntılı;
+sızıntısız modellerimiz literatürün altında (hız yok, olay verisi tek an görüntü).
+
+**Sınırlılıklar.** Anlık görüntüde hız yok (literatürde hız ağır basıyor); PFF konumlarının %39'u ESTIMATED; tek turnuva (WC 2022) ve
+tek veri sağlayıcı çifti; PFF–SB etiket uyuşmazlığı %1,1 (P2'de PFF etiketi); 'U' kodu ve duran toplar dışarıda; Transformer–HGB farkı
+küçük (~0,005 ll); P2 farkları kadraj koşullarında tohum gürültüsüne yakın (anlamlılık: yalnız SB hedefsiz ve sb_pffhedef net).
