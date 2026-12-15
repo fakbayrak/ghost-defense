@@ -20,17 +20,19 @@ p = argparse.ArgumentParser()
 p.add_argument("--motor", choices=["eevee", "cycles"], default="eevee")
 p.add_argument("--cikis", required=True)
 p.add_argument("--bas", type=int); p.add_argument("--son", type=int)
-p.add_argument("--katmanlar", default="Ana"); p.add_argument("--kamera", choices=["yayin", "goz"], default="yayin")
+p.add_argument("--ornek", type=int); p.add_argument("--olcek", type=int, default=100, help="çözünürlük yüzdesi (hızlı kontrol)")
+p.add_argument("--pozlama", type=float, help="motor varsayılan pozlamasını ez (EV)")
+p.add_argument("--katmanlar", default="Ana"); p.add_argument("--kamera", choices=["yayin", "goz", "yakin"], default="yayin")
 a = p.parse_args(argv)
 
 sc = bpy.context.scene
-sc.camera = bpy.data.objects["KameraYayin" if a.kamera == "yayin" else "KameraGoz"]
+sc.camera = bpy.data.objects[{"yayin": "KameraYayin", "goz": "KameraGoz", "yakin": "KameraYakin"}[a.kamera]]
 sc.frame_start = a.bas or sc.frame_start; sc.frame_end = a.son or sc.frame_end
-sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.5
+sc.render.use_motion_blur = True; sc.render.motion_blur_shutter = 0.15 if a.kamera == "goz" else 0.5  # göz kamerası dönüşte bulanmasın
 if a.motor == "eevee":
     sc.render.engine = "BLENDER_EEVEE"
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1280, 720, 100
-    sc.eevee.taa_render_samples = 64
+    sc.eevee.taa_render_samples = a.ornek or 64
 else:
     sc.render.engine = "CYCLES"
     pr = bpy.context.preferences.addons["cycles"].preferences
@@ -41,10 +43,16 @@ else:
             continue
     for dv in pr.devices:
         dv.use = dv.type != "CPU"
-    sc.cycles.device = "GPU"; sc.cycles.samples = 256; sc.cycles.use_adaptive_sampling = True
+    sc.cycles.device = "GPU"; sc.cycles.samples = a.ornek or 256; sc.cycles.use_adaptive_sampling = True
     sc.cycles.use_denoising = True; sc.cycles.denoiser = "OPENIMAGEDENOISE"
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1920, 1080, 100
+sc.render.resolution_percentage = a.olcek
 sc.render.image_settings.file_format = "PNG"
+
+# pozlama (EV): iki motor aynı karede benzer parlaklıkta; EEVEE'de küresel aydınlatma yok -> ~+1,0 EV göreli (a.pozlama ile ezilir)
+POZLAMA = {"eevee": 1.15, "cycles": -0.4}
+sc.view_settings.exposure = POZLAMA[a.motor] if a.pozlama is None else a.pozlama
+sc.eevee.light_threshold = 1e-5
 
 kat = a.katmanlar.split(",")
 # Blender 5.3: view_layer.use'a False yazmak tamamen saydam (boş) kare üretiyor (2026-12-15'te yeniden üretildi); katman layer= ile seçilir.
