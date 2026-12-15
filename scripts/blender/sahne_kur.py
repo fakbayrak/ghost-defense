@@ -3,7 +3,7 @@
 Çağrı (proje kökünden):
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background --python scripts/blender/sahne_kur.py -- \
       --sahne outputs/sahne3d/J03WOH_seg101.json --cikis outputs/render/J03WOH_seg101.blend [--kare N --kontrol-png yol]
-Seçenekler: --fps 25 · --goz <oyuncu 0-21> (oyuncu gözü kamerası bu oyuncuda) · --aydinlatma gece|gunduz · --cozunurluk 960x540
+Seçenekler: --fps 50 · --goz <oyuncu 0-21> (oyuncu gözü kamerası bu oyuncuda) · --aydinlatma gece|gunduz · --cozunurluk 960x540
   · --ornek 24 (yalnız kontrol karesi) · --kare ile kontrol karesi (sahne kare no, 1'den) render edilir, süre basılır.
 
 Koordinat: JSON (x [0,105], y [0,68], hücum soldan sağa) -> Blender (x-52.5, y-34, z yukarı), saha merkezi orijin. Birim m.
@@ -30,7 +30,7 @@ GLB = os.path.join(VARLIK, "oyuncu.glb")
 HDRI = os.path.join(VARLIK, "doku", "stadium_01_2k.hdr")
 DOKU = os.path.join(VARLIK, "doku", "grass_")
 SX, SY = 52.5, 34.0  # JSON -> Blender kaydırma
-FADE = 6  # kare; klip geçiş karışımı (0,24 sn @25 fps)
+FADE_SN, PARCA_SN = 0.24, 0.6  # klip geçiş karışımı ve oynatma hızı güncelleme parçası (saniye; kareye fps ile çevrilir)
 
 # --- Oyuncu mantığı: web3d/oyuncular.js ile aynı eşikler (fikir portu) ---
 # DOĞAL klip hızları: klip_hiz_olc.py ile ölçüldü (basan ayağın gövdeye göre geri hızı; köksüz klip). web3d/oyuncular.js tablosu run/sprint'te 5,0/7,5 idi
@@ -42,7 +42,6 @@ BAKAR = {"idle", "gk_idle", "jog_back", "strafe_l", "strafe_r", "gk_side"}
 ESIK = [0.5, 1.6, 2.4, 3.8]  # idle|walk|jog|run|sprint sınırları (m/s), doğal hızlara göre
 SEVIYE = {"idle": 0, "gk_idle": 0, "walk": 1, "jog": 2, "jog_back": 2, "strafe_l": 2, "strafe_r": 2, "gk_side": 2, "run": 3, "sprint": 4}
 SEYIR = {"walk", "jog", "run", "sprint", "jog_back", "strafe_l", "strafe_r"}  # adım fazı eşlenebilen klipler
-KLIP_FPS = 24.0  # glTF içe aktarma sahne fps'i: klip kareleri 1/24 sn
 MIN_DURUM = 0.3
 RENK = {"hucum": (0.80, 0.07, 0.10), "savunma": (0.05, 0.16, 0.55), "gk_hucum": (0.95, 0.62, 0.05), "gk_savunma": (0.10, 0.55, 0.20)}
 HAYALET_RENK = (0.25, 0.85, 1.0)
@@ -400,7 +399,7 @@ def tribun(c, merkez, uzunluk, yon_z, satir, ad):
         bm.faces.new((rows[0][i], rows[1][i], rows[1][i + 1], rows[0][i + 1]))
     bm.faces.new(rows[0][::-1]); bm.faces.new(rows[1])  # yan kapaklar
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    o = mesh_nesne(ad, bm, malzeme("Beton", (0.45, 0.45, 0.47), 0.9), c)
+    o = mesh_nesne(ad, bm, malzeme("Beton", (0.38, 0.38, 0.40), 0.9), c)
     o.location = (merkez[0], merkez[1], 0); o.rotation_euler = (0, 0, yon_z)
     return o
 
@@ -543,16 +542,32 @@ def kalabalik_gn(kal_col):
     return ng
 
 
+TRIBUNLER = [((0, -(34 + 5)), 118, math.pi, 26), ((0, 34 + 5), 118, 0, 24), ((52.5 + 6, 0), 80, -math.pi / 2, 18), ((-52.5 - 6, 0), 80, math.pi / 2, 18)]
+TRIBUN_ISIK = 6500.0  # W, 118 m'lik tribün için (kısa tribünlerde uzunlukla orantılı)
+
+
 def stadyum(col_saha, col_tribun, aydinlatma, kal_col):
     # zemin (dış alan): koyu asfalt/çim
     bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=120)
     mesh_nesne("DisZemin", bm, malzeme("DisZemin", (0.03, 0.04, 0.03), 0.95), col_tribun).location.z = -0.02
     ng = kalabalik_gn(kal_col)
-    ozel = {}
-    for ad, merkez, uz, yon, sat in [("TribunGuney", (0, -(34 + 5)), 118, math.pi, 26), ("TribunKuzey", (0, 34 + 5), 118, 0, 24),
-                                       ("TribunDogu", (52.5 + 6, 0), 80, -math.pi / 2, 18), ("TribunBati", (-52.5 - 6, 0), 80, math.pi / 2, 18)]:
+    tribun_nesne = {}
+    for ad, (merkez, uz, yon, sat), k in zip(("TribunGuney", "TribunKuzey", "TribunDogu", "TribunBati"), TRIBUNLER, "GKDB"):
         o = tribun(col_tribun, merkez, uz, yon, sat, ad)
         m = o.modifiers.new("Kalabalik", "NODES"); m.node_group = ng
+        tribun_nesne[k] = o
+    # tribün dolgu ışıkları: her tribünün önünden eğimli yüzeye bakan, gölgesiz geniş alan ışığı (çatı altı aydınlatması); dar koni = saha etkilenmez
+    n_ = Vector((0, -0.5, 0.866))  # eğim yüzeyi yerel normali (+y dışarı); satır eğimi atan(0,5/0,85)
+    for (merkez, uz, yon, sat), ad in zip(TRIBUNLER, ("G", "K", "D", "B")):
+        d = sat * 0.85; ort = Vector((0, 0.5 * d + 1.0, 0.25 * sat + 0.5))
+        konum = ort + n_ * 13.0
+        isik = bpy.data.lights.new("TribunDolgu" + ad, "AREA"); isik.shape = "RECTANGLE"; isik.size = uz * 0.9; isik.size_y = 10.0
+        isik.energy = TRIBUN_ISIK * uz / 118.0; isik.spread = math.radians(90); isik.use_shadow = False
+        isik.color = (1.0, 0.93, 0.82)
+        io = bpy.data.objects.new("TribunDolgu" + ad, isik); col_tribun.objects.link(io)
+        io.parent = tribun_nesne[ad]; io.location = konum
+        # yerel -z (ışık yönü) = -normal olacak biçimde yerel x etrafında döndür: -z -> (0, 0.5, -0.866)
+        io.rotation_euler = (math.radians(30), 0, 0)
     # reklam panoları (logosuz, soyut renk şeritli), çizginin 4 m dışında
     bm = bmesh.new()
     for (cx, cy, sx, sy) in [(0, -38.5, 114, 0.1), (0, 38.5, 114, 0.1), (-56.5, 0, 0.1, 76), (56.5, 0, 0.1, 76)]:
@@ -593,7 +608,16 @@ def dunya(aydinlatma):
     cikis = N.new("ShaderNodeOutputWorld")
     if aydinlatma == "gece":  # kamera ışınlarında koyu gece gökyüzü; yansıma/ortam ışığı HDRI'den
         lp = N.new("ShaderNodeLightPath"); gok = N.new("ShaderNodeBackground")
-        gok.inputs["Color"].default_value = (0.008, 0.012, 0.03, 1); gok.inputs["Strength"].default_value = 1.0
+        # prosedürel gökyüzü: bakış yönünün yükselmesine (z) göre gradyan; ufukta stadyum ışığı halesi, yukarı doğru koyu lacivert
+        tc = N.new("ShaderNodeTexCoord"); sz = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Generated"], sz.inputs[0])
+        rmp = N.new("ShaderNodeValToRGB"); L.new(sz.outputs["Z"], rmp.inputs["Fac"])
+        el = rmp.color_ramp.elements
+        el[0].position = 0.0; el[0].color = (0.045, 0.06, 0.12, 1)  # ufuk hale
+        el[1].position = 0.55; el[1].color = (0.003, 0.006, 0.022, 1)  # zirve
+        e = el.new(0.08); e.color = (0.032, 0.045, 0.09, 1)
+        e = el.new(0.25); e.color = (0.011, 0.02, 0.05, 1)
+        rmp.color_ramp.interpolation = "EASE"
+        L.new(rmp.outputs["Color"], gok.inputs["Color"]); gok.inputs["Strength"].default_value = 1.0
         mx = N.new("ShaderNodeMixShader")
         L.new(lp.outputs["Is Camera Ray"], mx.inputs["Fac"]); L.new(bg.outputs[0], mx.inputs[1]); L.new(gok.outputs[0], mx.inputs[2])
         L.new(mx.outputs[0], cikis.inputs["Surface"])
@@ -708,6 +732,7 @@ def ayak_kaymasi(klip, hiz, oran):
 
 def nla_kur(a, klipler, oran, fps, ofset):
     """Klip seçimi -> NLA: ardışık klip segmentleri iki iz arasında karışır; segment içinde ~0,6 sn parçalarla oynatma hızı güncellenir."""
+    FADE, PARCA = round(FADE_SN * fps), round(PARCA_SN * fps)
     ad = a.animation_data or a.animation_data_create()
     ad.action = None
     izler = [ad.nla_tracks.new(), ad.nla_tracks.new()]
@@ -727,12 +752,12 @@ def nla_kur(a, klipler, oran, fps, ofset):
         onceki = klip
         izi = izler[si % 2]; odd = si % 2 == 1; son = si == len(segler) - 1
         # parçalar
-        kesim = list(range(i0, i1, 15)) + [i1]
-        if len(kesim) > 2 and kesim[-1] - kesim[-2] < 8:
+        kesim = list(range(i0, i1, PARCA)) + [i1]
+        if len(kesim) > 2 and kesim[-1] - kesim[-2] < PARCA // 2:
             kesim.pop(-2)
         for pi in range(len(kesim) - 1):
             s, e = kesim[pi], kesim[pi + 1]
-            r = float(np.mean(oran[s:e])); sc = fps / (KLIP_FPS * r)
+            r = float(np.mean(oran[s:e])); sc = 1.0 / r  # glTF sahne fps'inde içe aktarılır (eylem kareleri zaten sahne karesi); ölçek yalnız oynatma hızı
             ilk, sonp = pi == 0, pi == len(kesim) - 2
             e_x = e + (FADE if (sonp and not son) else 0)  # bir sonraki segmentle örtüşme
             toplam = e_x - s
@@ -1029,7 +1054,7 @@ if __name__ == "__main__":
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--sahne", required=True); p.add_argument("--cikis", required=True)
-    p.add_argument("--fps", type=int, default=25); p.add_argument("--goz", type=int, default=None)
+    p.add_argument("--fps", type=int, default=50); p.add_argument("--goz", type=int, default=None)
     p.add_argument("--aydinlatma", choices=["gece", "gunduz"], default="gece")
     p.add_argument("--cozunurluk", default="960x540"); p.add_argument("--ornek", type=int, default=24)
     p.add_argument("--kamera", choices=["yayin", "goz", "yakin"], default="yayin")

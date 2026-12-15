@@ -1,8 +1,9 @@
 """Ayak kayması ölçümü (sayısal): temastaki ayağın dünya yatay hızı (m/s); 0 = kayma yok.
 
   "C:/Program Files/Blender Foundation/Blender 5.3/blender.exe" --background outputs/render/J03WOH_seg101.blend \
-      --python scripts/blender/ayak_kayma_olc.py -- --oyuncu 15 [--bas 1 --son 506]
+      --python scripts/blender/ayak_kayma_olc.py -- --oyuncu 15 [--bas 1 --son 506] [--adim 2]
 Temas: ayak bileği başı z < 0,115 m. Kayma = ardışık iki karede temaslı ayağın yatay yer değiştirmesi x fps.
+--adim N: her N. kareyi örnekle (50 fps sahnede --adim 2 = 25 fps örneklemesi; temas penceresi örnek sıklığına duyarlı, kıyas aynı örneklemeyle yapılmalı).
 Rapor: ortalama / medyan / p90 (m/s) ve yer hızı > 1,5 m/s (jog/koşu) olan karelerde ayrı.
 """
 import sys
@@ -13,7 +14,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 def arg(ad, v):
     return type(v)(argv[argv.index(ad) + 1]) if ad in argv else v
 oy = arg("--oyuncu", 15); sc = bpy.context.scene
-bas, son = arg("--bas", sc.frame_start), arg("--son", sc.frame_end); fps = sc.render.fps
+bas, son = arg("--bas", sc.frame_start), arg("--son", sc.frame_end); fps = sc.render.fps; adim = arg("--adim", 1); fps = fps / adim  # fps = örnekler arası etkin hız çarpanı
 for o in bpy.data.objects:  # kalabalık düğümleri ölçümü yavaşlatmasın
     for m in o.modifiers:
         if m.type == "NODES":
@@ -22,7 +23,7 @@ arm = next(o for o in bpy.data.objects if o.type == "ARMATURE" and o.name.starts
 kok = arm.parent
 ayak = {k: next(b for b in arm.pose.bones if b.name.endswith(k + "Foot")) for k in ("Left", "Right")}
 P = {k: [] for k in ayak}; R = []
-for f in range(bas, son + 1):
+for f in range(bas, son + 1, adim):
     sc.frame_set(f)
     ev = arm.evaluated_get(bpy.context.evaluated_depsgraph_get())  # poz matrisleri yalnız değerlendirilmiş kopyada güncel
     for k, b in ayak.items():
