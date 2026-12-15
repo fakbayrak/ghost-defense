@@ -1,0 +1,29 @@
+# Sinematik render (Blender) + maç modu — 2026-12-14
+
+Ek hedef 6'nın (gerçekçi 3D görünüm) ek işi. **Mevcut demo (`web3d/index.html`, `main.js` ve modülleri) değişmez**;
+yeni işler ayrı dosyalarda. Kapsam dışı aynen geçerli: gerçek oyuncu yüzü/benzerliği, kulüp/turnuva logosu, yayın görüntüsü yok.
+Model ideal değil TİPİK savunmayı gösterir; görsel metinlerde bu ayrım korunur.
+
+## Kararlar (Faruk, 2026-12-14)
+- Sıra: önce **A) `J03WOH_seg101` kahraman klip** (IDSSE: top z var, hayalet hazır), sonra **B) maç modu** (hem Three.js hem render).
+- Render hattı genel yazılır (segment/zaman aralığı argümanla); yalnız seçilen klipler render edilir (tüm maç EEVEE'de ~40 sa/maç).
+- Render GPU boşken (EEVEE GPU ister; Cycles CPU ~5–15× yavaş → yalnız tek kare kontrolleri).
+- Colab (77 birim): yalnız Cycles güvenilir (EEVEE başsız belirsiz). Karar yerel Cycles kare süresi ölçülünce: çok uzunsa Colab'e
+  hiç girilmez, render yerelde EEVEE (+ seçili kareler Cycles) (Faruk, 2026-12-14).
+- Araçlar: Blender 5.3 (`C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`, `--background --python`), ffmpeg 9.1,
+  Mixamo varlıkları `web3d/assets/mixamo/` (git dışı; lisans `web3d/LISANSLAR.md`). Render çıktıları `outputs/render/` (git dışı).
+
+## A) Kahraman klip — `scripts/blender/`
+| # | İş | Durum |
+|---|---|---|
+| A1 | Sahne kurulumu: sahne JSON'u (`outputs/sahne3d/J03WOH_seg101.json`) → saha (geometry nodes çim, biçme şeritleri, çizgiler), ağlı kaleler, HDRI + projektör ışıkları, basit tribün + kalabalık, top (z + yuvarlanma dönüşü) | ilk sürüm bitti 2026-12-14 |
+| A2 | Oyuncular: Mixamo karakter + klipler, hıza göre karışım, adım senkronu (ayak kayması yok), yön yumuşatma, genel takım renkleri; hayalet = yarı saydam ışıyan figürler + gerçek–hayalet bağı, ayrı render katmanı | ilk sürüm bitti 2026-12-14 |
+| A3 | Kameralar: yayın kamerası (topu gecikmeli/yumuşak izler, ana tribün yüksekliği), oyuncu gözü | ilk sürüm bitti 2026-12-14 |
+| A4 | Render: tek kare Cycles CPU kontrolü → (GPU boşken) EEVEE önizleme → Cycles final; ffmpeg mp4 | GPU ölçümü bitti 2026-12-15: EEVEE 1280×720/64 örnek **3,1 s/kare** (506 kare ≈ 27 dk), Cycles GPU (OptiX) 1920×1080/256 **29 s/kare** (≈ 4 sa). `render.py` hatası düzeltildi (view_layer.use=False → boş kare; artık `layer=`). Karar: **Colab'e girilmez** (yerel 4 sa gece koşusuyla yeter, L4 laptoptan hızlı değil); önizleme EEVEE, final Cycles yerelde. İki motorun pozlaması çok farklı (Cycles soluk/aşırı açık, EEVEE karanlık + hayalet patlıyor) → A5'te kalibre |
+| A5 | Gerçekçilik turu 2: kalabalık (oyuncu LOD örnekleri), ışık/AgX ve iki motorun tutarlı pozlaması, çim tonu, oyuncu gözü kamerası (kafa yumuşatma, bulanıklık), hayalet kenar ışığı/parlama, ayak kayması yakın plan kontrolü | başladı 2026-12-15 |
+
+## B) Maç modu (taslak; A1'den sonra ayrıntılandırılıp onaya sunulur)
+- B1 `scripts/mac_aktar.py <maç>`: tam maç, mutlak saha koordinatı, ölü toplar dahil (ham tracking), canlı/ölü bayrağı, segment
+  bazlı hayalet mutlak çerçeveye geri çevrilmiş; boyut nedeniyle JSON meta + Float32 ikili dosya.
+- B2 `web3d/mac.html` + `mac.js` (mevcut modülleri değiştirmeden içe aktarır): zaman çizgisi, segment atlama, hayalet aç/kapa, hız.
+- B3 Blender betiği maç dosyasından zaman aralığı render eder.
