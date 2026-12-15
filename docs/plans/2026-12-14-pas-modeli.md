@@ -31,6 +31,11 @@ Literatür (bilgi amaçlı): Fernández 2021 log-loss 0,190 / ECE 0,0047; Soccer
 - **P1:** zincir PFF-tam ve SB-360'ta ayrı ayrı.
 - **P2 (görünürlük):** eşleşen paslarda PFF tam / PFF yalnız 360 `visible_area` içi / PFF yalnız VISIBLE.
 - **P3 (isteğe bağlı, zaman kalırsa):** gerçek savunmacılar yerine d3_v hayaletleri → "tipik savunmaya göre pas zorluğu".
+  Ayrıntı (onay 2026-12-14): `hayalet_uret` ile PFF segmentlerinde (10 Hz) d3_v (A, şablon, IDSSE eğitimli → alan dışı, Metrica
+  gibi) kesintisiz hayalet izleri; pas anındaki karede 11 savunmacı yerine hayalet → PFF tam Transformer (maçın test katının
+  modeli, 8 kat yeniden eğitilir) ile p_gerçek ve K=20 örnekten p_hayalet; Δ = p_gerçek − ort(p_hayalet). Sağlama: log-loss
+  gerçek / hayalet / savunmasız. AS1 bağı: deterministik Transformer hayaletleriyle aynı iş. Takım/maç düzeyi Δ, 3–4 örnek
+  mini harita. Duyarlılık: ikinci IDSSE katının modeli. `scripts/pas_hayalet.py` → `outputs/sonuclar/pas_hayalet*`.
 
 ## Adımlar
 | # | İş | Durum |
@@ -39,4 +44,4 @@ Literatür (bilgi amaçlı): Fernández 2021 log-loss 0,190 / ECE 0,0047; Soccer
 | 2 | `ghostdef/metrikler.py`: `log_loss`, `brier`, `roc_auc`, `ece`, güvenilirlik eğrisi + testler; scikit-learn kurulumu | bitti 2026-12-14 (sklearn 1.9.1; `mac_bootstrap`, `pas_hepsi`; sklearn ile eşleşme testli) |
 | 3 | `ghostdef/modeller/pas.py` + `scripts/pas_egit.py`: zincir, 8 kat, sıcaklık ölçekleme → `outputs/sonuclar/pas_*.csv` | bitti 2026-12-14 (OOF log-loss/AUC: PFF Transformer 0,299/0,885, HGB 0,304/0,881; SB HGB 0,224/0,939 sızıntılı, SB hedefsiz Transformer 0,314/0,868; T 0,92–1,02, ölçekleme ~etkisiz; OOF `outputs/pas/oof_*.npz`). Tohum testi (3 tohum, `pas_tohum.csv`): Transformer PFF 0,298 ± 0,002 (HGB 0,304; 21/24 kat×tohum), SB hedefsiz 0,312 ± 0,001 (HGB 0,321; 24/24), SB hedefli eşdeğer → Transformer > HGB |
 | 4 | P2 görünürlük deneyi, güvenilirlik diyagramları, deney notları + takvim | bitti 2026-12-14 (`scripts/pas_gorunurluk.py`, `pas_grafik.py` → `pas_gorunurluk.csv/png`, `pas_guvenilirlik.png`; 51 870 eşleşen pas, Transformer 3 tohum: tam 0,282, kadraj 0,284, VISIBLE 0,284, SB hedefsiz 0,305, SB + PFF hedefi 0,273) |
-| 5 | (İsteğe bağlı) P3 hayalet bağı | bekliyor |
+| 5 | (İsteğe bağlı) P3 hayalet bağı | bitti 2026-12-14 (`scripts/pas_hayalet.py`, `pas_hayalet*.csv/png`; ayrıntı deney notları → P3) |

@@ -52,6 +52,8 @@ class ZamanGomme(nn.Module):
 
 
 class HayaletDifuzyon(HayaletTransformer):
+    ortak_gurultu = False   # True: çıkarımda yığındaki tüm pencerelere AYNI başlangıç gürültüsü (batch=1 tohumlu döngüyle eş, hızlı)
+
     def __init__(self, kurulum: str = "A", d: int = 128, baslik: int = 4, blok: int = 4, ff: int = 256,
                  dropout: float = 0.1, kare: int = 50, savunma_etkilesim: bool = True, tahmin: str = "x0",
                  T: int = 100, K: int = 20, S: int = 10, ortak: bool = False,
@@ -157,7 +159,7 @@ class HayaletDifuzyon(HayaletTransformer):
         adimlar = torch.linspace(self.T - 1, 0, self.S).round().long().unique_consecutive().tolist()
         ornekler = []
         for _ in range(self.K):   # K ayrı örnek: bellek deterministik modelle aynı
-            c = torch.randn(n_b, Bp.shape[0], self.na, 2, device=taban.device)
+            c = torch.randn(1 if self.ortak_gurultu else n_b, Bp.shape[0], self.na, 2, device=taban.device).expand(n_b, -1, -1, -1)
             for i, t in enumerate(adimlar):
                 tt = torch.full((n_b,), t, device=c.device, dtype=torch.long)
                 c0 = self.x0_tahmini(yigin, c, tt, bas, taban, uret)

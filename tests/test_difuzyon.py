@@ -74,3 +74,16 @@ def test_egitim_ve_kayit(tmp_path):
     a = tahmin_et(m, dog)
     torch.manual_seed(3)
     assert torch.allclose(a, tahmin_et(m2, dog))
+
+
+def test_ortak_gurultu_pencere_dongusuyle_ayni():
+    """ortak_gurultu: yığın, pencere başına tohumlu batch=1 döngüsüyle aynı sonucu verir (hayalet_uret hızlandırması)."""
+    m, y = model().eval(), sentetik_yigin()
+    dongu = []
+    for w in range(4):
+        torch.manual_seed(0)
+        dongu.append(m({a: v[w:w + 1] for a, v in y.items()}))
+    m.ortak_gurultu = True
+    torch.manual_seed(0)
+    yigin = m({a: v[:4] for a, v in y.items()})
+    assert torch.allclose(torch.cat(dongu), yigin, atol=1e-5)

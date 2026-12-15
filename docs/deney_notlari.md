@@ -804,3 +804,62 @@ sızıntısız modellerimiz literatürün altında (hız yok, olay verisi tek an
 **Sınırlılıklar.** Anlık görüntüde hız yok (literatürde hız ağır basıyor); PFF konumlarının %39'u ESTIMATED; tek turnuva (WC 2022) ve
 tek veri sağlayıcı çifti; PFF–SB etiket uyuşmazlığı %1,1 (P2'de PFF etiketi); 'U' kodu ve duran toplar dışarıda; Transformer–HGB farkı
 küçük (~0,005 ll); P2 farkları kadraj koşullarında tohum gürültüsüne yakın (anlamlılık: yalnız SB hedefsiz ve sb_pffhedef net).
+
+### P3: tipik savunmaya göre pas zorluğu (hayalet savunma) — 2026-12-14
+
+`scripts/pas_hayalet.py`, `ghostdef.data.pas_hayalet` · `outputs/sonuclar/pas_hayalet{,_takim,_fark,_esleme}.csv`, `pas_hayalet.png`,
+`pas_hayalet_ornek.png` (duyarlılık: `*_kat3.csv`). Pas başına sonuçlar `outputs/pas/hayalet*/` (git dışı).
+
+**Soru ve çerçeve.** "Bu pas, gerçek savunmaya karşı TİPİK savunmaya göre daha mı zordu?" Hayalet ideal değil tipik savunmadır; Δ = p(gerçek)
+− ort p(hayalet) "gerçek savunma tipikten ne kadar saptı"dır (savunma kalitesi değil). Hayalet = d3_v (difüzyon, kurulum A, K 20, IDSSE kat 0
+modeli J03WMX, tohum 0), PFF'ye **alan dışı** uygulandı (PFF hiçbir IDSSE katında yok; Metrica sıfır atışı gibi; şablon IDSSE'den). PFF 64 maç
+işlenmiş 10 Hz segmentlerinde kesintisiz hayalet (5 s pencere, 1 s adım, Hann birleştirme, pencere başına aynı gürültü; pencere yığını için
+`HayaletDifuzyon.ortak_gurultu`, döngüyle aynı sonuç, testli). Deterministik karşılık: Transformer A (a3_lr1e-4 kat 0). Pas modeli: maçın test
+katındaki PFF tam Transformer (8 kat yeniden eğitildi, tohum 0, test log-loss kat başına eski OOF'la birebir aynı; ölçekli, T 0,91–1,10);
+`outputs/modeller/pas/kat{k}.pt`. Hayalet yuvası, aynı yuvadaki gerçek savunmacının maske ve görünürlüğünü taşır (yalnız konum değişir).
+
+**Pas–kare eşlemesi** (filtreli 61 218 açık oyun pas; en yakın 10 Hz karesi ≤0,05 s): **52 198 (%85,3) eşlendi**; atılan 9 020: segment dışı
+(ölü top/boşluk) 3 784, karenin segmentinin hücum takımı pasör değil 1 706, segment <5 s (pencere kurulamaz) 3 530. Maç başına
+`pas_hayalet_esleme.csv`. Hayalet 5 saniyelik pencere gereksinimini hayalet_uret'in kendisiyle karşılar.
+
+**Hizalama** (ham anlık görüntü ↔ işlenmiş segment, Macar eşleme, oyuncu başına; 64 maç): savunmacı medyan 0,66 m (VISIBLE 0,75, ESTIMATED
+0,50), p90 2,29 m; hücum 0,61 m. Bu fark (yumuşatma + 30→10 Hz) adil kıyas için p_gerçek'i de işlenmiş savunmacılarla hesaplatır:
+ham → işlenmiş log-loss +0,0077 [+0,0067, +0,0087].
+
+**Sağlama (aynı 52 198 pas; log-loss, %95 maç-bootstrap GA; AUC; ECE).**
+
+| Savunma girdisi | Log-loss | AUC | ECE | ort. p (gerçek başarı 0,878) |
+|---|---|---|---|---|
+| Gerçek, ham anlık görüntü | 0,2457 | 0,895 | 0,026 | 0,852 |
+| Gerçek, işlenmiş (kıyas satırı) | **0,2533** | 0,887 | 0,028 | 0,850 |
+| Hayalet, K=20 ortalaması p (difüzyon) | 0,2616 | 0,874 | 0,025 | 0,853 |
+| Hayalet, deterministik Transformer | 0,2675 | 0,869 | 0,031 | 0,847 |
+| Savunmasız (rakip yuvaları maskeli) | 0,2715 | 0,862 | 0,024 | 0,856 |
+
+Sıralama beklenen gibi: gerçek < hayalet < savunmasız. Eşleştirilmiş farklar (maç-bootstrap): hayalet − gerçek(işl.) +0,0083 [+0,0066,
++0,0098]; deterministik − difüzyon hayalet +0,0059 [+0,0050, +0,0068]; savunmasız − hayalet +0,0099 [+0,0073, +0,0125]. Yani hayalet,
+gerçek savunmanın pas başarısına dair taşıdığı bilginin yaklaşık %45'ini (0,0083 / 0,0182) boşluk bırakmaksızın yeniden üretiyor; difüzyon
+hayaleti deterministikten anlamlı iyi. **Büzülme (AS1 bağı):** deterministik hayalette ort. p 0,847 (difüzyon 0,853, gerçek 0,850); pasları
+kolay göstermiyor, tersine hafif zor gösteriyor (sapma −0,031 vs −0,025); ayırıcılık (AUC) deterministikte daha düşük → büzülmüş
+savunma pasa ilişkin bilgiyi daha az taşıyor. Tek örnek hayalet (K ortalamasız) log-loss 0,268: örnek başına kıyas deterministikle aynı düzeyde,
+K ortalaması kazancı sağlıyor (hayalet "dağılım" olarak okunmalı).
+
+**Δ dağılımı.** Δ ort −0,0026, medyan +0,0012, std 0,057. Başarılı pasta ort. +0,0002 (medyan +0,0016; gerçek p yüzdeliği 0,558),
+başarısız pasta −0,0228 (medyan −0,0072; yüzdelik 0,399): gerçekte başarısız olan paslarda gerçek savunma tipikten daha zorlu
+görünüyor (model bu savunma düzenini daha zor sayıyor) — tahminin etiketle ilişkisinin bir yansıması, nedensel "savunma etkisi" değil.
+Gerçek p, hayalet örneklerinin yüzdelik sırasında ort. 0,538; %9,7'si %2,5 altında, %15,4'ü %97,5 üstünde (hayalet örnekleri gerçeği
+tam kapsamıyor: tipik dağılım, gerçeklikten dar).
+
+**Takım düzeyi (savunan takım; Δ ort., maç-bootstrap GA; `pas_hayalet_takim.csv`).** Takım başına 3–7 maç. En çok zorlaştıran 5:
+Spain −0,0207, Saudi Arabia −0,0170, Germany −0,0126, Ecuador −0,0102, United States −0,0094; en çok kolaylaştıran 5: Netherlands +0,0068,
+Uruguay +0,0062, Poland +0,0060, Tunisia +0,0027, Denmark +0,0023. GA'sı 0'ı içermeyen 16/32 takım; etkiler küçük (≤0,02 olasılık) ve 3–7 maçla
+sağlam sıralama kurulamaz; bu **tipik savunmaya göre sapmadır, kalite sıralaması değil.**
+
+**Duyarlılık (kat 3 modeli J03WOY, 6 maç, 4 157 ortak pas).** Δ korelasyonu Pearson 0,916 / Spearman 0,872, işaret uyumu %88,5, ort. |ΔΔ| 0,0139;
+Δ ortalaması −0,0050 / −0,0003 (genel yön aynı, ortalama düzeyi hayalet modeline bağlı).
+
+**Sınırlılıklar.** (i) Alan dışı: hayalet IDSSE'de eğitildi, PFF (yayın tracking, 10 Hz, kadraj dışı tahmin) farklı dağılım; Metrica sıfır atışında
+doğruluk düşmemişti ama PFF'de doğrudan doğrulanmadı. (ii) Hayalet yalnız hücum + topa koşullu; hız bilgisi pas modelinde yok. (iii) %14,7 pas
+(segment dışı, kısa segment, takım farkı) dışarıda → seçim yanlılığı (ölü top/duran an yakınındaki paslar eksik). (iv) Hayalet pencere
+uçlarında hız sıçraması bilinen sorun (difüzyon bölümü); pas karelerinde etkisi ölçülmedi. (v) Δ nedensel değil.
+Süre: hayalet üretimi ~4 dk/maç (RTX 5070, K 20) → 64 maç ≈ 4,2 saat; pas modeli 8 kat eğitimi ~2 dk.

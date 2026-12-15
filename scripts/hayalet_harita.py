@@ -65,9 +65,14 @@ def hayalet_uret(model, pos, mask, gor, top_z, adim: int = 10, n_ornek: int = 0,
         tum = model(yigin).cpu().numpy()                                        # [W,K,L,A,2]
     else:
         parca = []
-        for w in range(len(baslar)):
-            torch.manual_seed(tohum)
-            parca.append(model({a: v[w:w + 1] for a, v in yigin.items()}).cpu().numpy())
+        if getattr(model, "ortak_gurultu", False):   # pencere yığını, aynı gürültü; döngüyle aynı sonuç (testli), çok daha hızlı
+            for w in range(0, len(baslar), 32):
+                torch.manual_seed(tohum)
+                parca.append(model({a: v[w:w + 32] for a, v in yigin.items()}).cpu().numpy())
+        else:
+            for w in range(len(baslar)):
+                torch.manual_seed(tohum)
+                parca.append(model({a: v[w:w + 1] for a, v in yigin.items()}).cpu().numpy())
         tum = np.concatenate(parca)
     ortalama = bool(n_ornek) if ortalama is None else ortalama
     tahmin = tum.mean(1) if ortalama else tum[:, 0]                       # [W,L,A,2]
