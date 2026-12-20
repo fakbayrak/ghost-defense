@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Canlı pas ihtimali</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0b0f14; --panel:#131a22; --kenar:#243040; --yazi:#f2f5f8; --soluk:#8796a8; --cam:#33e0f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--yazi); font:18px/1.45 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  header { padding:16px 36px 6px; display:flex; align-items:baseline; gap:24px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:28px; }
+  header span { color:var(--soluk); font-size:19px; }
+  #kontrol { display:flex; gap:12px; align-items:center; padding:8px 36px; flex-wrap:wrap; }
+  button, select { font:600 19px "Segoe UI",system-ui,sans-serif; color:var(--yazi); background:var(--panel); border:2px solid var(--kenar); border-radius:10px; padding:9px 18px; cursor:pointer; }
+  button:hover, select:hover { border-color:var(--cam); }
+  a { color:var(--cam); text-decoration:none; font-weight:600; margin-left:auto; }
+  #kapsayici { flex:1; min-height:0; padding:0 36px; }
+  #kapsayici div { width:100%; height:100%; position:relative; }
+  canvas { width:100%; height:100%; display:block; border-radius:10px; }
+  footer { padding:8px 36px 14px; color:#6b7a8c; font-size:15px; }
+  #hata { color:#ff5a4d; padding:0 36px; }
+</style>
+</head>
+<body>
+<header><h1>Canlı pas ihtimali</h1><span>Topu tutan oyuncudan her takım arkadaşına: "şimdi pas atılsa tutar mı?"</span></header>
+<div id="kontrol">
+  <select id="secim"></select>
+  <button id="bOynat">⏸ Duraklat</button>
+  <button id="bBas">↺ Baştan</button>
+  <a href="pas.html">← Pas örnekleri</a>
+</div>
+<div id="hata"></div>
+<div id="kapsayici"><div><canvas id="tuval"></canvas></div></div>
+<footer>Model gerçek pas anının görüntüsüyle eğitildi. Pas atılmayan karelerdeki yüzdeler "o arkadaşa şimdi pas atılsa" varsayımıdır. Veri: PFF 2022 Dünya Kupası; model, bu maçı eğitimde görmemiş.</footer>
+<script src="pas_sim.js"></script>
+</body>
+</html>

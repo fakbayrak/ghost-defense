@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tepki veren hücum: 2D taktik tahta</title>
+<style>
+  :root { --altin:#f5c542; --cam:#22d3ee; --bg:#0b1220; --panel:#131c2e; --yazi:#e6edf7; --soluk:#8fa1bd; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--yazi); font:14px/1.45 "Segoe UI",system-ui,sans-serif; }
+  header { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; padding:10px 16px; border-bottom:1px solid #22304a; }
+  header h1 { font-size:17px; margin:0; font-weight:600; letter-spacing:.2px; }
+  header select { background:var(--panel); color:var(--yazi); border:1px solid #2c3d5c; border-radius:6px; padding:5px 8px; font:inherit; }
+  main { display:flex; flex-wrap:wrap; gap:14px; padding:14px 16px; align-items:flex-start; }
+  #sahne { flex:1 1 640px; min-width:0; max-width:calc((100vh - 190px) * 1.5); }
+  canvas { width:100%; display:block; border-radius:8px; background:#14502b; }
+  #kontrol { display:flex; align-items:center; gap:12px; margin-top:10px; }
+  button { background:var(--panel); color:var(--yazi); border:1px solid #2c3d5c; border-radius:6px; padding:6px 14px; font:inherit; cursor:pointer; min-width:84px; }
+  button:hover { border-color:var(--cam); }
+  #zaman { flex:1; accent-color:var(--cam); }
+  #saat { font-variant-numeric:tabular-nums; color:var(--soluk); min-width:110px; text-align:right; }
+  aside { flex:0 1 300px; min-width:260px; background:var(--panel); border-radius:8px; padding:14px 16px; }
+  aside h2 { font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--soluk); margin:14px 0 6px; font-weight:600; }
+  aside h2:first-child { margin-top:0; }
+  aside p { margin:0 0 6px; }
+  label { display:flex; align-items:center; gap:8px; padding:2px 0; cursor:pointer; }
+  .renk { width:14px; height:14px; border-radius:50%; flex:none; border:2px solid; }
+  .cizgi { width:14px; height:0; flex:none; border-top:2px dashed; }
+  #hiz button { min-width:0; padding:5px 11px; }
+  #hiz button.sec { border-color:var(--cam); background:#0e3a46; }
+  #hata { color:#ff8a8a; padding:8px 16px; display:none; }
+  .not { color:var(--soluk); font-size:12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tepki veren hücum: modelin tipik hücum ve savunma üretimi</h1>
+  <label style="gap:6px">Segment
+    <select id="segment"></select>
+  </label>
+</header>
+<div id="hata"></div>
+<main>
+  <section id="sahne">
+    <canvas id="tuval"></canvas>
+    <div id="kontrol">
+      <button id="oynat">Oynat</button>
+      <input id="zaman" type="range" min="0" max="1000" value="0" aria-label="Zaman">
+      <span id="saat">0,0 / 0,0 s</span>
+    </div>
+    <div id="hiz" style="margin-top:8px;display:flex;gap:6px;align-items:center">
+      <span class="not">Hız</span>
+      <button data-h="0.5">0,5×</button><button data-h="1" class="sec">1×</button><button data-h="2">2×</button>
+      <span class="not" style="margin-left:auto">Boşluk: oynat / duraklat</span>
+    </div>
+  </section>
+  <aside>
+    <h2>Ne gösteriliyor?</h2>
+    <p>Topun gerçek yolu sabit tutulur; model savunmayı ve topa sahip olmayan hücumcuları birlikte üretir (difüzyon).</p>
+    <p>Model ideal değil <b>tipik</b> davranışı üretir: altın ve camgöbeği noktalar "bu durumda tipik olarak nerede olunur" sorusunun tek bir örnek yanıtıdır. Gerçek konumdan sapma hata değil, tipik davranışa göre farktır.</p>
+    <h2>Katmanlar</h2>
+    <label><input type="checkbox" data-k="gHucum" checked><span class="renk" style="background:#ffffff40;border-color:#fff"></span>Gerçek hücum</label>
+    <label><input type="checkbox" data-k="uHucum" checked><span class="renk" style="background:var(--altin);border-color:var(--altin)"></span>Üretilen hücum</label>
+    <label><input type="checkbox" data-k="hayalet" checked><span class="renk" style="background:#22d3ee70;border-color:var(--cam)"></span>Hayalet savunma</label>
+    <label><input type="checkbox" data-k="gSavunma"><span class="renk" style="background:transparent;border-color:#ff7b7b"></span>Gerçek savunma</label>
+    <label><input type="checkbox" data-k="fark" checked><span class="cizgi" style="border-color:#ffffffaa"></span>Fark çizgileri (gerçek → üretilen)</label>
+    <label><input type="checkbox" data-k="iz" checked><span class="cizgi" style="border-color:#ffffffaa;border-top-style:solid"></span>İzler (son 1 s)</label>
+    <h2>Lejant</h2>
+    <label style="cursor:default"><span class="renk" style="background:#fff;border-color:#fff;width:8px;height:8px"></span>Top (gerçek, sabit)</label>
+    <label style="cursor:default"><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" transform="rotate(45 7 7)" fill="none" stroke="#fff" stroke-width="2"/></svg>Topa sahip / üretilmeyen hücumcu (gerçek konum)</label>
+    <p class="not" style="margin-top:8px">Hücum soldan sağa. Veri: IDSSE; segment, maçın modelin eğitiminde görmediği kısmından.</p>
+  </aside>
+</main>
+<script src="tepki.js"></script>
+</body>
+</html>

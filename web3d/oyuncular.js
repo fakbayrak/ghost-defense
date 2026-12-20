@@ -11,8 +11,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 
-const RENK = { hucum: 0xe0546a, savunma: 0x1fa5b8, hayalet: 0x8fd3e0, hayaletHucum: 0xf0a8b4 }; // main.js ile aynı palet
+const RENK = { hucum: 0xe0546a, savunma: 0x1fa5b8, hayalet: 0x8fd3e0, hayaletHucum: 0xf0a8b4, altin: 0xffc83d }; // main.js ile aynı palet
 const KALECI = { hucum: 0xf29e2e, savunma: 0x7a5cd6 };
+const BAG_H = { yakin: new THREE.Color(0xffe9a8), uzak: new THREE.Color(0xffb400) }; // hücum bağı: altın tonlu
 const BAG = { yakin: new THREE.Color(0x8fd3e0), uzak: new THREE.Color(0xffa24a) }; // gerçek–hayalet farkı: yakın silik/soğuk, uzak belirgin/sıcak
 // Klibin doğal hızı (m/s): jog/geri/yan Hips kök hareketinden ölçüldü (scripts/mixamo_glb.py çıktısı); walk/run/sprint
 // In Place olduğundan adım döngüsü süresinden tahmin (shortcut: ±%15, ayak kayması buradan; ölçüm gerekirse klip başına ayak izi).
@@ -86,7 +87,7 @@ export async function oyuncularKur(sahne, veri, { kalite = "yuksek", glb = GLB, 
   oyuncularYokEt();
   const hayG = lodG ?? tamG, gercekG = yuksek ? tamG : hayG;
   S = {
-    sahne, veri, yuksek, kok: new THREE.Group(), oy: [], hg: [], hh: [], hayalet: true, hayaletHucum: true, malz: kitler(),
+    sahne, veri, yuksek, kok: new THREE.Group(), oy: [], hg: [], hh: [], hayalet: true, hayaletHucum: true, hucumEtiketVar: true, hucumBagVar: true, malz: kitler(),
     no: numaralar(veri.oyuncular), bagVar: true, etiketVar: true, secili: -1, uzerinde: -1, odak: -1, kamera: null, dokular: [], atlas: {}, say: 0,
     fr: new THREE.Frustum(), vur: [], adaylar: [],
     mG: { n: hayaletMalz(RENK.hayalet, yuksek, 0.34), s: hayaletMalz(RENK.hayalet, yuksek, 0.1), v: hayaletMalz(RENK.hayalet, yuksek, 0.6, 0.7) },
@@ -106,7 +107,7 @@ export async function oyuncularKur(sahne, veri, { kalite = "yuksek", glb = GLB, 
   // Düşük kalitede hayalet hücum kurulmaz (ek 11 rig'li figür); main.js bu durumda kutuyu devre dışı bırakır.
   if (yuksek && veri.hayalet_hucum && veri.hayalet_hucum_uretilen) for (let i = 0; i < 11; i++) {
     const uretilen = (a) => veri.maske[a][i] && veri.hayalet_hucum_uretilen[a][i]; // üretilmemiş karede komşu için en yakın geçerli kare
-    S.hh.push(oyuncuYap(hayG, { hayalet: mGH, kaynak: (f, out) => egriOrnek(veri.hayalet_hucum, 2 * i, f, 2, out, uretilen), maske: uretilen }));
+    S.hh.push(oyuncuYap(hayG, { hayalet: mGH, no: S.no[i], etiketRenk: RENK.altin, kaynak: (f, out) => egriOrnek(veri.hayalet_hucum, 2 * i, f, 2, out, uretilen), maske: uretilen }));
   }
   for (const p of [...S.oy, ...S.hg, ...S.hh]) S.kok.add(p.grup);
   S.bag = baglantiYap(); S.kok.add(S.bag.mesh);
@@ -136,7 +137,9 @@ export const hayaletAc = (b) => { if (S) S.hayalet = b; };
 export const hayaletHucumAc = (b) => { if (S) S.hayaletHucum = b; };
 export const baglantiAc = (b) => { if (S) S.bagVar = b; };
 export const etiketAc = (b) => { if (S) { S.etiketVar = b; for (const p of S.hg) p.etiket.visible = b; } };
-export const savunmaSec = (s) => { if (S) { S.secili = s; odakUygula(); } };
+export const hucumEtiketAc = (b) => { if (S) { S.hucumEtiketVar = b; for (const p of S.hh) p.etiket.visible = b; } };
+export const hucumBagAc = (b) => { if (S) S.hucumBagVar = b; };
+export const savunmaSec =(s) => { if (S) { S.secili = s; odakUygula(); } };
 export const savunmaUzerinde = (s) => { if (S && S.uzerinde !== s) { S.uzerinde = s; odakUygula(); } };
 
 export function savunmaBilgi(s) {
@@ -167,7 +170,7 @@ export function oyuncularGuncelle(kare, dt, { hayalet = S?.hayalet, hayaletHucum
   for (const p of S.hg) guncelle(p, f, dt, top, hayalet, anlik);
   for (const p of S.hh) guncelle(p, f, dt, top, hayaletHucum, anlik);
   baglantiGuncelle();
-  if (kamera) for (const p of S.hg) if (p.grup.visible) { // etiket: mesafeyle ölçek (ekranda yaklaşık sabit boyut)
+  if (kamera) for (const p of S.hh.length ? [...S.hg, ...S.hh] : S.hg) if (p.grup.visible) { // etiket: mesafeyle ölçek (ekranda yaklaşık sabit boyut)
     const k = kenet(p.grup.position.distanceTo(kamera.position) * 0.045, 0.45, 2.2);
     p.etiket.scale.set(k, k, 1);
   }
@@ -263,7 +266,7 @@ function numaraDoku(tur, no, renk) {
 }
 
 // --- oyuncu ---
-function oyuncuYap(gltf, { takim, kaleci = false, no, kit, hayalet, kaynak, maske, yuva = -1, lodG = null }) {
+function oyuncuYap(gltf, { takim, kaleci = false, no, kit, hayalet, kaynak, maske, yuva = -1, lodG = null, etiketRenk = null }) {
   const model = SkeletonUtils.clone(gltf.scene), grup = new THREE.Group(), meshler = [], tam = [];
   grup.add(model);
   model.traverse((o) => {
@@ -292,8 +295,8 @@ function oyuncuYap(gltf, { takim, kaleci = false, no, kit, hayalet, kaynak, mask
     p.proxy = new THREE.Mesh(S.proxyG, S.proxyM); p.proxy.userData.yuva = yuva; grup.add(p.proxy);
     p.halka = new THREE.Mesh(S.halka.g, S.halka.n); p.halka.position.y = 0.04; p.halka.renderOrder = 1; p.halka.visible = !!hayalet; grup.add(p.halka);
   }
-  if (hayalet && yuva >= 0) { // hayalet etiketi: baş üstü numara (sprite, kameraya bakar)
-    p.etiket = new THREE.Sprite(new THREE.SpriteMaterial({ map: numaraDoku("etiket", no, "#" + new THREE.Color(RENK.savunma).getHexString()), transparent: true, depthTest: false, depthWrite: false }));
+  if (hayalet && (yuva >= 0 || etiketRenk)) { // hayalet etiketi: baş üstü numara (sprite, kameraya bakar); etiketRenk: üretilen hücum (altın çerçeve)
+    p.etiket = new THREE.Sprite(new THREE.SpriteMaterial({ map: numaraDoku("etiket", no, "#" + new THREE.Color(etiketRenk ?? RENK.savunma).getHexString()), transparent: true, depthTest: false, depthWrite: false }));
     p.etiket.center.set(0.5, 0); p.etiket.position.y = 2.15; p.etiket.scale.set(0.8, 0.8, 1); p.etiket.renderOrder = 6; grup.add(p.etiket);
   }
   return p;
@@ -336,8 +339,9 @@ const luminans = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // --- gerçek → hayalet bağı: zeminde 11 şerit, tek geometri, köşe renk/alfa ---
 function baglantiYap() {
-  const geo = new THREE.BufferGeometry(), poz = new Float32Array(11 * 4 * 3), renk = new Float32Array(11 * 4 * 4), idx = [];
-  for (let i = 0; i < 11; i++) { const b = 4 * i; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+  const n = S.hh.length ? 22 : 11; // 11 savunma + (varsa) 11 hücum şeridi
+  const geo = new THREE.BufferGeometry(), poz = new Float32Array(n * 4 * 3), renk = new Float32Array(n * 4 * 4), idx = [];
+  for (let i = 0; i < n; i++) { const b = 4 * i; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
   geo.setAttribute("position", new THREE.BufferAttribute(poz, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute("color", new THREE.BufferAttribute(renk, 4).setUsage(THREE.DynamicDrawUsage)); // itemSize 4 → köşe alfası
   geo.setIndex(idx);
@@ -350,19 +354,21 @@ const _c = new THREE.Color();
 function baglantiGuncelle() {
   const { poz, renk, mesh } = S.bag;
   let var_ = false;
-  for (let i = 0; i < 11; i++) {
-    const g = S.oy[11 + i], h = S.hg[i], b = 12 * i, rb = 16 * i;
+  for (let i = 0; i < poz.length / 12; i++) {
+    const hc = i >= 11, s = hc ? i - 11 : i; // hc: üretilen hücum şeridi (gerçek hücumcu oy[s] ↔ hh[s])
+    const g = S.oy[hc ? s : 11 + s], h = hc ? S.hh[s] : S.hg[s], b = 12 * i, rb = 16 * i;
     if (!h) { renk.fill(0, rb, rb + 16); continue; }
     const gp = g.grup.position, hp = h.grup.position, dx = hp.x - gp.x, dz = hp.z - gp.z, L = Math.hypot(dx, dz);
-    if (!(S.bagVar && S.hayalet && g.grup.visible && h.grup.visible && L > 0.3)) { renk.fill(0, rb, rb + 16); continue; }
+    // h.grup.visible: üretilmemiş / topa sahip karede hücum hayaleti gizli (maske) → bağ da yok
+    if (!((hc ? S.hucumBagVar && S.hayaletHucum : S.bagVar && S.hayalet) && g.grup.visible && h.grup.visible && L > 0.3)) { renk.fill(0, rb, rb + 16); continue; }
     var_ = true;
-    const t = duz(1.5, 9, L), vur = S.odak === i, silik = S.odak >= 0 && !vur;
+    const t = duz(1.5, 9, L), vur = !hc && S.odak === s, silik = !hc && S.odak >= 0 && !vur;
     const w = (vur ? 0.22 : 0.1) / 2, nx = (-dz / L) * w, nz = (dx / L) * w;
     // köşeler: gerçek uç ±n, hayalet ucu ±n (diziler ayrılmaz)
     poz[b] = gp.x + nx; poz[b + 2] = gp.z + nz; poz[b + 3] = gp.x - nx; poz[b + 5] = gp.z - nz;
     poz[b + 6] = hp.x + nx; poz[b + 8] = hp.z + nz; poz[b + 9] = hp.x - nx; poz[b + 11] = hp.z - nz;
     poz[b + 1] = poz[b + 4] = poz[b + 7] = poz[b + 10] = 0.045;
-    _c.copy(BAG.yakin).lerp(BAG.uzak, t);
+    _c.copy(hc ? BAG_H.yakin : BAG.yakin).lerp(hc ? BAG_H.uzak : BAG.uzak, t);
     const a = vur ? 0.95 : (0.12 + 0.7 * t) * (silik ? 0.18 : 1);
     for (let j = 0; j < 4; j++) { renk[rb + 4 * j] = _c.r; renk[rb + 4 * j + 1] = _c.g; renk[rb + 4 * j + 2] = _c.b; renk[rb + 4 * j + 3] = j < 2 ? a * 0.45 : a; } // gerçek uç soluk, hayalet ucu belirgin
   }

@@ -4,6 +4,7 @@
 Çıktı: KLIP_HIZ <klip> doğal hız m/s (basan ayak = düşük olan ayak, bileği < zmin+4 cm; ileri yön = model yerel -y) ve klip süresi.
 Sonuç sahne_kur.HIZ tablosuyla karşılaştırılır; oynatma hızı = yer hızı / doğal hız.
 """
+import math
 import os
 import sys
 
@@ -16,7 +17,7 @@ import sahne_kur as sk
 bpy.ops.wm.read_factory_settings(use_empty=True)
 arm, _ = sk.sablon_yukle()
 ad = arm.animation_data or arm.animation_data_create()
-fps = 24.0
+fps = float(bpy.context.scene.render.fps)  # klip kareleri sahne fps'inde (fabrika 24; klip_ekle fps'i korur)
 bn = {k: next(b.name for b in arm.pose.bones if b.name.endswith(k + "Foot")) for k in ("Left", "Right")}
 hips = next(b.name for b in arm.pose.bones if b.name.endswith("Hips"))
 for act in sorted(bpy.data.actions, key=lambda a: a.name):
@@ -31,6 +32,16 @@ for act in sorted(bpy.data.actions, key=lambda a: a.name):
         for k, b in bn.items():
             p = W @ ev.pose.bones[b].head; P[k].append((p.x - hp.x, p.y - hp.y, p.z))
     sonuc = []
+    # yön: basan ayağın gövdeye göre ortalama hareketinin tersi = klibin gidiş yönü (ileri = dünya -y; 0°=ileri, + = sola)
+    pa = np.array(P["Left"] if True else 0); vv = []
+    for k in bn:
+        p = np.array(P[k]); z = p[:, 2]; st = z < z.min() + 0.06
+        d = np.diff(p[:, :2], axis=0); ok = st[1:] & st[:-1]
+        if ok.any():
+            vv.append(d[ok].mean(0))
+    g = -np.mean(vv, 0) if vv else np.zeros(2)
+    yon = math.degrees(math.atan2(-g[0], -g[1])) if np.hypot(*g) > 1e-4 else float("nan")  # ileri=-y -> 0°; +x (sol) -> +90°
+    sonuc.append(f"yön {yon:.0f}°")
     for esik in (0.03, 0.06, 0.1):  # duyarlılık: basış eşiği
         v = []
         for k in bn:

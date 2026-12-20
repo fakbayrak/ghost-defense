@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Pas isabet modeli ve hayalet savunma</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0e1511; --panel:#16201a; --kenar:#25352b; --yazi:#e8efe9; --soluk:#8fa396; --cam:#33e0f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--yazi); font:14px/1.4 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
+  #ozet { padding:8px 14px; background:#101a14; border-bottom:1px solid var(--kenar); font-size:13px; }
+  #ozet b { color:var(--cam); }
+  #ana { flex:1; display:flex; min-height:0; }
+  #liste { width:300px; overflow-y:auto; background:var(--panel); border-right:1px solid var(--kenar); }
+  .oge { padding:7px 10px; border-bottom:1px solid var(--kenar); cursor:pointer; }
+  .oge:hover { background:#1d2b22; }
+  .oge.sec { background:#24402f; border-left:3px solid var(--cam); padding-left:7px; }
+  .oge .k { font-size:11px; color:var(--soluk); }
+  .oge .s { font-variant-numeric:tabular-nums; }
+  .ok { color:#5fe08a; } .yok { color:#ff6b5e; }
+  #orta { flex:1; display:flex; flex-direction:column; min-width:0; padding:8px; }
+  #kontrol { display:flex; flex-wrap:wrap; gap:6px 16px; padding:4px 4px 8px; font-size:13px; align-items:center; }
+  #kontrol label { cursor:pointer; user-select:none; }
+  #kapsayici { flex:1; min-height:0; position:relative; }
+  canvas { width:100%; height:100%; display:block; border-radius:6px; }
+  #sag { width:300px; background:var(--panel); border-left:1px solid var(--kenar); padding:12px; overflow-y:auto; }
+  h2 { font-size:15px; margin:0 0 4px; } .soluk { color:var(--soluk); font-size:12px; }
+  .cubuk { margin:10px 0; }
+  .cubuk .ad { display:flex; justify-content:space-between; font-size:13px; }
+  .cubuk .zemin { height:14px; background:#0b120e; border-radius:3px; overflow:hidden; margin-top:3px; }
+  .cubuk .dolgu { height:100%; }
+  #sonuc { margin:10px 0; padding:6px 8px; border-radius:4px; font-weight:600; }
+  #imlec { margin-top:12px; padding:8px; background:#0b120e; border-radius:4px; font-size:12px; min-height:62px; }
+  #aciklama { margin-top:12px; font-size:13px; }
+  .not { margin-top:14px; font-size:11px; color:var(--soluk); }
+  kbd { background:#0b120e; border:1px solid var(--kenar); border-radius:3px; padding:0 4px; }
+</style>
+</head>
+<body>
+<div id="ozet">Yükleniyor…</div>
+<div id="ana">
+  <div id="liste"></div>
+  <div id="orta">
+    <div id="kontrol">
+      <label><input type="checkbox" id="cGercek" checked> Gerçek savunma</label>
+      <label><input type="checkbox" id="cHayalet" checked> Hayalet (tipik) savunma</label>
+      <span class="soluk">Isı haritası:</span>
+      <label><input type="radio" name="isi" value="yok" checked> yok</label>
+      <label><input type="radio" name="isi" value="gercek"> gerçek savunma</label>
+      <label><input type="radio" name="isi" value="hayalet"> hayalet savunma</label>
+      <label><input type="radio" name="isi" value="fark"> fark (gerçek − hayalet)</label>
+      <span class="soluk"><kbd>←</kbd> <kbd>→</kbd> önceki / sonraki pas</span>
+    </div>
+    <div id="kapsayici"><canvas id="tuval"></canvas></div>
+  </div>
+  <div id="sag">
+    <h2 id="baslik"></h2>
+    <div class="soluk" id="altbaslik"></div>
+    <div id="sonuc"></div>
+    <div id="cubuklar"></div>
+    <div id="aciklama"></div>
+    <div id="imlec">Isı haritası açıkken sahada gezinin: imlecin altındaki hedef için olasılık burada görünür.</div>
+    <div class="not">Hayalet = modelin öğrendiği TİPİK savunma (ideal değil). "Gerçek − hayalet" farkı savunma kalitesi değil, tipik savunmadan sapmadır.</div>
+  </div>
+</div>
+<script src="pas_eski.js"></script>
+</body>
+</html>

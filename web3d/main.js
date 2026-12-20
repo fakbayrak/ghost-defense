@@ -7,11 +7,11 @@ import { sahaKur } from "./saha.js";
 import { stadyumKur } from "./stadyum.js";
 import {
   oyuncularKur, oyuncularGuncelle, oyuncuNesne, oyuncuNo, oyuncuBul, savunmaSec, savunmaUzerinde,
-  hayaletAc, hayaletHucumAc, baglantiAc, etiketAc, topKonum, egriOrnek, rolAd, hayaletHucumVar,
+  hayaletAc, hayaletHucumAc, baglantiAc, etiketAc, hucumEtiketAc, hucumBagAc, topKonum, egriOrnek, rolAd, hayaletHucumVar,
 } from "./oyuncular.js";
 
 const $ = (s) => document.querySelector(s);
-const E = Object.fromEntries(["durum", "zaman", "saat", "fps", "oynat", "duyuru", "kartAd", "kartFark", "kart", "oyuncu", "hayaletAc", "bagAc", "etiketAc", "hucumAc", "baslik"].map((i) => [i, $("#" + i)])); // kare başına sorgu yok
+const E = Object.fromEntries(["durum", "zaman", "saat", "fps", "oynat", "duyuru", "kartAd", "kartFark", "kart", "oyuncu", "hayaletAc", "bagAc", "etiketAc", "hucumAc", "hucumEtiketAc", "hucumBagAc", "baslik"].map((i) => [i, $("#" + i)])); // kare başına sorgu yok
 const SX = (x) => x - 52.5, SZ = (y) => 34 - y;
 const kenet = (x, a, b) => Math.min(Math.max(x, a), b);
 const aciSar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -110,6 +110,7 @@ function araclariAyarla(j) {
   ac(E.hayaletAc, j.hayalet); ac(E.bagAc, j.hayalet); ac(E.etiketAc, j.hayalet);
   const hucum = !!(j.hayalet_hucum && j.hayalet_hucum_uretilen);
   ac(E.hucumAc, hucum && kalite === "yuksek", hucum && kalite !== "yuksek" ? "Hayalet hücum yalnız yüksek kalitede çizilir" : "Hayalet hücum (tepki veren hücum çıktısı olan dosyalarda)");
+  for (const e of [E.hucumEtiketAc, E.hucumBagAc]) { e.parentElement.style.display = hucum && kalite === "yuksek" ? "" : "none"; e.disabled = !(hucum && kalite === "yuksek"); }
 }
 
 // Başlangıç oyuncusu: topa en yakın hücum oyuncusu (kaleci hariç).
@@ -127,6 +128,7 @@ function topaYakin(f) {
 function katmanlariUygula() {
   hayaletAc(E.hayaletAc.checked); baglantiAc(E.bagAc.checked);
   etiketAc(E.etiketAc.checked); hayaletHucumAc(E.hucumAc.checked);
+  hucumEtiketAc(E.hucumEtiketAc.checked); hucumBagAc(E.hucumBagAc.checked);
 }
 
 // --- Oyuncu seçimi ---
@@ -298,6 +300,8 @@ E.hayaletAc.onchange = (e) => { hayaletAc(e.target.checked); kartGuncelle(true);
 E.bagAc.onchange = (e) => baglantiAc(e.target.checked);
 E.etiketAc.onchange = (e) => etiketAc(e.target.checked);
 E.hucumAc.onchange = (e) => hayaletHucumAc(e.target.checked);
+E.hucumEtiketAc.onchange = (e) => hucumEtiketAc(e.target.checked);
+E.hucumBagAc.onchange = (e) => hucumBagAc(e.target.checked);
 $("#dosya").onchange = async (e) => { const f = e.target.files[0]; if (f) yukle(await f.text()); };
 const cevir = (id) => { const e = $(id); if (!e.disabled) { e.checked = !e.checked; e.dispatchEvent(new Event("change")); } };
 const kameralar = ["yayin", "goz", "serbest"];
