@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hayalet Savunma · Video Stüdyosu</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <a class="atla-baglanti" href="#sahneBolgesi">3D sahneye atla</a>
+
+  <header class="ust-serit" role="banner">
+    <div class="ust-sol">
+      <button
+        id="panelAnahtar"
+        class="ikon-dugme"
+        type="button"
+        aria-controls="kontrolPaneli"
+        aria-expanded="true"
+        aria-label="Kontrol panelini gizle"
+        title="Kontrol panelini gizle / göster"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+          <line x1="9.5" y1="4" x2="9.5" y2="20"></line>
+        </svg>
+      </button>
+
+      <div class="marka">
+        <span class="amblem" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="2"></rect>
+            <line x1="12" y1="4.5" x2="12" y2="19.5"></line>
+            <circle cx="8" cy="12" r="2.2" class="dolu"></circle>
+            <circle cx="16" cy="12" r="2.2" stroke-dasharray="2.1 1.7"></circle>
+          </svg>
+        </span>
+        <h1>Hayalet Savunma <span class="ayrac">·</span> <span class="alt-ad">Video Stüdyosu</span></h1>
+      </div>
+    </div>
+
+    <div class="ust-sag">
+      <button
+        id="aktifIsDugme"
+        class="aktif-is-rozet"
+        type="button"
+        hidden
+        title="Devam eden GPU işinin ilerlemesine bağlan"
+      >
+        <span class="nokta" aria-hidden="true"></span>
+        <span>Aktif işe bağlan</span>
+      </button>
+
+      <div id="gpuRozet" class="durum-rozet" data-durum="bekliyor" role="status" aria-live="polite" title="Yerel donanım durumu">
+        <span class="nokta" aria-hidden="true"></span>
+        <span id="gpuMetin">Bağlanıyor…</span>
+      </div>
+
+      <div class="ust-aksiyonlar">
+        <a
+          id="ustYeniSekme"
+          class="dugme ikincil kucuk devre-disi"
+          target="_blank"
+          rel="noopener"
+          aria-disabled="true"
+          tabindex="-1"
+          title="Aktif 3D sahneyi yeni sekmede aç"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 4h6v6"></path>
+            <path d="M10 14L20 4"></path>
+            <path d="M19 14v5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7a1.5 1.5 0 0 1 1.5-1.5H10"></path>
+          </svg>
+          <span class="etiket-uzun">Yeni Sekmede Aç</span>
+        </a>
+
+        <button
+          id="tamEkranDugme"
+          class="dugme ikincil kucuk"
+          type="button"
+          title="3D sahneyi tam ekran yap"
+          aria-label="3D sahneyi tam ekran yap"
+          disabled
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5"></path>
+            <path d="M20 9V4h-5"></path>
+            <path d="M4 15v5h5"></path>
+            <path d="M20 15v5h-5"></path>
+          </svg>
+          <span class="etiket-uzun">Tam Ekran</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="calismaAlani" class="calisma-alani">
+    <aside id="kontrolPaneli" class="kontrol-paneli" aria-label="Video işleme ve sahne seçimi">
+      <div class="sekmeler" role="tablist" aria-label="Panel görünümleri">
+        <button
+          id="sekmeYukle"
+          class="sekme"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panelYukle"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4"></path>
+            <path d="m7.5 8.5 4.5-4.5 4.5 4.5"></path>
+            <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"></path>
+          </svg>
+          <span>Video Yükle</span>
+        </button>
+        <button
+          id="sekmeSahneler"
+          class="sekme"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panelSahneler"
+          tabindex="-1"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+            <line x1="12" y1="4" x2="12" y2="20"></line>
+            <circle cx="12" cy="12" r="2.75"></circle>
+          </svg>
+          <span>Kayıtlı Sahneler</span>
+          <span id="sahneSayiRozet" class="sayac-rozet">0</span>
+        </button>
+      </div>
+
+      <section
+        id="panelYukle"
+        class="panel-govde"
+        role="tabpanel"
+        aria-labelledby="sekmeYukle"
+      >
+        <form id="yuklemeFormu" novalidate>
+          <div id="birakAlani" class="birak-alani" data-durum="bos">
+            <input
+              id="videoGirdisi"
+              class="dosya-girdi"
+              type="file"
+              accept=".mp4,.mov,.mkv,.webm,video/mp4,video/quicktime,video/x-matroska,video/webm"
+              aria-label="İşlenecek maç videosu seç"
+            >
+            <div class="birak-ikon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"></path>
+                <path d="m10 9.5 5 2.5-5 2.5z"></path>
+              </svg>
+            </div>
+            <p class="birak-baslik">Maç videosunu buraya bırakın</p>
+            <p class="birak-alt">veya dosya seçmek için tıklayın · MP4, MOV, MKV, WEBM</p>
+            <p class="birak-sinir">En fazla 200 MB · 120 s (kırpmayla daha uzun videodan kesit alınabilir)</p>
+          </div>
+
+          <div id="seciliDosyaBilgi" class="secili-dosya" hidden>
+            <div class="secili-dosya-metin">
+              <strong id="seciliDosyaAdi"></strong>
+              <span id="seciliDosyaDetay"></span>
+            </div>
+            <button id="dosyaTemizle" class="ikon-dugme kucuk" type="button" aria-label="Seçili videoyu kaldır" title="Videoyu kaldır">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18"></path>
+              </svg>
+            </button>
+          </div>
+
+          <div id="formUyari" class="mesaj-kutusu hata" role="alert" hidden>
+            <span id="formUyariMetin"></span>
+            <button id="uyariBaglanDugme" class="dugme ikincil kucuk" type="button" hidden>Aktif işe bağlan</button>
+          </div>
+
+          <details id="ayarlarBolumu" class="ayarlar">
+            <summary>
+              <span>Kırpma ve Süzgeç Ayarları</span>
+              <svg class="ok-ikon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m6 9 6 6 6-6"></path>
+              </svg>
+            </summary>
+            <div class="ayar-izgara">
+              <label class="alan">
+                <span>Başlangıç <small>(s)</small></span>
+                <input id="baslangicS" name="baslangic_s" type="number" min="0" step="0.5" placeholder="0,0" inputmode="decimal">
+              </label>
+              <label class="alan">
+                <span>Bitiş <small>(s)</small></span>
+                <input id="bitisS" name="bitis_s" type="number" min="0" step="0.5" placeholder="Sonuna kadar" inputmode="decimal">
+              </label>
+              <label class="alan">
+                <span>Top boşluk sınırı <small>(s)</small></span>
+                <input id="topBoslukS" name="top_bosluk_s" type="number" min="0.1" max="10" step="0.1" value="1.0" inputmode="decimal">
+              </label>
+              <label class="alan">
+                <span>Hücum gözlenen eşiği</span>
+                <input id="hucumEsik" name="hucum_gozlenen_esik" type="number" min="0" max="1" step="0.05" value="0.50" inputmode="decimal">
+              </label>
+            </div>
+            <div class="ayar-alt">
+              <p class="ipucu-metin">Boş bırakılırsa videonun tamamı işlenir. Yüksek eşik daha temiz ama daha az bölüm üretir.</p>
+              <button id="ayarSifirla" class="metin-dugme" type="button">Varsayılana dön</button>
+            </div>
+          </details>
+
+          <button id="isBaslatDugme" class="dugme birincil tam-genislik" type="submit" disabled>
+            <span class="dugme-doner" aria-hidden="true"></span>
+            <svg class="dugme-ikon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>
+            </svg>
+            <span id="isBaslatMetin">Yerel GPU'da İşle</span>
+          </button>
+        </form>
+
+        <section id="ilerlemeBolumu" class="durum-bolumu" aria-label="İşlem ilerlemesi" hidden>
+          <div class="bolum-ust">
+            <h2 id="ilerlemeBaslik">İşlem Sürüyor</h2>
+            <span id="baglantiTipi" class="mini-etiket">Canlı</span>
+          </div>
+
+          <div class="is-dosya-satir">
+            <span id="isDosyaAdi" class="is-dosya-adi"></span>
+            <output id="isGecenSure" class="tabular">0,0 s</output>
+          </div>
+
+          <div class="cubuk-sarici">
+            <div
+              id="ilerlemeCubuk"
+              class="ilerleme-cubuk"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              aria-label="İşlem yüzdesi"
+            >
+              <div id="ilerlemeDolgu" class="ilerleme-dolgu"></div>
+            </div>
+            <output id="isYuzde" class="yuzde-etiket tabular">%0</output>
+          </div>
+
+          <p id="isMesaj" class="canli-mesaj" role="status" aria-live="polite"></p>
+
+          <ol id="asamaListesi" class="asama-hatti" aria-label="İşlem aşamaları"></ol>
+
+          <div id="isHataKutusu" class="mesaj-kutusu hata" role="alert" hidden>
+            <p id="isHataMetin"></p>
+            <button id="tekrarDeneDugme" class="dugme ikincil kucuk" type="button">Tekrar Dene</button>
+          </div>
+        </section>
+
+        <section id="sonucBolumu" class="durum-bolumu" aria-label="Üretilen bölümler" hidden>
+          <div class="bolum-ust">
+            <h2>Üretilen Bölümler</h2>
+            <span id="sonucBolumSayi" class="mini-etiket yesil">0 bölüm</span>
+          </div>
+
+          <dl id="sonucOzet" class="metrik-serit"></dl>
+
+          <div id="bolumListesi" class="bolum-listesi"></div>
+
+          <details id="atlananBolumu" class="atlanan-detay" hidden>
+            <summary id="atlananOzet"></summary>
+            <ul id="atlananListesi" class="atlanan-listesi"></ul>
+          </details>
+        </section>
+      </section>
+
+      <section
+        id="panelSahneler"
+        class="panel-govde"
+        role="tabpanel"
+        aria-labelledby="sekmeSahneler"
+        hidden
+      >
+        <div class="filtre-araclari">
+          <div id="kaynakFiltreleri" class="filtre-haplari" role="group" aria-label="Kaynak filtresi">
+            <button type="button" class="hap" data-kaynak="tumu" aria-pressed="true">Tümü</button>
+            <button type="button" class="hap" data-kaynak="web" aria-pressed="false">Yüklenen</button>
+            <button type="button" class="hap" data-kaynak="trt" aria-pressed="false">TRT</button>
+            <button type="button" class="hap" data-kaynak="gsr" aria-pressed="false">GSR</button>
+            <button type="button" class="hap" data-kaynak="idsse" aria-pressed="false">IDSSE</button>
+            <button type="button" class="hap" data-kaynak="korner" aria-pressed="false">Korner</button>
+          </div>
+
+          <div class="arama-satir">
+            <div class="arama-kutusu">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5"></circle>
+                <path d="m16 16 4.5 4.5"></path>
+              </svg>
+              <input id="sahneArama" type="search" placeholder="Sahne veya maç ara…" aria-label="Kayıtlı sahnelerde ara">
+            </div>
+            <button id="sahnelerYenile" class="ikon-dugme" type="button" aria-label="Sahne listesini yenile" title="Listeyi yenile">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.34-5.66"></path>
+                <path d="M20 4v5h-5"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <p id="sahneListeDurum" class="liste-bilgi" role="status" aria-live="polite" hidden></p>
+        <ul id="sahneListesi" class="sahne-listesi"></ul>
+      </section>
+    </aside>
+
+    <section id="sahneBolgesi" class="sahne-bolgesi" aria-label="3D hayalet savunma görüntüleyici">
+      <div id="sahneUstSerit" class="sahne-ust-serit" hidden>
+        <div class="sahne-kimlik">
+          <span id="aktifSahneKaynak" class="kaynak-etiket"></span>
+          <strong id="aktifSahneAdi"></strong>
+          <span id="aktifSahneMeta" class="sahne-meta tabular"></span>
+        </div>
+        <div class="sahne-araclar">
+          <a id="jsonIndirBaglanti" class="dugme ikincil kucuk" download>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4v12"></path>
+              <path d="m7.5 11.5 4.5 4.5 4.5-4.5"></path>
+              <path d="M4 20h16"></path>
+            </svg>
+            <span>JSON İndir</span>
+          </a>
+          <a id="seritYeniSekme" class="dugme ikincil kucuk" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14 4h6v6"></path>
+              <path d="M10 14L20 4"></path>
+              <path d="M19 14v5a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 19V7a1.5 1.5 0 0 1 1.5-1.5H10"></path>
+            </svg>
+            <span>Yeni Sekme</span>
+          </a>
+          <button id="sahneKapatDugme" class="ikon-dugme kucuk" type="button" aria-label="Aktif 3D sahneyi kapat" title="Sahneyi kapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="bosDurum" class="bos-durum">
+        <svg class="saha-desen" viewBox="0 0 1050 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="20" y="20" width="1010" height="640"></rect>
+            <line x1="525" y1="20" x2="525" y2="660"></line>
+            <circle cx="525" cy="340" r="91.5"></circle>
+            <circle cx="525" cy="340" r="4" fill="currentColor"></circle>
+            <rect x="20" y="138.4" width="165" height="403.2"></rect>
+            <rect x="20" y="248.4" width="55" height="183.2"></rect>
+            <path d="M185 266.8 A91.5 91.5 0 0 1 185 413.2"></path>
+            <rect x="865" y="138.4" width="165" height="403.2"></rect>
+            <rect x="975" y="248.4" width="55" height="183.2"></rect>
+            <path d="M865 266.8 A91.5 91.5 0 0 0 865 413.2"></path>
+          </g>
+        </svg>
+
+        <div class="bos-icerik">
+          <h2>Yayın Videosundan 3D Hayalet Savunma</h2>
+          <p class="bos-aciklama">
+            Kısa bir maç kesiti yükleyin ya da kayıtlı bir sahneyi açın. Sistem saha içi oyuncuları ve topu takip edip
+            modelin beklediği tipik savunma konumlarını üç boyutlu sahneye aktarır.
+          </p>
+
+          <ol class="akis-ozeti" aria-label="Kullanım adımları">
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4"></path>
+                <path d="m7.5 8.5 4.5-4.5 4.5 4.5"></path>
+                <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"></path>
+              </svg>
+              <strong>Video Yükle</strong>
+              <span>MP4, MOV, MKV veya WEBM kesiti bırakın</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="5" width="14" height="14" rx="2"></rect>
+                <rect x="9" y="9" width="6" height="6" rx="1"></rect>
+                <path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"></path>
+              </svg>
+              <strong>Yerel GPU'da İşle</strong>
+              <span>Takip, kalibrasyon ve hayalet üretimi</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3 3.5 8v8L12 21l8.5-5V8z"></path>
+                <path d="m3.5 8 8.5 5 8.5-5M12 13v8"></path>
+              </svg>
+              <strong>3D Sahnede İncele</strong>
+              <span>Yayın, oyuncu gözü ve serbest kameralar</span>
+            </li>
+          </ol>
+
+          <div class="bos-aksiyonlar">
+            <button id="ornekSahneDugme" class="dugme birincil" type="button" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 5.5v13l11-6.5z"></path>
+              </svg>
+              <span id="ornekSahneMetin">Örnek Sahneyi Oynat</span>
+            </button>
+            <button id="bosYukleDugme" class="dugme ikincil" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 16V4"></path>
+                <path d="m7.5 8.5 4.5-4.5 4.5 4.5"></path>
+                <path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"></path>
+              </svg>
+              <span>Video Yüklemeye Başla</span>
+            </button>
+          </div>
+          <p id="ornekSahneAlt" class="bos-not" hidden></p>
+        </div>
+      </div>
+
+      <div id="sahneYukleniyor" class="sahne-yukleniyor" hidden role="status" aria-live="polite">
+        <span class="buyuk-doner" aria-hidden="true"></span>
+        <span id="sahneYukleniyorMetin">3D sahne hazırlanıyor…</span>
+      </div>
+
+      <iframe
+        id="sahneCerceve"
+        class="sahne-cerceve"
+        title="3D Hayalet Savunma Sahnesi"
+        allow="fullscreen"
+        hidden
+      ></iframe>
+    </section>
+  </main>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

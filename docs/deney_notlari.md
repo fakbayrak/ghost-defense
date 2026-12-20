@@ -1019,3 +1019,42 @@ metrik Macar eşleştirmeli. PFF 4 maç grubu katı (doğrulama = 16 maç), IDSS
 2. **Bütünsel şekil + uzay-zaman gerçekçiliği (AS1 kesin destek):** Kinematik gürültü çıkarılınca (`HGB şekil+bağlam`) ve ham 30 kare dizide (`1D-CNN`), **Difüzyon hem IDSSE'de (19–21/21, 7/7) hem Metrica sıfır atışta (7/7) tüm modelleri açık farkla geçiyor** (IDSSE 1D-CNN doğruluk yalnız %60,3).
 3. **Neden kazanıyor? İki doğrudan kontrol kanıtı:** (a) `Transformer (pürüzsüz)` B-spline ile titremeyi çözse de `HGB şekil` (0,956) ve `1D-CNN`'de (0,789) hiç iyileşmiyor → kazanç B-spline'dan değil üretken dağılımdan. (b) `Difüzyon (örnek ort.)` `K=20` ortalaması alındığında AUC `0,816 → 0,912` (7/7) ve `0,668 → 0,706` (6/7) kötüleşiyor → gerçekçilik tek örnekte, ortalamaya çökmede kayboluyor.
 4. **Sınırlılıklar:** `1D-CNN` küçük genlikli yüksek frekanslı (`0,8 m`) sentetik titremeye duyarsız (`AUC=0,506`, `BatchNorm1d`), dolayısıyla `1D-CNN` daha çok takım şekli ve makro-yörünge gerçekçiliğini ölçer; kinematik kusuru `HGB (tümü)` yakalar (iki ayırt edici birbirini tamamlar). Metrica'da yalnız tohum 0 koşuldu.
+
+
+## Video Girişi V7 (Yerel RTX 5070 Ön Uç) + Yerel FastAPI Web Entegrasyonu — 2026-12-19 / 2026-12-20
+
+Plan `docs/plans/2026-12-19-video-v7-fastapi.md` (V1–V6 bölümünün devamı). Kodlar `src/ghostdef/data/{video_onuc.py,yuva_hizala.py,gsr_on.py,video_giris.py}`, `src/ghostdef/data/pnlcalib/`, `scripts/{video_v7_indir,gsr_goruntu_aktar,video_v7_gsr,video_hayalet_v7,video_v7_grafik}.py`; çıktılar `outputs/sonuclar/video_v7_{dev,dev_konum,test_ozet,test_konum,trt_ozet}.csv` ve `outputs/sonuclar/video_v7_kiyas.png`.
+
+### Yerel V7 ön uç mimarisi ve dondurulan kararlar
+- **Model yığını (yerel RTX 5070, `torch 2.11+cu128`, 8 GB VRAM):** `martinjolif` YOLO11m (`player/goalkeeper/referee/ball`) + ayrı YOLO11n-ball (`imgsz=1280`), `boxmot` BoT-SORT takip, `mguti97/PnLCalib` (`SV_kp` + `SV_lines`, 57 nokta + 23 çizgi; WDDM 8 GB paging taşmasını önlemek için `fp32` + `kalib_batch≤2`, `line_esik=0,50`, `kalib_adim=5`, `param+pchip+sg=7` zamansal homografi yumuşatma) ve ağırlıklı iz-ortalamalı L2 `google/siglip-base-patch16-224` KMeans(2) + kaleci yarı-x kanonikleştirme.
+- **V7.3 sağlamlaştırma:** `yuva_hizala` (Macar hizalaması ortak modülde), `top_suz` (hava/saha dışı/yalıtık top sıçrama süzgeci), `hucum_yonu_parca` (parça-boyu tutarlı yön kilidi) + geçerli toptan sahip kararı (`min_temas_kare=3`, `min_sahip_pay=0,65`).
+- **Dev ablasyonu (`021/022/023`, dondurulan kararlar):** `kalib_adim=5` seçildi (`k10` ayarı `021` klibinde p90 konum hatasını `+0,121 m` kötüleştirdi); `suzgec=0.0` seçildi (12 m/s oyuncu hız süzgeci eşleşmeyi `−2,0` puan düşürdü).
+
+### GSR Dev (3 klip `021/022/023`, 7 kat × 3 tohum, kurulum A; `video_v7_dev{,_konum}.csv`)
+- **Ön uç:** süre ort. `88,8 s/klip` (`8,50 fps`, tepe VRAM `3,22 GB`), `kalib_ok %100`, eşleşme med. `%82,5` (ort. `%83,6`), konum medyan hatası `0,55 m` (p90 med. `1,88 m`), takım uyumu `%93,2`, 25 Hz top kapsaması ort. `%60,3`.
+- **Hayalet ΔortADE (etikete göre, `tum`):** Difüzyon (`d3_v`, K 20) V4b `kisa` `+1,432 →` V7 `v7_model_kisa` **`+0,199 ± 0,053 m`** (`v7_sablon` `+0,349 m`; gözlenen `+0,112 m`, doldurulan `+0,188 m`); Transformer (`a3_lr1e-4`) V4b `kisa` `+1,294 →` V7 `v7_model_kisa` **`+0,135 ± 0,062 m`** (`v7_sablon` `+0,307 m`).
+
+### GSR Test (54 klip, V4 ile birebir aynı bölme ve protokol, 7 kat × 3 tohum, kurulum A)
+- **Ön uç (`video_v7_test_konum.csv`):** süre ort. `89,6 s/klip` (`8,40 fps`, toplam 54 klip `80,6 dk`; V4 Colab L4 `~17 dk/klip` → **~11,4× hızlanma**; tepe VRAM `3,22 GB`). `kalib_ok` med. `%100,0` (ort. `%98,6`), eşleşme medyanı `%44,7 → %80,5` (`+35,8` puan), oyuncu konum medyan hatası `0,81 → 0,60 m` (p90 med. `1,58 m`), takım uyumu med. `%90,7`, 25 Hz top kapsaması ort. `%51,2` (10 Hz `top_suz` med. `0,95 m`, p90 `3,99 m`), parça yön kilidi doğruluğu `47/54 (%87,0)`.
+- **Hayalet modeli ΔortADE (`video_v7_test_ozet.csv`; kat ort. ± kat std, 3 tohum ort.):**
+
+| Model / Grup | V4 şablon | V4 `r1b kisa` | V7 şablon (`v7_sablon`) | V7 `r1b kisa` (`v7_model_kisa`) | V7 / V4 (`r1b kisa`) |
+|---|---|---|---|---|---|
+| Difüzyon (`tum`, 54 klip) | `+2,673` | `+2,414` | `+0,974 ± 0,067` | **`+0,701 ± 0,084 m`** | **3,44× düşüş** |
+| — gözlenen (`gozlenen`, 53 klip) | `+0,85` | `+0,731` | `+0,726` | **`+0,519 m`** | `−0,212 m` |
+| — doldurulan (`doldurulan`, 47 klip) | `+3,07` | `+2,844` | `+1,300` | **`+0,909 m`** | `−1,935 m` |
+| Transformer (`tum`, 54 klip) | `+3,02` | `+2,988` | `+1,237` | **`+0,900 ± 0,064 m`** | **3,32× düşüş** |
+
+V7'de `r1b kisa` doldurma Transformer'a da `−0,337 m` kazanç sağladı (`+1,237 → +0,900 m`; V4'te anlamlı kazanç yoktu). Gerçekçilikte (Difüzyon `tum`) V4 → V7: `fark_ort` `6,17 → 3,93 m`, `ivme_asim` `0,321 → 0,269` (`etiket 0,228`), `saha_disi` `0,033 → 0,024` (`etiket 0,022`).
+- **Sıfır-etiket tam-video (`v7_tam_kisa`, 35/54 klip, 212 pencere; sınırlılık):** genel ΔortADE `+13,40 m` (Dif.) / `+13,07 m` (Tr.). Sahip seçimi doğru `15/35` klipte hata `+0,47 m` (Dif.) / `+0,49 m` (Tr.) iken, kalan `15/35` yüksek hatalı klipte (`+28,65 m`) kararsız sahip seçimine bağlı 180° ters dönme oluşuyor. Grafik: `outputs/sonuclar/video_v7_kiyas.png`.
+
+### TRT Kesiksiz Tam-Maç Kesiti (`trt_tam_mac_kesit.mp4`; `video_v7_trt_ozet.csv`)
+- **Girdi:** `UEFA Gençlik Ligi Final | Trabzonspor U19 - Barcelona U19`, `00:30:00–00:31:15` (1080p, 25 fps, `75 s`).
+- **Sonuçlar:** işlem süresi `235,2 s` (`7,97 fps`, tepe VRAM `3,22 GB`), `kalib_ok %100`, 25 Hz top kapsaması `%72,1` (10 Hz dold. `%81,9`; V5 `%20,2`). Katı kuralda (`min_sahip_pay=0,65`, `top_bosluk_s=1,0`, `hucum_esik=0,5`) **`4` bölüm / `32,0 s` / `20` pencere** üretildi (V5'te `0` bölüm). En iyi bölüm `b3`: `14,0 s`, hücum gözlenen `%85,8`, hayalet saha dışı `%0`, `hay_ivme=0,006`. Tüm bölümler (`4/4`) `web3d dogrula()` denetiminden geçti (`outputs/sahne3d/video_v7_trt_p01_b{1..4}.json`, mini harita `b3–b4` MP4).
+- **Kalan küçük sınırlılık:** `b1–b3`'te reklam panosuna kilitlenen 3–5 karelik sahte top koşuları (`top_max=107–173 m/s`).
+
+### Yerel FastAPI + Tarayıcı Entegrasyonu (Aşama 2)
+- **Saf Python servis katmanı (`src/ghostdef/servis/video_servis.py`):** Hiçbir web kütüphanesi import etmez; GPU kilidi (`ServisMesgulHatasi`) ve aşama bazlı `ilerleme_cb` ile ileride Streamlit'e doğrudan taşınabilir (V7.4 dondurulan varsayılanlarını kullanır).
+- **Yerel FastAPI/SSE sunucusu (`src/ghostdef/web/app.py`, `scripts/web_sunucu.py`, `127.0.0.1:8000`):** `POST /api/videolar`, `GET /api/isler/{id}`, SSE `/api/isler/{id}/olaylar`, `GET /api/sahneler`, statik `/web3d` ve `/outputs/sahne3d`.
+- **Tarayıcı arayüzü (`src/ghostdef/web/static/{index.html,app.js,style.css}`):** Mevcut `web3d/index.html` ve `web3d/main.js` dosyalarına dokunmadan yüklenen videodan üretilen `sahne3d` hayalet sahnelerini gömülü/tam ekran 3D olarak oynatır.
+
