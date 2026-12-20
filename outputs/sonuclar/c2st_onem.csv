@@ -1,0 +1,507 @@
+veri,model,sira,ozellik,grup,onem_ort,onem_std
+idsse,LSTM,1,ivme_asim,kinematik,0.463169,0.087951
+idsse,LSTM,2,ivme_p95,kinematik,0.020395,0.051352
+idsse,LSTM,3,ivme_std,kinematik,0.000139,0.000620
+idsse,LSTM,4,hiz_asim,kinematik,0.000000,0.000000
+idsse,LSTM,5,mesafe_std,kinematik,0.000000,0.000000
+idsse,LSTM,6,en_yakin_sav_p10,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,7,markaj_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,8,hiz_ort,kinematik,0.000000,0.000000
+idsse,LSTM,9,alan_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,10,derinlik_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,11,genislik_max,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,12,genislik_min,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,13,sav_top_min,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,14,kaleci_hiz_p95,kinematik,0.000000,0.000000
+idsse,LSTM,15,ivme_ort,kinematik,0.000000,0.000000
+idsse,LSTM,16,hiz_p95,kinematik,0.000000,0.000000
+idsse,LSTM,17,genislik_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,18,genislik_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,19,derinlik_min,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,20,derinlik_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,21,derinlik_max,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,22,alan_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,23,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,24,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,25,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,26,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,27,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,28,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,29,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,30,kaleci_hiz_ort,kinematik,0.000000,0.000000
+idsse,LSTM,31,hiz_std,kinematik,0.000000,0.000000
+idsse,LSTM,32,mesafe_ort,kinematik,0.000000,0.000000
+idsse,LSTM,33,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,34,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,35,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,36,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,37,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,38,merkez_fark_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,39,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,40,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,41,markaj_p10,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,42,markaj_p90,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,43,sav_top_std,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,44,kaleci_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,45,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,LSTM,46,sav_top_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer,1,ivme_asim,kinematik,0.499469,0.002312
+idsse,Transformer,2,hiz_ort,kinematik,0.000000,0.000000
+idsse,Transformer,3,hiz_p95,kinematik,0.000000,0.000000
+idsse,Transformer,4,hiz_std,kinematik,0.000000,0.000000
+idsse,Transformer,5,hiz_asim,kinematik,0.000000,0.000000
+idsse,Transformer,6,ivme_ort,kinematik,0.000000,0.000000
+idsse,Transformer,7,ivme_std,kinematik,0.000000,0.000000
+idsse,Transformer,8,ivme_p95,kinematik,0.000000,0.000000
+idsse,Transformer,9,mesafe_ort,kinematik,0.000000,0.000000
+idsse,Transformer,10,mesafe_std,kinematik,0.000000,0.000000
+idsse,Transformer,11,kaleci_hiz_ort,kinematik,0.000000,0.000000
+idsse,Transformer,12,kaleci_hiz_p95,kinematik,0.000000,0.000000
+idsse,Transformer,13,genislik_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,14,genislik_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,15,genislik_min,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,16,genislik_max,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,17,derinlik_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,18,derinlik_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,19,derinlik_min,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,20,derinlik_max,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,21,alan_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,22,alan_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,23,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,24,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,25,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,26,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,27,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,28,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,29,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,30,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,31,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,32,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,33,en_yakin_sav_p10,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,34,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,35,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,36,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,37,merkez_fark_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,38,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,39,markaj_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,40,markaj_p10,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,41,markaj_p90,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,42,sav_top_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,43,sav_top_min,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,44,sav_top_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,45,kaleci_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer,46,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),1,ivme_asim,kinematik,0.166117,0.162482
+idsse,Transformer (pürüzsüz),2,ivme_p95,kinematik,0.018754,0.044304
+idsse,Transformer (pürüzsüz),3,mesafe_std,kinematik,0.001914,0.002708
+idsse,Transformer (pürüzsüz),4,ivme_ort,kinematik,0.000237,0.000435
+idsse,Transformer (pürüzsüz),5,ivme_std,kinematik,0.000167,0.000375
+idsse,Transformer (pürüzsüz),6,derinlik_std,şekil+bağlam,0.000066,0.000154
+idsse,Transformer (pürüzsüz),7,en_yakin_sav_p10,şekil+bağlam,0.000033,0.000059
+idsse,Transformer (pürüzsüz),8,markaj_p90,şekil+bağlam,0.000030,0.000074
+idsse,Transformer (pürüzsüz),9,alan_ort,şekil+bağlam,0.000005,0.000015
+idsse,Transformer (pürüzsüz),10,genislik_std,şekil+bağlam,0.000004,0.000014
+idsse,Transformer (pürüzsüz),11,genislik_min,şekil+bağlam,0.000004,0.000009
+idsse,Transformer (pürüzsüz),12,merkez_fark_x_std,şekil+bağlam,0.000002,0.000006
+idsse,Transformer (pürüzsüz),13,sav_on_hat_std,şekil+bağlam,0.000002,0.000005
+idsse,Transformer (pürüzsüz),14,merkez_fark_y_ort,şekil+bağlam,0.000002,0.000004
+idsse,Transformer (pürüzsüz),15,markaj_ort,şekil+bağlam,0.000002,0.000003
+idsse,Transformer (pürüzsüz),16,derinlik_max,şekil+bağlam,0.000002,0.000004
+idsse,Transformer (pürüzsüz),17,sav_son_hat_ort,şekil+bağlam,0.000002,0.000004
+idsse,Transformer (pürüzsüz),18,hiz_std,kinematik,0.000001,0.000002
+idsse,Transformer (pürüzsüz),19,markaj_p10,şekil+bağlam,0.000001,0.000002
+idsse,Transformer (pürüzsüz),20,sav_top_min,şekil+bağlam,0.000001,0.000001
+idsse,Transformer (pürüzsüz),21,sav_top_ort,şekil+bağlam,0.000000,0.000001
+idsse,Transformer (pürüzsüz),22,alan_std,şekil+bağlam,0.000000,0.000001
+idsse,Transformer (pürüzsüz),23,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000001
+idsse,Transformer (pürüzsüz),24,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),25,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),26,hiz_asim,kinematik,0.000000,0.000000
+idsse,Transformer (pürüzsüz),27,hiz_p95,kinematik,0.000000,0.000000
+idsse,Transformer (pürüzsüz),28,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),29,hiz_ort,kinematik,0.000000,0.000000
+idsse,Transformer (pürüzsüz),30,derinlik_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),31,sav_top_std,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),32,mesafe_ort,kinematik,0.000000,0.000000
+idsse,Transformer (pürüzsüz),33,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),34,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),35,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,Transformer (pürüzsüz),36,sav_merkez_y_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),37,sav_on_hat_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),38,sav_merkez_x_std,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),39,kaleci_x_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),40,derinlik_min,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),41,sav_son_hat_std,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),42,genislik_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Transformer (pürüzsüz),43,kaleci_hiz_ort,kinematik,-0.000001,0.000001
+idsse,Transformer (pürüzsüz),44,kaleci_hiz_p95,kinematik,-0.000001,0.000002
+idsse,Transformer (pürüzsüz),45,kaleci_y_ort,şekil+bağlam,-0.000002,0.000004
+idsse,Transformer (pürüzsüz),46,genislik_max,şekil+bağlam,-0.000003,0.000008
+idsse,CVAE,1,ivme_asim,kinematik,0.499469,0.002312
+idsse,CVAE,2,hiz_ort,kinematik,0.000000,0.000000
+idsse,CVAE,3,hiz_p95,kinematik,0.000000,0.000000
+idsse,CVAE,4,hiz_std,kinematik,0.000000,0.000000
+idsse,CVAE,5,hiz_asim,kinematik,0.000000,0.000000
+idsse,CVAE,6,ivme_ort,kinematik,0.000000,0.000000
+idsse,CVAE,7,ivme_std,kinematik,0.000000,0.000000
+idsse,CVAE,8,ivme_p95,kinematik,0.000000,0.000000
+idsse,CVAE,9,mesafe_ort,kinematik,0.000000,0.000000
+idsse,CVAE,10,mesafe_std,kinematik,0.000000,0.000000
+idsse,CVAE,11,kaleci_hiz_ort,kinematik,0.000000,0.000000
+idsse,CVAE,12,kaleci_hiz_p95,kinematik,0.000000,0.000000
+idsse,CVAE,13,genislik_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,14,genislik_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,15,genislik_min,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,16,genislik_max,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,17,derinlik_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,18,derinlik_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,19,derinlik_min,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,20,derinlik_max,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,21,alan_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,22,alan_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,23,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,24,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,25,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,26,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,27,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,28,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,29,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,30,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,31,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,32,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,33,en_yakin_sav_p10,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,34,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,35,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,36,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,37,merkez_fark_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,38,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,39,markaj_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,40,markaj_p10,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,41,markaj_p90,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,42,sav_top_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,43,sav_top_min,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,44,sav_top_std,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,45,kaleci_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,CVAE,46,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,1,ivme_asim,kinematik,0.427939,0.112378
+idsse,Difüzyon,2,ivme_p95,kinematik,0.018849,0.046194
+idsse,Difüzyon,3,ivme_ort,kinematik,0.000054,0.000242
+idsse,Difüzyon,4,ivme_std,kinematik,0.000010,0.000044
+idsse,Difüzyon,5,kaleci_hiz_p95,kinematik,0.000008,0.000025
+idsse,Difüzyon,6,kaleci_hiz_ort,kinematik,0.000007,0.000022
+idsse,Difüzyon,7,merkez_fark_y_std,şekil+bağlam,0.000006,0.000025
+idsse,Difüzyon,8,sav_on_hat_std,şekil+bağlam,0.000004,0.000015
+idsse,Difüzyon,9,markaj_ort,şekil+bağlam,0.000002,0.000010
+idsse,Difüzyon,10,genislik_min,şekil+bağlam,0.000001,0.000004
+idsse,Difüzyon,11,sav_son_hat_std,şekil+bağlam,0.000001,0.000004
+idsse,Difüzyon,12,mesafe_std,kinematik,0.000001,0.000004
+idsse,Difüzyon,13,derinlik_std,şekil+bağlam,0.000001,0.000002
+idsse,Difüzyon,14,genislik_std,şekil+bağlam,0.000001,0.000003
+idsse,Difüzyon,15,alan_std,şekil+bağlam,0.000000,0.000007
+idsse,Difüzyon,16,markaj_p90,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,17,sav_top_min,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,18,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,19,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,20,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,21,alan_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,22,hiz_ort,kinematik,0.000000,0.000000
+idsse,Difüzyon,23,hiz_asim,kinematik,0.000000,0.000000
+idsse,Difüzyon,24,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,25,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,26,hiz_std,kinematik,0.000000,0.000000
+idsse,Difüzyon,27,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,28,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,29,genislik_max,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,30,genislik_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,31,mesafe_ort,kinematik,0.000000,0.000000
+idsse,Difüzyon,32,hiz_p95,kinematik,0.000000,0.000000
+idsse,Difüzyon,33,derinlik_max,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,34,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,35,markaj_p10,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,36,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon,37,sav_top_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Difüzyon,38,sav_top_std,şekil+bağlam,-0.000000,0.000000
+idsse,Difüzyon,39,sav_merkez_y_ort,şekil+bağlam,-0.000000,0.000000
+idsse,Difüzyon,40,derinlik_min,şekil+bağlam,-0.000000,0.000000
+idsse,Difüzyon,41,en_yakin_sav_p10,şekil+bağlam,-0.000000,0.000000
+idsse,Difüzyon,42,derinlik_ort,şekil+bağlam,-0.000000,0.000001
+idsse,Difüzyon,43,merkez_fark_y_ort,şekil+bağlam,-0.000000,0.000002
+idsse,Difüzyon,44,merkez_fark_x_ort,şekil+bağlam,-0.000001,0.000003
+idsse,Difüzyon,45,kaleci_x_ort,şekil+bağlam,-0.000001,0.000006
+idsse,Difüzyon,46,kaleci_y_ort,şekil+bağlam,-0.000002,0.000006
+idsse,Difüzyon (örnek ort.),1,ivme_asim,kinematik,0.174488,0.046545
+idsse,Difüzyon (örnek ort.),2,mesafe_std,kinematik,0.004847,0.002812
+idsse,Difüzyon (örnek ort.),3,ivme_p95,kinematik,0.003523,0.007765
+idsse,Difüzyon (örnek ort.),4,ivme_std,kinematik,0.001607,0.002064
+idsse,Difüzyon (örnek ort.),5,hiz_std,kinematik,0.001005,0.001091
+idsse,Difüzyon (örnek ort.),6,en_yakin_sav_p10,şekil+bağlam,0.000255,0.000251
+idsse,Difüzyon (örnek ort.),7,derinlik_max,şekil+bağlam,0.000071,0.000116
+idsse,Difüzyon (örnek ort.),8,kaleci_hiz_p95,kinematik,0.000066,0.000137
+idsse,Difüzyon (örnek ort.),9,sav_top_min,şekil+bağlam,0.000053,0.000064
+idsse,Difüzyon (örnek ort.),10,sav_top_ort,şekil+bağlam,0.000030,0.000034
+idsse,Difüzyon (örnek ort.),11,genislik_std,şekil+bağlam,0.000027,0.000030
+idsse,Difüzyon (örnek ort.),12,merkez_fark_x_ort,şekil+bağlam,0.000021,0.000029
+idsse,Difüzyon (örnek ort.),13,sav_merkez_y_std,şekil+bağlam,0.000020,0.000033
+idsse,Difüzyon (örnek ort.),14,alan_std,şekil+bağlam,0.000019,0.000057
+idsse,Difüzyon (örnek ort.),15,derinlik_std,şekil+bağlam,0.000016,0.000025
+idsse,Difüzyon (örnek ort.),16,sav_son_hat_std,şekil+bağlam,0.000013,0.000023
+idsse,Difüzyon (örnek ort.),17,alan_ort,şekil+bağlam,0.000012,0.000053
+idsse,Difüzyon (örnek ort.),18,sav_merkez_x_ort,şekil+bağlam,0.000012,0.000015
+idsse,Difüzyon (örnek ort.),19,kaleci_x_ort,şekil+bağlam,0.000012,0.000017
+idsse,Difüzyon (örnek ort.),20,en_yakin_sav_ort,şekil+bağlam,0.000012,0.000016
+idsse,Difüzyon (örnek ort.),21,derinlik_min,şekil+bağlam,0.000010,0.000024
+idsse,Difüzyon (örnek ort.),22,merkez_fark_y_std,şekil+bağlam,0.000009,0.000030
+idsse,Difüzyon (örnek ort.),23,markaj_ort,şekil+bağlam,0.000008,0.000007
+idsse,Difüzyon (örnek ort.),24,sav_merkez_x_std,şekil+bağlam,0.000007,0.000012
+idsse,Difüzyon (örnek ort.),25,merkez_fark_y_ort,şekil+bağlam,0.000007,0.000008
+idsse,Difüzyon (örnek ort.),26,kaleci_y_ort,şekil+bağlam,0.000007,0.000012
+idsse,Difüzyon (örnek ort.),27,genislik_max,şekil+bağlam,0.000002,0.000016
+idsse,Difüzyon (örnek ort.),28,markaj_p10,şekil+bağlam,0.000002,0.000007
+idsse,Difüzyon (örnek ort.),29,kaleci_hiz_ort,kinematik,0.000002,0.000005
+idsse,Difüzyon (örnek ort.),30,hiz_ort,kinematik,0.000001,0.000002
+idsse,Difüzyon (örnek ort.),31,sav_son_hat_ort,şekil+bağlam,0.000001,0.000003
+idsse,Difüzyon (örnek ort.),32,sav_on_hat_ort,şekil+bağlam,0.000001,0.000008
+idsse,Difüzyon (örnek ort.),33,sav_on_hat_std,şekil+bağlam,0.000001,0.000004
+idsse,Difüzyon (örnek ort.),34,hiz_p95,kinematik,0.000001,0.000004
+idsse,Difüzyon (örnek ort.),35,derinlik_ort,şekil+bağlam,0.000001,0.000009
+idsse,Difüzyon (örnek ort.),36,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon (örnek ort.),37,mesafe_ort,kinematik,0.000000,0.000000
+idsse,Difüzyon (örnek ort.),38,carpisma_orani,şekil+bağlam,0.000000,0.000000
+idsse,Difüzyon (örnek ort.),39,hiz_asim,kinematik,0.000000,0.000000
+idsse,Difüzyon (örnek ort.),40,markaj_p90,şekil+bağlam,-0.000001,0.000004
+idsse,Difüzyon (örnek ort.),41,ivme_ort,kinematik,-0.000002,0.000004
+idsse,Difüzyon (örnek ort.),42,genislik_min,şekil+bağlam,-0.000002,0.000008
+idsse,Difüzyon (örnek ort.),43,sav_top_std,şekil+bağlam,-0.000004,0.000013
+idsse,Difüzyon (örnek ort.),44,merkez_fark_x_std,şekil+bağlam,-0.000004,0.000025
+idsse,Difüzyon (örnek ort.),45,genislik_ort,şekil+bağlam,-0.000006,0.000016
+idsse,Difüzyon (örnek ort.),46,sav_merkez_y_ort,şekil+bağlam,-0.000008,0.000019
+metrica,LSTM,1,ivme_asim,kinematik,0.167350,0.159619
+metrica,LSTM,2,ivme_p95,kinematik,0.018795,0.040333
+metrica,LSTM,3,ivme_ort,kinematik,0.000452,0.000805
+metrica,LSTM,4,mesafe_std,kinematik,0.000161,0.000188
+metrica,LSTM,5,ivme_std,kinematik,0.000103,0.000166
+metrica,LSTM,6,kaleci_hiz_p95,kinematik,0.000068,0.000143
+metrica,LSTM,7,markaj_ort,şekil+bağlam,0.000018,0.000041
+metrica,LSTM,8,merkez_fark_y_ort,şekil+bağlam,0.000018,0.000031
+metrica,LSTM,9,merkez_fark_x_ort,şekil+bağlam,0.000013,0.000043
+metrica,LSTM,10,sav_merkez_y_ort,şekil+bağlam,0.000007,0.000031
+metrica,LSTM,11,kaleci_x_ort,şekil+bağlam,0.000006,0.000014
+metrica,LSTM,12,kaleci_hiz_ort,kinematik,0.000005,0.000029
+metrica,LSTM,13,en_yakin_sav_ort,şekil+bağlam,0.000003,0.000009
+metrica,LSTM,14,en_yakin_sav_p10,şekil+bağlam,0.000002,0.000005
+metrica,LSTM,15,alan_ort,şekil+bağlam,0.000002,0.000005
+metrica,LSTM,16,sav_top_ort,şekil+bağlam,0.000001,0.000002
+metrica,LSTM,17,sav_on_hat_ort,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,18,sav_top_min,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,19,alan_std,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,20,markaj_p10,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,21,genislik_min,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,22,sav_merkez_y_std,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,23,hiz_ort,kinematik,0.000000,0.000001
+metrica,LSTM,24,hiz_p95,kinematik,0.000000,0.000001
+metrica,LSTM,25,sav_son_hat_std,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,26,markaj_p90,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,27,kaleci_y_ort,şekil+bağlam,0.000000,0.000001
+metrica,LSTM,28,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,29,sav_top_std,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,30,genislik_ort,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,31,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,32,hiz_asim,kinematik,0.000000,0.000000
+metrica,LSTM,33,carpisma_orani,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,34,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+metrica,LSTM,35,mesafe_ort,kinematik,0.000000,0.000000
+metrica,LSTM,36,sav_merkez_x_std,şekil+bağlam,-0.000000,0.000000
+metrica,LSTM,37,derinlik_std,şekil+bağlam,-0.000000,0.000000
+metrica,LSTM,38,sav_son_hat_ort,şekil+bağlam,-0.000000,0.000000
+metrica,LSTM,39,hiz_std,kinematik,-0.000000,0.000000
+metrica,LSTM,40,merkez_fark_y_std,şekil+bağlam,-0.000000,0.000001
+metrica,LSTM,41,sav_merkez_x_ort,şekil+bağlam,-0.000000,0.000001
+metrica,LSTM,42,derinlik_min,şekil+bağlam,-0.000000,0.000002
+metrica,LSTM,43,genislik_max,şekil+bağlam,-0.000000,0.000001
+metrica,LSTM,44,genislik_std,şekil+bağlam,-0.000000,0.000007
+metrica,LSTM,45,derinlik_max,şekil+bağlam,-0.000001,0.000003
+metrica,LSTM,46,derinlik_ort,şekil+bağlam,-0.000001,0.000006
+metrica,Transformer,1,ivme_asim,kinematik,0.500985,0.002899
+metrica,Transformer,2,hiz_ort,kinematik,0.000000,0.000000
+metrica,Transformer,3,hiz_p95,kinematik,0.000000,0.000000
+metrica,Transformer,4,hiz_std,kinematik,0.000000,0.000000
+metrica,Transformer,5,hiz_asim,kinematik,0.000000,0.000000
+metrica,Transformer,6,ivme_ort,kinematik,0.000000,0.000000
+metrica,Transformer,7,ivme_std,kinematik,0.000000,0.000000
+metrica,Transformer,8,ivme_p95,kinematik,0.000000,0.000000
+metrica,Transformer,9,mesafe_ort,kinematik,0.000000,0.000000
+metrica,Transformer,10,mesafe_std,kinematik,0.000000,0.000000
+metrica,Transformer,11,kaleci_hiz_ort,kinematik,0.000000,0.000000
+metrica,Transformer,12,kaleci_hiz_p95,kinematik,0.000000,0.000000
+metrica,Transformer,13,genislik_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,14,genislik_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,15,genislik_min,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,16,genislik_max,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,17,derinlik_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,18,derinlik_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,19,derinlik_min,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,20,derinlik_max,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,21,alan_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,22,alan_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,23,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,24,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,25,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,26,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,27,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,28,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,29,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,30,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,31,carpisma_orani,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,32,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,33,en_yakin_sav_p10,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,34,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,35,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,36,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,37,merkez_fark_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,38,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,39,markaj_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,40,markaj_p10,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,41,markaj_p90,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,42,sav_top_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,43,sav_top_min,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,44,sav_top_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,45,kaleci_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer,46,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),1,ivme_p95,kinematik,0.198664,0.050956
+metrica,Transformer (pürüzsüz),2,mesafe_std,kinematik,0.001548,0.001197
+metrica,Transformer (pürüzsüz),3,ivme_ort,kinematik,0.000130,0.000193
+metrica,Transformer (pürüzsüz),4,ivme_asim,kinematik,0.000100,0.000105
+metrica,Transformer (pürüzsüz),5,kaleci_hiz_p95,kinematik,0.000067,0.000195
+metrica,Transformer (pürüzsüz),6,en_yakin_sav_p10,şekil+bağlam,0.000018,0.000022
+metrica,Transformer (pürüzsüz),7,ivme_std,kinematik,0.000017,0.000019
+metrica,Transformer (pürüzsüz),8,merkez_fark_x_ort,şekil+bağlam,0.000005,0.000019
+metrica,Transformer (pürüzsüz),9,kaleci_hiz_ort,kinematik,0.000003,0.000008
+metrica,Transformer (pürüzsüz),10,genislik_std,şekil+bağlam,0.000003,0.000011
+metrica,Transformer (pürüzsüz),11,markaj_p10,şekil+bağlam,0.000001,0.000002
+metrica,Transformer (pürüzsüz),12,hiz_std,kinematik,0.000001,0.000003
+metrica,Transformer (pürüzsüz),13,alan_std,şekil+bağlam,0.000001,0.000002
+metrica,Transformer (pürüzsüz),14,en_yakin_sav_ort,şekil+bağlam,0.000001,0.000003
+metrica,Transformer (pürüzsüz),15,hiz_ort,kinematik,0.000001,0.000002
+metrica,Transformer (pürüzsüz),16,merkez_fark_y_ort,şekil+bağlam,0.000001,0.000001
+metrica,Transformer (pürüzsüz),17,sav_top_ort,şekil+bağlam,0.000001,0.000001
+metrica,Transformer (pürüzsüz),18,derinlik_std,şekil+bağlam,0.000001,0.000001
+metrica,Transformer (pürüzsüz),19,markaj_ort,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),20,kaleci_x_ort,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),21,sav_merkez_y_std,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),22,hiz_p95,kinematik,0.000000,0.000001
+metrica,Transformer (pürüzsüz),23,alan_ort,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),24,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),25,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),26,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),27,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),28,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),29,hiz_asim,kinematik,0.000000,0.000000
+metrica,Transformer (pürüzsüz),30,derinlik_max,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),31,markaj_p90,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),32,genislik_min,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),33,sav_top_min,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),34,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),35,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),36,sav_top_std,şekil+bağlam,0.000000,0.000001
+metrica,Transformer (pürüzsüz),37,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),38,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),39,carpisma_orani,şekil+bağlam,0.000000,0.000000
+metrica,Transformer (pürüzsüz),40,mesafe_ort,kinematik,0.000000,0.000000
+metrica,Transformer (pürüzsüz),41,sav_son_hat_std,şekil+bağlam,-0.000000,0.000000
+metrica,Transformer (pürüzsüz),42,derinlik_ort,şekil+bağlam,-0.000000,0.000000
+metrica,Transformer (pürüzsüz),43,derinlik_min,şekil+bağlam,-0.000000,0.000000
+metrica,Transformer (pürüzsüz),44,genislik_max,şekil+bağlam,-0.000000,0.000001
+metrica,Transformer (pürüzsüz),45,genislik_ort,şekil+bağlam,-0.000000,0.000000
+metrica,Transformer (pürüzsüz),46,merkez_fark_y_std,şekil+bağlam,-0.000000,0.000001
+metrica,CVAE,1,ivme_asim,kinematik,0.500985,0.002899
+metrica,CVAE,2,hiz_ort,kinematik,0.000000,0.000000
+metrica,CVAE,3,hiz_p95,kinematik,0.000000,0.000000
+metrica,CVAE,4,hiz_std,kinematik,0.000000,0.000000
+metrica,CVAE,5,hiz_asim,kinematik,0.000000,0.000000
+metrica,CVAE,6,ivme_ort,kinematik,0.000000,0.000000
+metrica,CVAE,7,ivme_std,kinematik,0.000000,0.000000
+metrica,CVAE,8,ivme_p95,kinematik,0.000000,0.000000
+metrica,CVAE,9,mesafe_ort,kinematik,0.000000,0.000000
+metrica,CVAE,10,mesafe_std,kinematik,0.000000,0.000000
+metrica,CVAE,11,kaleci_hiz_ort,kinematik,0.000000,0.000000
+metrica,CVAE,12,kaleci_hiz_p95,kinematik,0.000000,0.000000
+metrica,CVAE,13,genislik_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,14,genislik_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,15,genislik_min,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,16,genislik_max,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,17,derinlik_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,18,derinlik_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,19,derinlik_min,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,20,derinlik_max,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,21,alan_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,22,alan_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,23,sav_merkez_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,24,sav_merkez_x_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,25,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,26,sav_merkez_y_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,27,sav_son_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,28,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,29,sav_on_hat_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,30,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,31,carpisma_orani,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,32,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,33,en_yakin_sav_p10,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,34,saha_disi_orani,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,35,merkez_fark_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,36,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,37,merkez_fark_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,38,merkez_fark_y_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,39,markaj_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,40,markaj_p10,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,41,markaj_p90,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,42,sav_top_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,43,sav_top_min,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,44,sav_top_std,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,45,kaleci_x_ort,şekil+bağlam,0.000000,0.000000
+metrica,CVAE,46,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,1,ivme_asim,kinematik,0.099002,0.115734
+metrica,Difüzyon,2,ivme_p95,kinematik,0.044175,0.059782
+metrica,Difüzyon,3,ivme_ort,kinematik,0.002153,0.006117
+metrica,Difüzyon,4,mesafe_std,kinematik,0.000057,0.000084
+metrica,Difüzyon,5,ivme_std,kinematik,0.000056,0.000053
+metrica,Difüzyon,6,kaleci_hiz_p95,kinematik,0.000034,0.000049
+metrica,Difüzyon,7,kaleci_x_ort,şekil+bağlam,0.000018,0.000041
+metrica,Difüzyon,8,kaleci_hiz_ort,kinematik,0.000018,0.000029
+metrica,Difüzyon,9,merkez_fark_y_ort,şekil+bağlam,0.000003,0.000008
+metrica,Difüzyon,10,sav_top_ort,şekil+bağlam,0.000002,0.000005
+metrica,Difüzyon,11,saha_disi_orani,şekil+bağlam,0.000002,0.000006
+metrica,Difüzyon,12,hiz_std,kinematik,0.000001,0.000004
+metrica,Difüzyon,13,sav_merkez_y_std,şekil+bağlam,0.000001,0.000003
+metrica,Difüzyon,14,genislik_std,şekil+bağlam,0.000001,0.000005
+metrica,Difüzyon,15,merkez_fark_x_ort,şekil+bağlam,0.000001,0.000002
+metrica,Difüzyon,16,hiz_asim,kinematik,0.000001,0.000004
+metrica,Difüzyon,17,sav_merkez_x_ort,şekil+bağlam,0.000001,0.000002
+metrica,Difüzyon,18,genislik_min,şekil+bağlam,0.000001,0.000002
+metrica,Difüzyon,19,markaj_ort,şekil+bağlam,0.000001,0.000002
+metrica,Difüzyon,20,sav_on_hat_ort,şekil+bağlam,0.000000,0.000001
+metrica,Difüzyon,21,sav_merkez_y_ort,şekil+bağlam,0.000000,0.000001
+metrica,Difüzyon,22,en_yakin_sav_ort,şekil+bağlam,0.000000,0.000001
+metrica,Difüzyon,23,derinlik_std,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,24,alan_std,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,25,markaj_p90,şekil+bağlam,0.000000,0.000001
+metrica,Difüzyon,26,derinlik_max,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,27,kaleci_y_ort,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,28,hiz_p95,kinematik,0.000000,0.000000
+metrica,Difüzyon,29,genislik_max,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,30,markaj_p10,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,31,merkez_fark_x_std,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,32,sav_on_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,33,sav_son_hat_std,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,34,alan_ort,şekil+bağlam,0.000000,0.000000
+metrica,Difüzyon,35,mesafe_ort,kinematik,0.000000,0.000000
+metrica,Difüzyon,36,hiz_ort,kinematik,-0.000000,0.000000
+metrica,Difüzyon,37,genislik_ort,şekil+bağlam,-0.000000,0.000000
+metrica,Difüzyon,38,derinlik_ort,şekil+bağlam,-0.000000,0.000000
+metrica,Difüzyon,39,sav_merkez_x_std,şekil+bağlam,-0.000000,0.000000
+metrica,Difüzyon,40,derinlik_min,şekil+bağlam,-0.000000,0.000000
+metrica,Difüzyon,41,sav_top_std,şekil+bağlam,-0.000000,0.000000
+metrica,Difüzyon,42,merkez_fark_y_std,şekil+bağlam,-0.000000,0.000001
+metrica,Difüzyon,43,sav_top_min,şekil+bağlam,-0.000000,0.000001
+metrica,Difüzyon,44,carpisma_orani,şekil+bağlam,-0.000000,0.000001
+metrica,Difüzyon,45,en_yakin_sav_p10,şekil+bağlam,-0.000000,0.000001
+metrica,Difüzyon,46,sav_son_hat_ort,şekil+bağlam,-0.000000,0.000001

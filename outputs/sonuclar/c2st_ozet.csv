@@ -1,0 +1,14 @@
+veri,model,n_tohum,n_kat,hgb_tum_auc_ort,hgb_tum_auc_std,hgb_tum_acc_ort,hgb_tum_acc_std,hgb_sekil_auc_ort,hgb_sekil_auc_std,hgb_sekil_acc_ort,hgb_sekil_acc_std,cnn_auc_ort,cnn_auc_std,cnn_acc_ort,cnn_acc_std,as1_hgb_tum_dauc,as1_hgb_tum_iyi,as1_hgb_tum_n,as1_hgb_tum_hukum,as1_hgb_sekil_dauc,as1_hgb_sekil_iyi,as1_hgb_sekil_n,as1_hgb_sekil_hukum,as1_cnn_dauc,as1_cnn_iyi,as1_cnn_n,as1_cnn_hukum
+idsse,LSTM,3,7,0.999748,0.000008,0.999748,0.000008,0.955676,0.004687,0.897321,0.003757,0.810796,0.019261,0.743976,0.019844,-0.000385,11,21,fark yok,-0.134285,21,21,Difüzyon daha gerçekçi,-0.162300,20,21,Difüzyon daha gerçekçi
+idsse,Transformer,3,7,1.000000,0.000000,1.000000,0.000000,0.943317,0.001718,0.875187,0.002064,0.784825,0.021403,0.729807,0.020045,-0.000637,12,21,fark yok,-0.121925,21,21,Difüzyon daha gerçekçi,-0.136329,19,21,Difüzyon daha gerçekçi
+idsse,Transformer (pürüzsüz),1,7,0.999865,,0.997591,,0.955861,,0.893691,,0.789337,,0.710672,,-0.000554,4,7,fark yok,-0.139422,7,7,Difüzyon daha gerçekçi,-0.121818,7,7,Difüzyon daha gerçekçi
+idsse,CVAE,3,7,1.000000,0.000000,1.000000,0.000000,0.951554,0.004501,0.884201,0.008705,0.743370,0.021024,0.685476,0.015110,-0.000637,12,21,fark yok,-0.130162,21,21,Difüzyon daha gerçekçi,-0.094874,20,21,Difüzyon daha gerçekçi
+idsse,Difüzyon,3,7,0.999363,0.000378,0.999175,0.000176,0.821392,0.005086,0.739528,0.001793,0.648496,0.019175,0.603153,0.018619,,,,,,,,,,,,
+idsse,Difüzyon (örnek ort.),1,7,0.998926,,0.989085,,0.911830,,0.838417,,0.706369,,0.655566,,0.000386,2,7,fark yok,-0.095391,7,7,Difüzyon daha gerçekçi,-0.038849,6,7,Difüzyon daha gerçekçi
+idsse,Gerçek vs. Gerçek,1,7,0.501802,,0.502425,,0.501130,,0.501893,,0.489260,,0.494671,,,,,,,,,,,,,
+metrica,LSTM,1,7,0.999851,,0.998274,,0.957975,,0.895737,,0.925973,,0.859595,,0.000059,2,7,fark yok,-0.049132,7,7,Difüzyon daha gerçekçi,-0.077150,7,7,Difüzyon daha gerçekçi
+metrica,Transformer,1,7,1.000000,,1.000000,,0.955795,,0.890713,,0.938240,,0.875559,,-0.000090,7,7,fark yok,-0.046952,7,7,Difüzyon daha gerçekçi,-0.089418,7,7,Difüzyon daha gerçekçi
+metrica,Transformer (pürüzsüz),1,7,0.999970,,0.997468,,0.967867,,0.909843,,0.926098,,0.856112,,-0.000060,6,7,fark yok,-0.059025,7,7,Difüzyon daha gerçekçi,-0.077275,7,7,Difüzyon daha gerçekçi
+metrica,CVAE,1,7,1.000000,,1.000000,,0.962417,,0.899489,,0.911669,,0.834230,,-0.000090,7,7,fark yok,-0.053575,7,7,Difüzyon daha gerçekçi,-0.062847,7,7,Difüzyon daha gerçekçi
+metrica,Difüzyon,1,7,0.999910,,0.997431,,0.908843,,0.833486,,0.848823,,0.759694,,,,,,,,,,,,,
+metrica,Gerçek vs. Gerçek,1,7,0.521932,,0.527767,,0.538934,,0.539258,,0.502204,,0.460954,,,,,,,,,,,,,
