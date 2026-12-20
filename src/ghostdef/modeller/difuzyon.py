@@ -123,6 +123,20 @@ class HayaletDifuzyon(HayaletTransformer):
             c0 = torch.einsum("kn,bnac->bkac", Bp, (x - taban) / self.olcek)
         return c0
 
+    def bilinen_doldur(self, c0, taban, bilinen, kirp: bool, n: int = 3, lam: float = 1.0):
+        """Zamansal doldurma (Kademe 2, plan docs/plans/2026-12-17-kademe2-kapali-dongu.md): `saha_kirp` örüntüsü; her turda yörünge
+        (isteğe bağlı sahaya kırpılıp) bilinen karelerde bilinen konumla değiştirilir, B⁺ ile katsayıya izdüşer.
+        bilinen = (konum [B,L,na,2] metre, maske [B,L] ya da [B,L,na] bool). `lam` < 1: yumuşak yönlendirme (bilinene lam ağırlığı)."""
+        Bm, Bp = self.taban_matrisleri(taban.shape[1], c0.device)
+        kn, m = normalize(bilinen[0].float()), bilinen[1]
+        m = m.reshape(*m.shape[:2], -1, 1)
+        for _ in range(n):
+            x = taban + self.olcek * torch.einsum("nk,bkac->bnac", Bm, c0)
+            x = x.clamp(0.0, 1.0) if kirp else x
+            x = torch.where(m, lam * kn + (1 - lam) * x, x)
+            c0 = torch.einsum("kn,bnac->bkac", Bp, (x - taban) / self.olcek)
+        return c0
+
     def yorunge(self, yigin, c0, taban) -> torch.Tensor:
         """Katsayı → [B,L,11,2] metre (B'de gözlenen geçmiş aynen başta)."""
         Bm, _ = self.taban_matrisleri(taban.shape[1], c0.device)
@@ -135,7 +149,12 @@ class HayaletDifuzyon(HayaletTransformer):
         a = gc.ivme(x, mask & uret[:, None])
         return (a - self.ivme_esik).clamp_min(0).sum() / a.numel() if a.numel() else x.sum() * 0
 
-    def forward(self, yigin) -> torch.Tensor:
+    def forward(self, yigin, bilinen=None, sert: bool = True, artan: bool = False) -> torch.Tensor:
+        """`bilinen` (yalnız çıkarım, kurulum A; bkz. `bilinen_doldur`): bu karelerde üretilen ajanlar verilen konumda kalır
+        (kapalı döngü); None iken çıktı eskisiyle bit düzeyinde aynıdır. `sert=False`: bilinen kareler yalnız DDIM x0 adımında yönlendirir,
+        çıktıya yapıştırılmaz; `artan=True`: yönlendirme ağırlığı adım ilerledikçe artar (1/S … 1)."""
+        if bilinen is not None and (self.training or self.kurulum != "A" or bilinen[0].shape[2] != self.na):
+            raise ValueError("bilinen yalnız çıkarımda, A kurulumunda ve üretilen ajan sayısı kadar sütunla verilir")
         bas, taban = self.taban(yigin)
         Bm, Bp = self.taban_matrisleri(taban.shape[1], taban.device)
         n_b = taban.shape[0]
@@ -163,12 +182,16 @@ class HayaletDifuzyon(HayaletTransformer):
             for i, t in enumerate(adimlar):
                 tt = torch.full((n_b,), t, device=c.device, dtype=torch.long)
                 c0 = self.x0_tahmini(yigin, c, tt, bas, taban, uret)
-                if self.saha_izdusum:   # verilen ajanlar birlestir'de gerçek değerine döner
+                if bilinen is not None:
+                    c0 = self.bilinen_doldur(c0, taban, bilinen, self.saha_izdusum, lam=(i + 1) / len(adimlar) if artan else 1.0)
+                elif self.saha_izdusum:   # verilen ajanlar birlestir'de gerçek değerine döner
                     c0 = self.saha_kirp(c0, taban)
                 if i + 1 < len(adimlar):
                     a, a_on = self.abar[t], self.abar[adimlar[i + 1]]
                     eps = (c - a.sqrt() * c0) / (1 - a).sqrt()
                     c = a_on.sqrt() * c0 + (1 - a_on).sqrt() * eps
             x = self.yorunge(yigin, c0, taban)
+            if bilinen is not None and sert:   # bilinen kareler aynen korunur
+                x = torch.where(bilinen[1].reshape(*bilinen[1].shape[:2], -1, 1), bilinen[0].to(x.dtype), x)
             ornekler.append(self.birlestir(yigin, x, uret, tam) if self.ortak else x[:, None])
         return torch.cat(ornekler, 1)

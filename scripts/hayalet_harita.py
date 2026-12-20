@@ -31,6 +31,17 @@ from mini_harita import KOK, ciz, segment_sec
 L = GECMIS + GELECEK
 
 
+def hann_agirlik(w: int, n_pencere: int) -> np.ndarray:
+    """Pencere içi Hann ağırlığı [L]: kenarda ~0 → pencere girip çıkarken ortalama sıçramaz (eps: segment başı/sonunda tek pencere
+    kalır; ilk pencerede ilk yarı, son pencerede ikinci yarı sönümsüz)."""
+    hw = np.sin(np.pi * (np.arange(L) + 0.5) / L) ** 2 + 1e-6
+    if w == 0:
+        hw[:L // 2] = 1.0
+    if w == n_pencere - 1:
+        hw[L // 2:] = 1.0
+    return hw
+
+
 def pencere_baslari(n: int, adim: int) -> list:
     if n < L:
         raise SystemExit(f"Segment {n} kare; en az {L} kare (5 s) gerekli")
@@ -80,14 +91,8 @@ def hayalet_uret(model, pos, mask, gor, top_z, adim: int = 10, n_ornek: int = 0,
     uret = yigin["uret"].cpu().numpy() if ortak else np.ones((len(baslar), A), bool)
     toplam, sayi = np.zeros((n, A, 2)), np.zeros((n, A))
     orn = np.zeros((n, n_ornek, A, 2))
-    # Hann ağırlığı: pencere kenarında ~0 → pencere girip çıkarken ortalama sıçramaz (eps: segment başı/sonunda tek pencere kalır)
-    hann = np.sin(np.pi * (np.arange(L) + 0.5) / L) ** 2 + 1e-6
     for w, b in enumerate(baslar):
-        hw = hann.copy()
-        if w == 0:
-            hw[:L // 2] = 1.0                                                    # segment başında sönümleme yok (tek pencere kalır)
-        if w == len(baslar) - 1:
-            hw[L // 2:] = 1.0                                                    # segment sonunda da
+        hw = hann_agirlik(w, len(baslar))
         a = hw[:, None] * uret[w][None]                                          # [L,A]
         toplam[b:b + L] += tahmin[w] * a[..., None]
         orn[b:b + L] += tum[w, :n_ornek].transpose(1, 0, 2, 3) * hw[:, None, None, None]
@@ -101,7 +106,7 @@ def hayalet_uret(model, pos, mask, gor, top_z, adim: int = 10, n_ornek: int = 0,
     return (h, orn / sayi_orn[:, :, None, None]) if n_ornek else h
 
 
-def yukle_mac(mac: str, yol: Path, cihaz: str = "cpu"):
+def yukle_mac(mac: str, yol: Path, cihaz: str = "cpu", d=None):
     """(model, d): `yol` (<maç>.pt) modeli — difüzyon ya da Transformer — ve maçın şablon sırasına dizilmiş verisi
     (pos/mask/rol/gorunur). Modelin test katı maç değilse durur (bir-maçı-dışarıda-bırak)."""
     if not yol.exists():
@@ -115,7 +120,8 @@ def yukle_mac(mac: str, yol: Path, cihaz: str = "cpu"):
         raise SystemExit(f"{yol}: model {mac} maçını test olarak dışarıda bırakmamış (veri sızıntısı)")
     model.eval()
     sab = Sablon(np.array(k["sablon"]["hucum"]), np.array(k["sablon"]["savunma"]))
-    d = dict(np.load(KOK / "data" / "processed" / "idsse" / f"{mac}.npz"))
+    # `d` verilirse (ortak_formata çıktısı; korner uçuş sahnesi) işlenmiş npz yerine o kullanılır
+    d = dict(np.load(KOK / "data" / "processed" / "idsse" / f"{mac}.npz")) if d is None else dict(d)
     d["gorunur"] = d.get("gorunur", d["mask"]) & d["mask"]
     so = d["seg_oyuncu"].copy()   # oyuncu kimlikleri de yuva sırasına (sahne3d_aktar kimlik ↔ yuva eşlemesi için)
     for taraf in (0, 1):

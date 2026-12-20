@@ -1,0 +1,24 @@
+kol,olcut,alt,deger,esik,kat_sayisi,hukum
+ortak,K2-E1,dikiş ivme aşımı kapalı < açık,0.1440 / 0.0015,kapalı<açık,0/7,kaldı
+ortak,K2-E1,dikiş ≤ 2 × kapalı döngünün dikiş dışı oranı,0.1440 / dışı 0.2454 (gerçek dikiş 0.0003),≤ 2×,7/7,geçti
+ortak,K2-E2,dilim 0–5 s ivme/saha dışı/çarpışma,0.1672 / 0.00001 / 0.86×,"≤0,20 / ≤0,005 / ≤1,5×",6/7/6 (7),geçti
+ortak,K2-E2,dilim 5–10 s ivme/saha dışı/çarpışma,0.2228 / 0.00001 / 1.01×,"≤0,20 / ≤0,005 / ≤1,5×",0/7/6 (7),kaldı
+ortak,K2-E2,dilim 10–15 s ivme/saha dışı/çarpışma,0.2684 / 0.00001 / 1.13×,"≤0,20 / ≤0,005 / ≤1,5×",0/7/6 (7),kaldı
+ortak,K2-E2,dilim 15–20 s ivme/saha dışı/çarpışma,0.2191 / 0.00003 / 1.20×,"≤0,20 / ≤0,005 / ≤1,5×",2/7/6 (7),kaldı
+ortak,K2-E3,sav genislik W1 son − ilk dilim,+0.783 m (ilk 2.08 son 2.87),"≤ +0,25 m",3/7,kaldı
+ortak,K2-E3,sav derinlik W1 son − ilk dilim,+0.211 m (ilk 2.27 son 2.48),"≤ +0,25 m",4/7,kaldı
+ortak,K2-E3,sav takım alanı son/ilk,0.962,"≥ 0,8",7/7,geçti
+ortak,K2-E3,atk genislik W1 son − ilk dilim,-3.306 m (ilk 7.31 son 4.00),"≤ +0,25 m",6/7,geçti
+ortak,K2-E3,atk derinlik W1 son − ilk dilim,-0.152 m (ilk 1.85 son 1.70),"≤ +0,25 m",6/7,geçti
+ortak,K2-E3,atk takım alanı son/ilk,1.030,"≥ 0,8",7/7,geçti
+ortak,HÜKÜM,E1 + E2 + E3,"E1 kaldı, E2 kaldı, E3 kaldı",hepsi,,kaldı
+hayalet,K2-E1,dikiş ivme aşımı kapalı < açık,0.0837 / 0.0002,kapalı<açık,0/7,kaldı
+hayalet,K2-E1,dikiş ≤ 2 × kapalı döngünün dikiş dışı oranı,0.0837 / dışı 0.1782 (gerçek dikiş 0.0004),≤ 2×,7/7,geçti
+hayalet,K2-E2,dilim 0–5 s ivme/saha dışı/çarpışma,0.1383 / 0.00162 / 1.07×,"≤0,20 / ≤0,005 / ≤1,5×",7/7/6 (7),geçti
+hayalet,K2-E2,dilim 5–10 s ivme/saha dışı/çarpışma,0.1437 / 0.00022 / 1.26×,"≤0,20 / ≤0,005 / ≤1,5×",7/7/4 (7),kaldı
+hayalet,K2-E2,dilim 10–15 s ivme/saha dışı/çarpışma,0.1737 / 0.00024 / 1.33×,"≤0,20 / ≤0,005 / ≤1,5×",6/7/6 (7),geçti
+hayalet,K2-E2,dilim 15–20 s ivme/saha dışı/çarpışma,0.1615 / 0.00056 / 1.41×,"≤0,20 / ≤0,005 / ≤1,5×",7/7/4 (7),kaldı
+hayalet,K2-E3,sav genislik W1 son − ilk dilim,-1.172 m (ilk 2.45 son 1.27),"≤ +0,25 m",6/7,geçti
+hayalet,K2-E3,sav derinlik W1 son − ilk dilim,+0.289 m (ilk 2.03 son 2.32),"≤ +0,25 m",4/7,kaldı
+hayalet,K2-E3,sav takım alanı son/ilk,1.045,"≥ 0,8",7/7,geçti
+hayalet,HÜKÜM,E1 + E2 + E3,"E1 kaldı, E2 kaldı, E3 kaldı",hepsi,,kaldı
