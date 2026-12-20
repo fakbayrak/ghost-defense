@@ -1,0 +1,17 @@
+tur,veri,a,b,fark,ga_alt,ga_ust,kat_a_iyi,n,a_dogruluk_iyi,a_dogruluk_kotulesmedi,gercekcilik_kat_galibi,a_daha_gercekci
+korner,pff_dog,difuzyon_ayarli,sablon,-0.1965585760124701,-0.30546349290457364,-0.09386979401692604,3,567,True,True,4,True
+korner,pff_dog,difuzyon_ayarli,adamadama,-2.5309336189010394,-2.6797706120364713,-2.375504503503552,4,567,True,True,4,True
+korner,pff_dog,difuzyon_ayarli,transformer,0.7053164224053776,0.6598857648055743,0.7530492338772578,0,567,False,False,0,False
+korner,pff_dog,difuzyon_ayarli,difuzyon,-0.074560141622451,-0.10854598810028172,-0.04123328080720748,3,567,False,True,0,False
+korner,idsse,difuzyon_ayarli,sablon,1.7174760008717669,1.085937105188702,2.411190631300562,1,50,False,False,1,False
+korner,idsse,difuzyon_ayarli,adamadama,-0.8299890013603544,-1.393080636680446,-0.16514695689912098,3,50,True,True,0,False
+korner,idsse,difuzyon_ayarli,transformer,1.8655913367500063,1.4432878208484619,2.320615937110654,0,50,False,False,0,False
+korner,idsse,difuzyon_ayarli,difuzyon,0.2577563736079213,0.02412220709813774,0.4941111946376557,2,50,False,False,0,False
+serbest,pff_dog,difuzyon_ayarli,sablon,-1.1309702675555504,-1.4428576980831898,-0.8371946074338786,4,208,True,True,4,True
+serbest,pff_dog,difuzyon_ayarli,adamadama,-2.13617989394458,-2.3390413834510344,-1.9272392159263085,4,208,True,True,4,True
+serbest,pff_dog,difuzyon_ayarli,transformer,0.8652156164344823,0.7866153853823669,0.9474124982133166,0,208,False,False,1,False
+serbest,pff_dog,difuzyon_ayarli,difuzyon,-0.197202463394123,-0.27908786761775245,-0.11930083734105053,4,208,True,True,3,True
+serbest,idsse,difuzyon_ayarli,sablon,0.9956625147999189,-1.3814327676363736,3.1698676429632187,1,12,False,False,1,False
+serbest,idsse,difuzyon_ayarli,adamadama,1.570108039487373,0.3530209707037366,2.7815400120944034,1,12,False,False,1,False
+serbest,idsse,difuzyon_ayarli,transformer,2.7640675502091,1.748460866078533,3.796012547349225,1,12,False,False,1,False
+serbest,idsse,difuzyon_ayarli,difuzyon,0.439263705415666,-0.06491403797765957,0.975875148855888,2,12,False,False,2,False
