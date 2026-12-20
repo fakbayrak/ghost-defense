@@ -744,6 +744,51 @@ Kademe 1 hükmü (kaldı) olduğu gibi geçerli; bu sonuç "sonradan iyileştirm
   sabit → boşluğa koşu pasla tutarsız; Kademe 3'ün işi).
 - J03WMX'te λ 0,04 en iyi epoch ince ayarın ilk epoch'u (karma doğrulama sonrası epoch'larda düzelmedi). Tek tohum.
 
+## Tepki veren hücum, Kademe 2: kapalı döngü uzun üretim (yerel 7 kat, tohum 0, K 20, S 5) — 2026-12-17
+
+Plan `docs/plans/2026-12-17-kademe2-kapali-dongu.md` (+ "Sapma"). `scripts/kapali_dongu.py`, `HayaletDifuzyon(yigin, bilinen=, sert=, artan=)` (yalnız ekleme;
+`bilinen=None` eski çıktıyla bit düzeyinde aynı), `tests/test_kapali_dongu.py`. Uzun segment ≥20 s (test maçı başına 26–47; eşik sonuçtan önce 20 s), ilk 20 s,
+6 pencere / adım 3 s; kollar ortak = `r1b_df_l0.04` + saha izdüşümü, hayalet = `d3_v`; açık döngü referansı = bağımsız pencereler (adım 1 s) + Hann.
+Çıktılar `outputs/sonuclar/kademe2_{kat,E1,E2,E3,hukum,dogrulama,dogrulama_ozet}.csv`, `kademe2_ozet.png`, günlük `outputs/ayar_gunluk/kademe2_*.log`.
+
+- **Duman (J03WOH, TEST katı; yöntem seçimi için kullanılmadı, yalnız sorunu gösterdi):** bilinen karelere sert yazımda dikiş ±0,2 s ivme aşımı kapalı 0,77 / 0,71
+  (ortak / hayalet), açık ≤0,002; dikişte hız p99 28 m/s. Neden: pencere ucu artefaktı bilinen olarak taşınıyor, sert yazım spline kalıntısını dikişe büküyor
+  (`kademe2_duman_sert_J03WOH.csv`). Plan 'Sapma' ile yumuşak yönteme geçildi; K2-E1 yeniden tanımlandı (dikiş ≤ 2 × dikiş dışı aşım ve kapalı < açık).
+  Dikişler artık iki yandan ölçülür: yeni pencerenin başı ve önceki pencerenin işlenen sonu.
+- **Yöntem seçimi (yalnız katın doğrulama maçı, ADE'ye bakılmadı; 7 kat):** A = x0'da yönlendirme + örtüşmede Hann çapraz sönüm; B2/B4 = A + pencere sonundaki
+  2/4 kare taşınmaz; C = B2 + artan yönlendirme ağırlığı (A/B yetmediği için). Ort. dikiş aşımı (kapalı; dışı; açık), kol ortak / hayalet:
+
+| Aday | ortak dikiş / dışı | hayalet dikiş / dışı | E1a (kapalı<açık) | E1b (≤2× dışı) | E2 ivme dilim kat sayıları ortak / hayalet |
+|---|---|---|---|---|---|
+| A | 0,441 / 0,264 | 0,296 / 0,188 | 0/7 | 7/7 | 7/0/0/0 · 7/0/0/0 |
+| B2 | **0,145 / 0,246** | **0,084 / 0,178** | 0/7 | 7/7 | 7/0/0/1 · 7/7/6/6 |
+| B4 | 0,340 / 0,320 | 0,229 / 0,229 | 0/7 | 7/7 | 5/0/0/0 · 7/0/0/0 |
+| C | 0,167 / 0,269 | 0,095 / 0,191 | 0/7 | 7/7 | 5/0/0/0 · 7/6/6/6 |
+
+  Hiçbiri tüm kuralı geçmedi (E1a her adayda 0/7); kural gereği ivme_genel en düşük **B2** seçildi (ortak 0,22 / hayalet 0,15).
+- **Test, B2 (7 kat) — hüküm: kaldı (her iki kol; ince ayar yapılmadı, Kademe 2b ayrı onay):**
+
+| Ölçüt | ortak | hayalet |
+|---|---|---|
+| K2-E1 dikiş aşımı kapalı < açık | 0,144 vs 0,0015 · 0/7 **kaldı** | 0,084 vs 0,0002 · 0/7 **kaldı** |
+| K2-E1 dikiş ≤ 2 × dışı | 0,144 / dışı 0,245 · 7/7 geçti | 0,084 / dışı 0,178 · 7/7 geçti |
+| K2-E2 ivme aşımı (≤ %20), dilim 0–5/5–10/10–15/15–20 s | %16,7 · 22,3 · 26,8 · 21,9 (kat 6/0/0/2) **kaldı** | %13,8 · 14,4 · 17,4 · 16,2 (7/7/6/7) geçti |
+| K2-E2 saha dışı (≤ %0,5) | ≤ %0,003, 7/7 geçti | ≤ %0,16, 7/7 geçti |
+| K2-E2 çarpışma / gerçek (≤ 1,5×) | 0,86 · 1,01 · 1,13 · 1,20×, 6/7 geçti | 1,07 · 1,26 · 1,33 · 1,41×; dilim 5–10 ve 15–20'de 4/7 **kaldı** |
+| K2-E3 savunma genişlik / derinlik W1 son − ilk (≤ +0,25) | +0,78 (3/7) / +0,21 (4/7) **kaldı** | −1,17 (6/7) geçti / +0,29 (4/7) **kaldı** |
+| K2-E3 takım alanı son/ilk (≥ 0,8) | 0,96 geçti (hücum 1,03) | 1,05 geçti |
+
+  (E3 ortak hücum W1: −3,3 / −0,15 → geçti.) Rapor: ADE kapalı döngüde açıktan hep küçük (ortak 10,4 / 8,4 / 7,9 / 8,0 m, açık 10,5 / 9,2 / 8,7 / 8,6; hayalet
+  7,40 / 6,31 / 5,93 / 6,00, açık 7,39 / 6,48 / 6,13 / 6,19) → ufukla büyümüyor (ilk 5 s en büyük; model tipik tepkiyi üretir, sapma hata sayılmaz). Dikişte hız p99 kapalı 17,0 / 14,1 m/s, açık 6,1 / 5,4.
+- **Bulgu:** K2-E1'in "kapalı < açık" koşulu bu yapıda ulaşılamaz: açık döngü ~16 örtüşen pencerenin Hann ortalamasıdır (ivme aşımı iç dilimlerde ≈0; uç
+  dilimlerde, tek pencere kaldığı için, %6–8), kapalı döngü ise tek pencerenin ham çıktısını zincirler (iç dilimlerde de %14–27). Yani kapalı döngünün ivme
+  sorunu dikişten çok ham pencere çıktısının pürüzlülüğü; yumuşak yönlendirme + 2 karelik kenar payı dikişi dikiş dışı seviyeye indirdi (E1b 7/7) ama dışı
+  seviye E2 eşiğinin (%20) üstünde kaldı (ortak). Hayalet kolu (yalnız savunma) ortakdan belirgin daha temiz (E2 ivme geçti), takım şekli genişlikte düzeliyor,
+  derinlik W1 +0,3 m kayıyor.
+- Kısıtlar: tek tohum; B4'ün B2'den kötü çıkması (kenar payı artınca yeniden üretilen kısım uzuyor) tek tohumda açıklanmadı; yöntem seçimi 7 kat doğrulamada
+  bu kural + ivme_genel ile yapıldı (ADE'siz). Demo: `outputs/sahne3d/J03WOH_seg27_kademe2.json` (ortak model, B2, zincir 0, 317 kare; mevcut demolara dokunulmadı).
+- **Kademe 2b kapatıldı (Faruk kararı 2026-12-20):** eğitimsiz çarpışma itmesi + şekil çekimi yapılmayacak. Gerekçe: ortak koldaki asıl sorun (tek pencere ivme pürüzlülüğü) bununla çözülmez; test sonucunu gördükten sonra yönlendirme eklemek ve E1 ölçütünü değiştirmek metodolojik risk. Raporda sınırlılık + gelecek çalışma olarak yer alır (adaylar: DDIM x0 adımında çarpışma itmesi, şekil çekimi, zamansal maskeli kısa ince ayar).
+
 ## Pas isabet modeli (Ek hedef 3: P1 + P2) — 2026-12-14
 
 Plan `docs/plans/2026-12-14-pas-modeli.md` · `ghostdef.data.pas`, `ghostdef.modeller.pas`, `scripts/pas_egit.py`, `pas_tohum.py`,
@@ -838,7 +883,8 @@ ham → işlenmiş log-loss +0,0077 [+0,0067, +0,0087].
 
 Sıralama beklenen gibi: gerçek < hayalet < savunmasız. Eşleştirilmiş farklar (maç-bootstrap): hayalet − gerçek(işl.) +0,0083 [+0,0066,
 +0,0098]; deterministik − difüzyon hayalet +0,0059 [+0,0050, +0,0068]; savunmasız − hayalet +0,0099 [+0,0073, +0,0125]. Yani hayalet,
-gerçek savunmanın pas başarısına dair taşıdığı bilginin yaklaşık %45'ini (0,0083 / 0,0182) boşluk bırakmaksızın yeniden üretiyor; difüzyon
+savunmasız → gerçek log-loss açığının (0,0182) yaklaşık %54'ünü (0,0099 / 0,0182) kapatıyor; kalan %46 (0,0083) gerçek savunmaya özgü
+(düzeltme 2026-12-16: önceki sürüm kalan payı "%45 yeniden üretiyor" diye yanlış okumuştu); difüzyon
 hayaleti deterministikten anlamlı iyi. **Büzülme (AS1 bağı):** deterministik hayalette ort. p 0,847 (difüzyon 0,853, gerçek 0,850); pasları
 kolay göstermiyor, tersine hafif zor gösteriyor (sapma −0,031 vs −0,025); ayırıcılık (AUC) deterministikte daha düşük → büzülmüş
 savunma pasa ilişkin bilgiyi daha az taşıyor. Tek örnek hayalet (K ortalamasız) log-loss 0,268: örnek başına kıyas deterministikle aynı düzeyde,
@@ -863,3 +909,113 @@ doğruluk düşmemişti ama PFF'de doğrudan doğrulanmadı. (ii) Hayalet yalnı
 (segment dışı, kısa segment, takım farkı) dışarıda → seçim yanlılığı (ölü top/duran an yakınındaki paslar eksik). (iv) Hayalet pencere
 uçlarında hız sıçraması bilinen sorun (difüzyon bölümü); pas karelerinde etkisi ölçülmedi. (v) Δ nedensel değil.
 Süre: hayalet üretimi ~4 dk/maç (RTX 5070, K 20) → 64 maç ≈ 4,2 saat; pas modeli 8 kat eğitimi ~2 dk.
+
+
+## Video girişi V4 — hayalet(etiket) ↔ hayalet(video), yalnız dev klipleri 021/022/023 (2026-12-17; `scripts/video_degerlendir.py`)
+
+Plan `docs/plans/2026-12-16-video-girisi.md` (V4). Kurulum A, difüzyon d3_v (K 20) + Transformer (lr 1e-4), 7 kat × 3 tohum, yalnız çıkarım; GSR
+hiçbir katın eğitiminde yok. Üç kol: etiket girdisi, video (V3 süzgeçli), ham (süzgeçsiz, `data/processed/gsr/video_ham/`). Aynı gürültü
+(`manual_seed(0)`, aynı yığın). Yuvalar etiket kolundan türetilen harita ile PFF şablonundan kat şablonuna çevrilir, üç kola aynı harita.
+ADE son 3 s, yalnız etiket kolunda **görülen** savunmacı yuva-karelerinde (doldurulanlar gerçek değil); AS3'le aynı ana metrik ortADE.
+Pencere grupları: video hücum girdisinin gözlenen oranı ≥0,5 → "gözlenen", altı "doldurulan" (A'da savunma girdi değil, anlamlı eksen hücum girdisi).
+Sonuçlar (`outputs/sonuclar/video_{satirlar,ozet,pencere}.csv`, `video_ozet.png`; kat ort. ± kat std, 3 tohum ort.):
+- 26/26 pencere iki/üç kolda da modele girdi (işlenebilir oran 1,0; V3'te elenen yok); hücum girdisinde gözlenen oran etiket 0,52–0,87, video 0,35–0,45.
+- ΔADE (video − etiket girdisi, tüm pencereler): Difüzyon +1,71 ± 0,12 m (6,79 → 8,50), Transformer +1,53 ± 0,11 m (7,17 → 8,69). **AS3 simülasyonu (KG)
+  +0,15 ± 0,01 / +0,09 ± 0,01 m → simülasyon gerçek video bozulmasını ~10× düşük tahmin ediyor** (kadraj dışı doldurma + iz kopması + sıçrama simüle edilmiyor).
+- Gözlenen pencereler (n≈9/klip): Δ +0,37 (Difüzyon) / +0,97 m (Transformer); doldurulan (n≈17): +2,48 / +2,17 m → bozulmanın çoğu kadraj dışı doldurmadan.
+  Klip farkı büyük: 023'te (hücum gözlenen %35) +4 m, 022'de ≈ 0.
+- Ham (süzgeçsiz) ≈ süzgeçli: ΔADE farkı ≤0,02 m (difüzyon), Transformer gözlenen pencerede ham 0,32 m daha iyi → sıçrama süzgeci ADE'ye fayda
+  getirmiyor (dev'de 3 klip, hüküm zayıf).
+- Hayalet farkı (aynı gürültü, K örnek ortalaması): Difüzyon 4,6 m, Transformer 4,4 m; eşleşen örnek farkı ≈ aynı (+0,05). Bu fark tipik savunmadan sapmadır,
+  kalite değil; AS3'te karşılığı yok (orada yalnız ADE ölçüldü).
+- Gerçekçilik: ivme aşımı etiket → video Difüzyon %23 → %29, Transformer %98 → %98,5; saha dışı %2,4 → %2,9 / %0,8 → %1,0.
+- Tohum yayılımı büyük (t1 etiket ADE 7,3/8,1 vs t0 6,4/6,9); kıyas hep aynı tohum içinde Δ ile.
+Kısıtlar: top z = 0 (GSR'de z yok; Metrica'da etkisi ≤0,01 m), eşik/gruplama kararı yalnız dev'de, hüküm 3 klipten.
+
+### V4b — kadraj dışı hücumu ortak modelle doldurma (`video_model` kolu, dev 021/022/023, 7 kat × 3 tohum; 2026-12-17)
+`scripts/video_model_doldur.py` (`video_degerlendir.py --model-kol`): ortak model `r1b_df_l0.04` (yerel, yalnız tohum 0 eğitimi; tohum yalnız örnekleme/hayalet) + saha izdüşümü,
+S 5, K 20; gözlenen hücum + top girer, video savunması girmez; gözlenen kareler `bilinen` ile birebir sabit, yuva bazında karışık (kare bazlı) maske destekli.
+Her hayalet örneği k kendi hücum örneği k'yi alır. `hepsi` = yalnız gözlenen bilinen; `kisa` = gözlenen + (a) ara değer + (b) ekstrapolasyon bilinen, yalnız (c) şablon modele.
+- ΔADE (ortADE, etikete göre, tüm pencereler, kat ort. ± std): Difüzyon video +1,71 → hepsi +1,53 → **kisa +1,43 ± 0,09**; Transformer +1,53 → +1,48 → **+1,29 ± 0,13**.
+  Video − kisa (ort.): Difüzyon +0,27 (7/7 kat, 21/21 kat×tohum), Transformer +0,23 (7/7, 20/21). hepsi: 022 klibinde kötüleşiyor (−0,40/−0,71) → seçilen kisa.
+- Doldurulan pencereler: Difüzyon +2,48 → +2,20, Transformer +2,17 → +2,06; gözlenen pencereler: +0,37 → +0,05 (Difüzyon).
+- Doldurma konum hatası (etikette görünen hücumcuya uzaklık, video'da görülmeyen kareler): şablon 8,84 m; model kisa 8,83; hepsi 10,44 m. Yani model konumu daha doğru tahmin etmiyor
+  (kisa ≈ şablon; modele bırakılan (c) karelerde 11,1 vs 10,4 m daha kötü) — ΔADE kazancının nedeni konum doğruluğu değil, hücumun daha tutarlı/tipik yapısı olabilir (doğrulanmadı).
+- ivme aşımı Difüzyon %29,0 → %29,9 (kisa; hepsi %34,3), saha dışı %2,9 → %2,6; Transformer değişmedi.
+Çıktılar: `outputs/sonuclar/video_model_{satirlar,ozet,doldurma}.csv`. Mevcut `video_*.csv` dokunulmadı; etiket/video satırları yeniden üretimde birebir aynı (756/756, fark 0).
+
+### V4 test (54 klip, 7 kat × 3 tohum; 2026-12-18)
+096'nın tahmini yok (Colab p5'ten çıkmadı) → test 54 klip. ΔADE (etikete göre, tüm pencereler): Difüzyon video +2,67 ± 0,09 / ham +2,52; Transformer +3,02 / ham +2,80
+(dev'de +1,71 / +1,53 → test dev'den ~1 m kötü). Gözlenen pencereler +0,85 / +1,41, doldurulan +3,07 / +3,42. Süzgeç (12 m/s) testte ADE'yi ~0,15 m kötüleştiriyor
+(dev'de etkisizdi). AS3 sim. KG−temiz +0,15 / +0,09 → gerçek video ~18–35× kötü.
+- Model doldurma `kisa` (`video_model_*.csv`, dev+test birlikte yeniden üretildi): Difüzyon +2,41 ± 0,08 (video − kisa +0,27; 7/7 kat, 19/21 kat×tohum, 34/54 klip) → dev'deki
+  kazanç (+0,27) testte tekrarlandı. Transformer +2,99 (video − kisa +0,05; 4/7 kat, 14/21) → testte anlamlı kazanç yok (dev +0,23). Gözlenen pencereler Difüzyon +0,73,
+  doldurulan +2,84. Doldurma konum hatası testte modelde daha iyi: tüm 9,76 vs şablon 10,86 m; şablon (c) kareleri 11,0 vs 13,6 m (dev'de fark yoktu).
+
+### SoccerTrack v2 panorama: GSR hattı genellenmiyor (2026-12-18) → değerlendirme dışı
+M7 (128057) 1. devre, 10 × 30 s parça (SNGS-900..909, ~4,5 dk aralık), Colab 8b, aynı sn-gamestate hattı (yayın görüntüsüyle eğitilmiş). Etikette her karede 22 oyuncu
+(panorama sahanın tamamını görür); hat kare başına yalnız 1,0–6,8 oyuncu tespit ediyor (parça ortalaması), tespitlerin saha içi oranı parçaya göre %28–100 (kalibrasyon bazı
+parçalarda on binlerce metreye ıraksıyor), etiketle eşleşen tespit 12–139 / 16 500 (eşleşenlerde medyan hata 2,8–4,2 m). Neden: 4096×1080 sabit panoramada oyuncular küçük
+(dedektör) ve kamera açısı yayından farklı (saha modeli). Karar (Faruk 2026-12-18): SoccerTrack video değerlendirmesinden çıkarıldı, raporda alan kayması sınırlılığı olarak
+yazılır; panoramayı karolara bölme / veri setinin kendi kalibrasyonu ayrı veri hattı → kapsam dışı. TRT (yayın, 7655 kare): %94 karede tespit, ~8 oyuncu/kare, top 1844 karede,
+saha içi %74 → V5'e girer (sahne seçici yakın plan/tekrarları ayıklar).
+
+### V5 — etiketsiz yayın videosundan uçtan uca hayalet: TRT Euro 2024 finali (2026-12-18; `scripts/video_hayalet.py`, `ghostdef.data.video_giris`)
+Girdi: `data/raw/video/trt_euro24_final.mp4` (720p, 25 fps, 5:06 / 7655 kare) + Colab 8b `sn-gamestate` ham çıktısı (`data/raw/gsr/trt-*.zip`, `SNGS-950`). Tüm modeller aynı IDSSE
+katından (`J03WMX`, tohum 0): hücum doldurma `r1b_df_l0.04` (`kisa`, saha izdüşümü, S 5, K 20), hayalet `d3_v` (K 20) + Transformer (`a3_lr1e-4`), ardışık pencerelerde Hann birleştirme.
+- **Sahne seçici ve geniş açı süzgeci:** `ffmpeg scdet` (eşik 10) → 41 sahne kesmesi. Geniş açı eşikleri yalnız GSR dev kliplerinden (021/022/023; test/TRT'ye bakılmadı): kalibrasyon
+  var, kamera eğimi ≥45,9°, saha içi oyuncu ≥6, saha içi oran ≥0,8 (≤0,5 s kopukluklar kapatılır; kamera konumu ve odak ölçek belirsizliğinden süzülmez — TRT odak medyanı 6920 > dev p99 5351).
+  Sonuç: **3500 kare (%45,7) geniş açı**; zaman çizelgesi 105 aralığa ayrıldı: **15 parça** (≥5 s kesintisiz geniş açı, toplam 120,4 s), **29 kısa** (<5 s geniş açı, 37,7 s), **61 atılan**
+  (148,1 s: `az_oyuncu` 42 aralık / 117,8 s — yakın plan, tekrar, tribün; `kamera_egimi` 6 / 17,4 s; `kalibrasyon_yok` 7 / 9,7 s; `saha_disi_orani` 6 / 3,3 s).
+- **Ana darboğaz — seyrek top tespiti:** GSR V1–V4'te top etiketten geliyordu; etiketsiz videoda TrackLab ham çıktısındaki `role == "ball"` tespitleri kullanıldı (geniş açı karelerde 791 ham
+  tespit → 40 m/s hız süzgeci 84 izole sıçramayı attı → **707 kare, geniş açının %20,2'si**). 15 geniş açı parçasının **13'ünde** (`pencere_yok`, 102,4 s) geçerli 5 s pencere çıkmadı:
+  9 parçada top neredeyse hiç bulunamadı (`top_tespit` 0–19, `elenen_topsuz`), 4 parçada top boşlukları ara değer sınırını aştı veya ≤1,5 m temasla top sahibi takım belirlenemedi
+  (`elenen_sahipsiz` / `elenen_top_eksik`). Yalnız **parça 4** (109,8–118,1 s, 8,28 s, 148 top tespiti) ve **parça 10** (215,4–225,2 s, 9,72 s, 149 top tespiti) pencere üretti.
+- **Katı koşu (önceden sabit V4b/V5 kuralı: `--top-bosluk-s 1.0`, `--hucum-esik 0.5`; `video_hayalet_trt_{parcalar,ozet}.csv`):** **0 bölüm üretildi.** Parça 4'teki 4 aday pencerenin 3'ü
+  >1 s top boşluğundan elendi, kalan tek pencerenin hücum gözlenen oranı 0,480 ≤ 0,50; parça 10'daki 3 pencerenin medyan oranı 0,246 ≤ 0,50 (`hucum_gozlenen_orani_dusuk`).
+- **Gevşek koşu (demo; `--top-bosluk-s 2.0`, `--hucum-esik < 0,47`; `video_hayalet_trt_gevsek_{parcalar,ozet}.csv`):** Top ara değer sınırı 2 s yapılınca parça 4'teki 4 pencerenin tamamı
+  korundu (`top_kapsam` 0,84 → 1,00; pencere hücum gözlenen oranları 0,511 / 0,480 / 0,475 / 0,480, ort. **0,486**, medyan 0,480) ve tek bir **8,0 s bölüm (`video_trt_gevsek_p04_b1`)**
+  üretildi → `outputs/sahne3d/video_trt_gevsek_p04_b1.json` (`--kenar 5` kırpmasıyla 7,0 s / 70 kare, hem Difüzyon hem Transformer hayaleti) ve `outputs/mini_harita/video_trt_gevsek_p04_b1.{gif,mp4}`.
+  Parça 10 (oran 0,246) yine elendi.
+- **Yorum ve sınırlılıklar:** Uçtan uca boru hattı (sahne kesmesi → geniş açı seçimi → iz birleştirme/süzgeç → ortak modelle hücum doldurma → hayalet + 3D/2D çıktı) ham yayın videosunda
+  çalışıyor; ancak `sn-gamestate`'in zayıf top dedektörü ve tek kamera kadrajında hücumcuların yarısından fazlasının sıkça kadraj dışında kalması kullanılabilir süreyi ciddi kısıtlıyor
+  (5 dk kurgulu özette ~2 dk geniş açıdan yalnız ~8 s sınırda bölüm). Etiket olmadığı için TRT çıktısı yalnız niteliksel sistem doğrulamasıdır; nicel sonuç GSR V4 testidir (54 klip).
+
+## Korner ve ortalanan serbest vuruş hayalet savunması (Ek hedef 5; 2026-12-17, plan `2026-12-17-korner-duran-top.md`)
+Tek an (vuruş anı), keşif amaçlı. Veri: PFF 567 korner (112 kısa) + 208 ortalanan serbest vuruş (olay anlık görüntüsü; savunmacıların %39'u kornerde VISIBLE, geri kalan ESTIMATED);
+IDSSE test 50 korner + 12 serbest vuruş (DFL damgası vuruştan medyan 1,5 s önce → vuruş karesi izden: top ölüden canlıya geçtiği ilk kare; 57 kornerden 50'si bulundu). Hedef: 10 saha savunmacısı (küme, kaleci hariç),
+metrik Macar eşleştirmeli. PFF 4 maç grubu katı (doğrulama = 16 maç), IDSSE test = 4 kat modelinin ortalaması. Ölçütler sonuçlardan önce plana yazıldı. Kodlar `scripts/korner_*.py`, `ghostdef.data.korner`; sonuçlar `outputs/sonuclar/korner_*.csv/png`.
+- **Eşleştirilmiş ortalama hata (m), korner PFF doğrulama / IDSSE:** rol ortalaması 4,35 / 3,99 · adam adama 6,68 / 6,54 · Transformer **3,44 / 3,84** · difüzyon ortADE 4,22 / 5,45 (minK₂₀ 3,07 / 3,89).
+  Serbest vuruş: 5,20 / 6,56 · 6,21 / 5,98 · **3,21 / 4,79** · 4,27 / 7,11 (minK 2,97 / 5,36).
+- **Hükümler (plandaki kurallar):** Transformer rol ortalamasından PFF'de açık farkla iyi (korner −0,90 m, GA [−1,02, −0,80], 4/4 kat; serbest −2,00), IDSSE'de korner −0,15 m (GA 0'ı içeriyor; kat başı 3,15–4,90 m dalgalı) → **IDSSE'de yalnız serbest vuruşta (12 örnek) anlamlı; korner için tutarsız**. Adam adama (s=6 m kale yönünde, eğitimden seçildi) her yerde en kötü.
+  **Difüzyon ortADE'de Transformer'dan her yerde kötü** (+0,78 m PFF korner, +1,61 IDSSE) ve gerçekçilik ölçütlerinde de üstün değil (daha gerçekçi: PFF korner 1/4 kat, IDSSE 0/4) → H1 (difüzyon daha gerçekçi) bu veri/kurulumda **desteklenmedi**; yalnız minK (çeşitlilik) avantajı: minK₂₀ Transformer'ın tek tahmin hatasından düşük (PFF korner 3,07 < 3,44; IDSSE 3,89 > 3,84 → eşit).
+  Gerçekçilik: ceza sahası içi sayı W1 Transformer ≈ difüzyon (0,51 / 0,54 PFF korner); altı pas W1 Transformer daha düşük (0,72 / 0,96).
+- **Direk tutma ölçütü bilgisiz:** gerçekte ≤1,5 m'de savunmacı oranı PFF'de %2 / %0,4, IDSSE'de %0 → tüm modellerde fark ≈0, karar dışı.
+- Sınırlar: PFF hedefleri çoğunlukla ESTIMATED (VISIBLE-yalnız hata Transformer 2,84 / rol ort. 3,32 / difüzyon 3,77 m); IDSSE serbest vuruş n=12; IDSSE'de kat modelleri arası fark büyük (Transformer 3,15–4,90) → kat ortalaması bile gürültülü.
+
+- **Difüzyon ayar turu (K3b, 2026-12-17; `scripts/korner_ayar.py`, `korner_ayar_*.csv`, `korner_*_ayarli.*`):** seçim yalnız PFF doğrulama korner ortADE. Adaylar (epoch 2500/sabır 400; referans 1500/300): `ref_uzun`, lr 2e-4, **lr 1e-3**, d128, k4. Kat 0 (ref 4,06): lr 1e-3 4,01 · d128 4,03 · lr 2e-4 4,07 · ref_uzun 4,12 → süre uzatmak yaramıyor. **Sapmalar (sonuç görüldükten sonra, bütçe/GPU paylaşımı):** kat 2 eleme eşiği 0,15 → 0,05 m (yalnız lr 1e-3 ve d128 kat 2'ye geçti), `k4` kat 0 epoch 962'de bırakıldı (ara doğrulama ~4,3 > diğerleri ~4,1; seçimde yok). Kat 0+2: lr 1e-3 4,19 · ref 4,27 · d128 4,31 → yalnız lr 1e-3 ilerledi; 4 kat: **lr 1e-3 4,15 vs ref 4,22 (−0,07 ≥ 0,05) → seçildi**. DDIM adımı (4 kat): lr 1e-3 S10/25/50 = 4,31/**4,16**/4,22 → 25 kaldı. Ayarlı (`difuzyon_ayarli`) korner PFF/IDSSE ortADE 4,15 / 5,71 (minK 3,04 / 4,29), serbest 4,07 / 7,55; ayarsız 4,22 / 5,45. **Hüküm değişmedi:** ayarlı vs Transformer +0,71 (PFF) / +1,87 (IDSSE) m, gerçekçilikte 0/4 kat; vs ayarsız difüzyon PFF −0,07 (eşik 0,10 altı → "iyi" değil), IDSSE +0,26 (kötü) → ayar IDSSE'ye genellenmiyor; H1 yok, en başarılı model Transformer (3D sahneler değişmedi). Ayar farkları kat gürültüsü içinde (≤0,1 m).
+- **Uçuş anı 3D (K4c, 2026-12-17; eğitimsiz, yalnız görsel, ölçülmedi; `scripts/korner_sahne3d.py --model transformer --ucus ayar/d3_v/t0/A` → `outputs/sahne3d/korner_ucus_J03WMX_7.json`, `korner_ucus_J03WPY_10.json`):** gerçek iz vuruştan 1 s önce–5 s sonra (10 Hz, 61 kare); hayalet vuruş karesine kadar korner Transformer (kat 0), sonra smoothstep geçişle açık oyun d3_v (kurulum A, test maçı = sahnenin maçı olan kat, tohum 0, pencere vuruş karesinde başlar). Uçuş bölümü GENEL açık oyun davranışıdır (duran topa özel değil). **Dağılım:** ölü top ve top-sahibi-belirsiz (`sahip` −1) kareler eğitim segmentlerinde yok → vuruştan sonraki ilk 1,4–1,8 s (top havada, kimse kontrol etmiyor) eğitimde hiç görülmedi; J03WMX'te vuruş+1,8 s sonrası 62 karelik segmentte (eğitim penceresi var), J03WPY'de yalnız 40 karelik segment (5 s pencere yok) → uçuş hayaleti dağılım dışı, güvenilir değil. Pencere vuruş karesinde başlatıldığından ölü top geçmişe girmez (vuruş öncesi ölü top: izde top donuk, sahnede köşeye çekildi). **Sıçrama:** korner Transformer ile d3_v hayaleti vuruş karesinde ort. 4,3 (J03WMX) / 10,4 m (J03WPY), en çok 17,8 / 21,6 m ayrışıyor; 0,5 s geçişte hayalet hızı 50–58 m/s olur, bu yüzden geçiş hız ≤10 m/s olan en kısa süreye (5 kare adımı) ayarlandı: 2,5 s / 3,5 s → maks 8,0 / 8,9 m/s. d3_v pencere uçlarında hızlanıyor (13–24 m/s): sona 5 kare fazladan üretilip kırpıldı, başı geçiş ağırlığı ~0 olduğundan görünmez.
+
+
+## C2ST — Ayırt Edici ile Bütünsel Gerçekçilik (AS1; 2026-12-19, plan `2026-12-19-c2st.md`)
+`src/ghostdef/c2st.py`, `scripts/c2st.py`, `tests/test_c2st.py` (5/5 geçti); çıktılar `outputs/sonuclar/c2st_{kat,ozet,onem}.csv`, `c2st_ozet.png`. Yerel RTX 5070, saf `fp32` (52 dk: IDSSE 32 dk, Metrica 20 dk). Kurulum A, mevcut L4 ağırlıkları, son 3 s (`T=30`, 10 Hz, `adim=10`), yalnız katın test maçında 2 yönlü maç-yarısı bölmesi (`period 1 → 2` ve `2 → 1`; sıfır pencere çakışması). Onaylı plan sapması: ana `Difüzyon` (`K=1`) IDSSE 3 tohum + Metrica tohum 0; ek kontrol `Difüzyon (örnek ort., K=20)` yalnız IDSSE tohum 0 (7 kat). Üç ayırt edici: `HGB (tümü)` (12 kinematik + 34 şekil/bağlam özellik + permütasyon önemi), `HGB (şekil+bağlam)` (kinematiksiz), `1D-CNN` (ham normalize 30 kare `[savunma, hücum, top]`, kronolojik %80/4 boşluk/%20 erken durdurma). İdeal skor **ROC-AUC = 0,50** (düşük = daha gerçekçi).
+
+**IDSSE (7 kat; 3 tohum ort. ± std, tek tohumlular tohum 0):**
+
+| Model | HGB (tümü) AUC | HGB (şekil+bağlam) AUC | 1D-CNN AUC (ACC) | AS1 kuralı (Difüzyon vs. rakip: şekil / CNN) |
+|---|---|---|---|---|
+| LSTM | 1,000 ± 0,000 | 0,956 ± 0,005 | 0,811 ± 0,019 (%74,4) | −0,134 (21/21) · −0,162 (20/21) → **Difüzyon** |
+| Transformer | 1,000 ± 0,000 | 0,943 ± 0,002 | 0,785 ± 0,021 (%73,0) | −0,122 (21/21) · −0,136 (19/21) → **Difüzyon** |
+| Transformer (pürüzsüz) | 1,000 | 0,956 | 0,789 (%71,1) | −0,139 (7/7) · −0,122 (7/7) → **Difüzyon** |
+| CVAE (`K=1`) | 1,000 ± 0,000 | 0,952 ± 0,005 | 0,743 ± 0,021 (%68,5) | −0,130 (21/21) · −0,095 (20/21) → **Difüzyon** |
+| **Difüzyon (`K=1`)** | **0,999 ± 0,000** | **0,821 ± 0,005** | **0,648 ± 0,019 (%60,3)** | — |
+| Difüzyon (örnek ort., `K=20`) | 0,999 | 0,912 | 0,706 (%65,6) | −0,095 (7/7) · −0,039 (6/7) → **tek örnek iyi** |
+| Gerçek vs. Gerçek (kontrol) | 0,502 | 0,501 | 0,489 (%49,5) | akıl sağlığı geçti (sızıntı yok) |
+
+**Metrica sıfır atış (3 maç, 7 kat, tohum 0):** LSTM `1,000 / 0,958 / 0,926` · Transformer `1,000 / 0,956 / 0,938` · Transformer (pürüzsüz) `1,000 / 0,968 / 0,926` · CVAE `1,000 / 0,962 / 0,912` · **Difüzyon `1,000 / 0,909 / 0,849`** · Gerçek vs. Gerçek `0,522 / 0,539 / 0,502`. Metrica'da da Difüzyon tüm rakipleri hem HGB (şekil+bağlam) (`Δ −0,047..−0,059`, **7/7**) hem 1D-CNN'de (`Δ −0,063..−0,089`, **7/7**) anlamlı biçimde geçiyor.
+
+**Ana bulgular:**
+1. **Kinematik sınır (`HGB tümü ≈ 1,000`):** B-spline pürüzsüz modeller dahil hiçbir model mikro-ivme düzeyinde gerçek optik izden ayırt edilemez değil. Permütasyon öneminde açık ara 1. özellik her modelde `ivme_asim` (`0,166–0,499` IDSSE; `0,099–0,501` Metrica) + 2. `ivme_p95` — gerçek pencerelerin ~%89'unda sıfır aşım varken modellerde %8–97 aşım bulunuyor (`HGB tümü`'de tüm çiftler "fark yok").
+2. **Bütünsel şekil + uzay-zaman gerçekçiliği (AS1 kesin destek):** Kinematik gürültü çıkarılınca (`HGB şekil+bağlam`) ve ham 30 kare dizide (`1D-CNN`), **Difüzyon hem IDSSE'de (19–21/21, 7/7) hem Metrica sıfır atışta (7/7) tüm modelleri açık farkla geçiyor** (IDSSE 1D-CNN doğruluk yalnız %60,3).
+3. **Neden kazanıyor? İki doğrudan kontrol kanıtı:** (a) `Transformer (pürüzsüz)` B-spline ile titremeyi çözse de `HGB şekil` (0,956) ve `1D-CNN`'de (0,789) hiç iyileşmiyor → kazanç B-spline'dan değil üretken dağılımdan. (b) `Difüzyon (örnek ort.)` `K=20` ortalaması alındığında AUC `0,816 → 0,912` (7/7) ve `0,668 → 0,706` (6/7) kötüleşiyor → gerçekçilik tek örnekte, ortalamaya çökmede kayboluyor.
+4. **Sınırlılıklar:** `1D-CNN` küçük genlikli yüksek frekanslı (`0,8 m`) sentetik titremeye duyarsız (`AUC=0,506`, `BatchNorm1d`), dolayısıyla `1D-CNN` daha çok takım şekli ve makro-yörünge gerçekçiliğini ölçer; kinematik kusuru `HGB (tümü)` yakalar (iki ayırt edici birbirini tamamlar). Metrica'da yalnız tohum 0 koşuldu.

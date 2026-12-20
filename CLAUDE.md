@@ -37,7 +37,7 @@ Ek hedefler: 6) gerçekçi 3D görünüm (Three.js; riglenmiş insan modelleri (
 yayın kamerası / oyuncu gözü / serbest kamera, hayalet savunma yarı saydam + gerçek–hayalet fark bağı; karar 2026-12-11) 7) pas isabet modeli
 (StatsBomb 360 + PFF) 8) yayın görüntüsünden giriş (SoccerNet sn-gamestate hazır kodu)
 Kapsam dışı: fotogerçekçi görüntü (gerçek oyuncu yüzü/benzerliği, yayın görüntüsü; oyun-motoru düzeyinde gerçekçi 3D görünüm Ek hedef 6 olarak kapsamdadır), takıma özel taktik model, RL ile "optimal" savunma,
-video modellerini sıfırdan eğitmek, gerçek zamanlı sistem, telifli yayın görüntüsü.
+video modellerini sıfırdan eğitmek, gerçek zamanlı sistem.
 
 ## Veri kaynakları
 - PFF FC / Gradient Sports – 2022 Dünya Kupası: 64 maç yayın tracking (~30 Hz) + olay
@@ -184,7 +184,7 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `stadyum.js`, `scripts/mixamo_glb.py`, varlıklar `web3d/assets/` gitignore'da, lisanslar `web3d/LISANSLAR.md`): Mixamo Shannon + 10 klip GLB
   (+LOD), Catmull-Rom ara değer, mevkiye göre 1–11 numara + Türkçe mevki adı, hayalet bağ şeridi/halka/etiket, yayın/oyuncu gözü/serbest
   kamera; hayalet pencere birleştirme Hann + pencere başına aynı gürültü (`hayalet_uret`, sıçrama max 73→13 m/s, p99 7,5). Adım 3
-  (saha/stadyum) Antigravity'de. fps (eğitim yükü altında) yüksek 35 / düşük 51–56; GPU boşken ölçüm ve stadyum hafifletme sırada.
+  (saha/stadyum) Antigravity'de. fps GPU boşken (2026-12-17, 1920×868, 144 Hz ekran): yüksek yayın 140 / göz 137 / serbest 128, düşük 143–144 → hedef ≥50 geçti, stadyum hafifletme gerekmez.
 - Bitti (2026-12-14): **Pas isabet modeli** (plan `docs/plans/2026-12-14-pas-modeli.md`; `ghostdef.data.pas`, `scripts/pas_veri.py` →
   `data/processed/pas/{pff,sb}.npz`; `ghostdef.modeller.pas`, `scripts/pas_egit.py` → `outputs/sonuclar/pas_*.csv`, OOF `outputs/pas/`). Açık oyun:
   PFF olay anlık görüntüsü (pas+orta, 61 218; anlık görüntü = pas anı, hız yok) + SB 360 (54 307); PFF–SB eşleme zaman tabanlı 52 189 çift;
@@ -193,8 +193,8 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `scripts/pas_tohum.py`): Transformer PFF 0,298 ± 0,002 (21/24 kat×tohum HGB'den iyi), SB hedefsiz 0,312 ± 0,001 (24/24). **P2 görünürlük** (`scripts/pas_gorunurluk.py`, 51 870
   eşleşen pas, aynı satırlar): PFF tam 0,282 / kadraj içi +0,001 / yalnız VISIBLE +0,002 → görünmeyen oyuncu katkısı çok küçük; SB hedefsiz +0,022,
   SB + PFF hedefi −0,009 (24/24, nedeni açıklanmadı). Eşleşen paslar ~0,015 iyimser (seçim yanlılığı). Adım 1–4 bitti. **P3 hayalet bağı** (2026-12-15, `scripts/pas_hayalet.py` → `pas_hayalet*.csv/png`; 52 198 pas, d3_v K20): log-loss
-  gerçek (işlenmiş) 0,253 < hayalet difüzyon 0,262 < deterministik hayalet 0,267 < savunmasız 0,271 → hayalet gerçek savunmanın pas bilgisinin ~%45'ini
-  taşır, difüzyon deterministikten anlamlı iyi; Δ küçük (std 0,057), sinyal başarısız paslarda; takım Δ ≤0,02 (tipikten sapma, kalite değil).
+  gerçek (işlenmiş) 0,253 < hayalet difüzyon 0,262 < deterministik hayalet 0,267 < savunmasız 0,271 → hayalet savunmasız→gerçek log-loss açığının ~%54'ünü kapatır (önceki "%45" kalan paydı, 2026-12-16 düzeltildi),
+  difüzyon deterministikten anlamlı iyi; Δ küçük (std 0,057), sinyal başarısız paslarda; takım Δ ≤0,02 (tipikten sapma, kalite değil).
 - Pas modeli adayları: `docs/literatur_aday_pas.md` (15 aday); onaylanan 11'i kayda ve tabloya eklendi (2026-12-11); kalanlar eklenmedi.
 
 ## Bekleyen işler
@@ -202,4 +202,20 @@ Plan: `docs/plans/2026-11-01-veri-hatti.md`. Bulgular ve npz alanları: `docs/ve
   `docs/plans/2026-11-29-etkilesimsiz-l4.md`, defter `notebooks/colab_etkilesimsiz.ipynb`, bitti) → transfer L4 3 tohum (bitti) → difüzyon son koşuları (bitti). Planlı Colab işi yok. Difüzyon geliştirme/aday seçimi yerelde (seçim kuralı L4 modeline referans vermemeli), son koşular L4.
   L4 gerektirmeyen (tüm modeller aynı cihazda değerlendirilirse): AS3 değerlendirmesi, pas modeli.
   Colab'de aynı anda tek GPU oturumu açılabiliyor; oturum düşünce VM sıfırlanır (hücre 1–4 yeniden).
-- Sırada: C2ST (15. hafta); sinematik Blender render + maç modu (plan `docs/plans/2026-12-14-sinematik-render-mac-modu.md`). Ek hedef 1 Kademe 1 bitti (kaldı); Kademe 2 kararı bekliyor.
+- Sırada: C2ST (15. hafta); sinematik Blender render + maç modu (plan `docs/plans/2026-12-14-sinematik-render-mac-modu.md`). Ek hedef 1 Kademe 1 bitti (kaldı). **Karar (2026-12-16): ek hedeflerde öncelik
+  1) tepki veren hücum Kademe 2 (kapalı döngü), 2) video girişi (SoccerNet-GSR); korner en sonda.**
+- Bitti (2026-12-17): **Kademe 2 kapalı döngü** (plan `docs/plans/2026-12-17-kademe2-kapali-dongu.md`, `scripts/kapali_dongu.py` →
+  `kademe2_*`; 20 s, 5 s pencere / 3 s adım, DDIM zamansal doldurma, yumuşak yönlendirme + Hann geçiş, B2): **KALDI** (iki kol). Dikiş çözüldü
+  (aşım %71–77 → %8–14), ADE büyümüyor, takım alanı çökmüyor; kalan: tek pencere pürüzlülüğü (ortak ivme %17–27), hayalet çarpışma 1,26–1,41×,
+  şekil kayması (ortak genişlik +0,78, hayalet derinlik +0,29 m). "Kapalı < açık" ölçütü adil değildi (açık döngü 16 pencere ortalaması).
+  **Kademe 2b yapılmayacak** (Faruk kararı 2026-12-20: ana sorun ortak ivme pürüzlülüğünü çözmüyor, testten sonra ölçüt değişimi metodolojik risk; raporda gelecek çalışma).
+- Bitti (2026-12-17): **Korner / ortalanan serbest vuruş** (Ek hedef 5, plan `docs/plans/2026-12-17-korner-duran-top.md`, `scripts/korner_*.py`,
+  `ghostdef.data.korner` → `korner_*`; tek an, PFF 567 korner + 208 SV eğitim/doğrulama 4 kat, IDSSE 50 korner + 12 SV test, vuruş karesi
+  tracking'den — DFL damgası medyan 1,5 s erken). Eşleştirilmiş hata korner PFF/IDSSE: rol ort. 4,35/3,99 · Transformer 3,44/3,84 · difüzyon
+  4,22/5,45 (minK 3,07/3,89) · adam adama 6,68/6,54. Transformer PFF'de açık iyi, IDSSE kornerde fark anlamsız; difüzyon ne doğru ne daha
+  gerçekçi (H1 yok); direk ölçütü bilgisiz. Ayar turu (K3b, lr 1e-3, DDIM 25; `korner_*_ayarli`): PFF korner 4,15, IDSSE 5,71
+  (ayarsızdan kötü) → hüküm değişmedi, en iyi Transformer. Keşif amaçlı; 3D sahne Transformer ile (`korner_sahne3d.py`); uçuş sahneleri `korner_ucus_*.json` (vuruş sonrası 5 s d3_v, geçiş 2,5–3,5 s, yalnız görsel; Faruk izledi 2026-12-17). Koşular durdurulabilir (`outputs/korner/DURDUR`, `--devam`).
+- Bitti (2026-12-18): **Video girişi (Ek hedef 4, V1–V6)** (plan `docs/plans/2026-12-16-video-girisi.md`, `ghostdef.data.{gsr,gsr_on,video_giris}`, `scripts/{gsr_isle,video_degerlendir,video_model_doldur,video_hayalet}.py` → `video_*.csv/png`). **GSR V4 test** (54 klip; `096` Colab p5'ten çıkmadı; 7 kat × 3 tohum, kurulum A): eşleşen konum hatası medyanlarının medyanı 0,81 m (eşleşme medyan %44,7); ΔADE (video − etiket, tüm pencereler) şablon doldurmada Difüzyon +2,67 ± 0,09 m / Transformer +3,02 ± 0,17 m; `r1b` ortak model doldurma `kisa` ile Difüzyon **+2,41 ± 0,08 m** (−0,27 m kazanç, 7/7 kat, 19/21 kat×tohum — dev kazancı tekrarlandı), Transformer +2,99 m (testte anlamlı kazanç yok). Gözlenen pencerelerde (hücum gözlenen ≥0,5) Difüzyon ΔADE +0,85 (`kisa` +0,73), doldurulanlarda +3,07 (+2,84) → bozulmanın ana kaynağı kadraj dışı eksiklik; **AS3 simülasyonu (+0,15 / +0,09 m) gerçek video bozulmasını ~18–35× hafife alıyor**. 12 m/s sıçrama süzgeci testte ADE'yi ~0,15 m kötüleştirdi. **SoccerTrack v2** sabit panorama (4096×1080) alan kaymasından çıkarıldı (1–7/22 tespit, kalibrasyon ıraksaması; raporda sınırlılık). **V5 etiketsiz yayın videosu** (`trt_euro24_final.mp4`, 720p, 5:06 / 7655 kare): `scdet` 41 kesme, dev eşikleriyle %45,7 geniş açı (15 parça ≥5 s, 120,4 s), 61 atılan (148,1 s; çoğu `az_oyuncu` yakın plan/tekrar). Darboğaz TrackLab'in seyrek top tespiti (geniş açının %20,2'si, 707 kare): 13/15 parçada pencere yok; katı kuralda (top boşluk ≤1 s, hücum gözlenen >0,5) 0 bölüm (parça 4 oran 0,480); gevşek demo koşusunda (`--top-bosluk-s 2.0`) 1 bölüm (`video_trt_gevsek_p04_b1`, 8,0 s, oran 0,486 → `outputs/sahne3d/video_trt_gevsek_p04_b1.json` + mini harita GIF/MP4).
+- Bitti (2026-12-19): **C2ST (çekirdek değerlendirmenin son halkası)** (plan `docs/plans/2026-12-19-c2st.md`, `ghostdef.c2st`, `scripts/c2st.py`, `tests/test_c2st.py` 5/5 → `c2st_{kat,ozet,onem}.csv`, `c2st_ozet.png`; yerel RTX 5070, saf `fp32`, 52 dk). Kurulum A, 2 yönlü maç-yarısı bölmesi (`period 1 ↔ 2`), Gerçek vs. Gerçek kontrolü AUC `0,502/0,501/0,489` (sızıntı yok). **HGB (tümü):** tüm modeller `0,999–1,000` (`ivme_asim` permütasyon önemi 1. → mikro-ivmede hiçbir model ayırt edilemez değil). **HGB (şekil+bağlam) & 1D-CNN — AS1 kesin destek:** IDSSE'de **Difüzyon (`K=1`) `0,821 / 0,648`** (ACC %60,3) vs. CVAE `0,952 / 0,743`, Transformer `0,943 / 0,785`, Transformer pürüzsüz `0,956 / 0,789`, LSTM `0,956 / 0,811` (şekil 21/21 & 7/7, CNN 19–20/21 & 7/7); `Difüzyon (örnek ort., K=20)` `0,912 / 0,706`'ya kötüleşiyor (7/7, 6/7 → gerçekçilik tek örnekte); Metrica sıfır atışta (tohum 0, 7×3) aynı yön 7/7 (`Dif. 0,909 / 0,849` vs `0,956–0,968 / 0,912–0,938`).
+- **DEVAM NOKTASI (2026-12-19):** **Çekirdek kapsamın tamamı (C2ST dahil) ve tüm ek hedeflerin ilk sürümü tamamlandı.** Sıradaki öncelik (Faruk kararı 2026-12-19): (1) **Video girişi V7 (yerel RTX 5070 futbol ön ucu + yeni TRT tam-maç kesiti):** yavaş/Colab'e bağlı `sn-gamestate` yerine hazır ağırlıklı yerel futbol dedektörü + saha keypoint homografisiyle kaliteyi artırmak ve GSR/TRT'de ölçmek; (2) **Yerel web arayüzü entegrasyonu (FastAPI + tarayıcı, yerel RTX 5070):** kullanıcının yüklediği maç videosunu uçtan uca `sahne3d` ghost formatına çevirip mevcut 3D/2D arayüzde oynatmak (ileride Streamlit'e taşınabilecek şekilde saf Python servis katmanıyla); (3) rapor planı ve yazımı, demo videosu, final sunumu.
+  Açık: commit edilmemiş büyük değişiklik seti (commit yalnız Faruk isteyince), `vurus_once` mp4 (A11), canlı akış kapsam dışı bırakıldı (2026-12-19).

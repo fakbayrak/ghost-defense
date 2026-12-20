@@ -238,6 +238,108 @@ Plan `docs/plans/2026-12-14-pas-modeli.md`. `ghostdef.data.pas`, `scripts/pas_ve
   `incompletionReasonType` dolu ama alıcı/kesen/engelleyen yok; sonraki olay 54 aynı takım / 39 rakip, SB %70 "Complete"
   → anlamı belirsiz, **dışlandı**.
 
+## SoccerNet-GSR (Game State Reconstruction) — okuyucu 2026-12-17 (plan `docs/plans/2026-12-16-video-girisi.md`, adım V1)
+
+**Dosyalar (git dışı, `data/raw/gsr/`):** `valid_etiket.zip` (58 klip, `SNGS-0xx/Labels-GameState.json`), `valid_3klip-*.zip`
+(sn-gamestate tahmini, klip 021/022/023: `0xx.csv` + `0xx_image.csv`). Okuyucu `ghostdef.data.gsr` → `HamMac` (+ `yeniden_ornekle`).
+- 25 fps, klip 750 kare (30 s). Kategori kimlikleri: 1 oyuncu, 2 kaleci, 3 hakem, 4 top, 5 saha çizgisi (görüntü anotasyonu, saha
+  konumu değil), 6 kamera, 7 diğer. Okuyucu 1/2/4'ü alır; hakem, diğer, çizgi, kamera ayıklanır. `attributes`: role, jersey, team
+  (left/right/None). Kare sırası `images` listesi sırasıdır (image_id ↔ kare indisi); tahminde `0xx_image.csv` `id` ↔ `frame` (0 tabanlı).
+- Konum = `bbox_pitch.{x,y}_bottom_middle` (metre, orijin saha ORTASI; ayağın zemine izdüşümü). Yalnız kadrajdakiler etiketli → o karede
+  satır yok = `gorunur` False. 58 klipte 1/2/4 kategorisinde 686 420 anotasyonun 10 584'ünde (%1,5) `bbox_pitch` boş → okuyucu atlar.
+- **Koordinat dönüşümü:** GSR y AŞAĞI (üst çizgi −34; kare 1 oyuncularında `bbox_image` y ↔ `bbox_pitch` y korelasyonu +0,94) →
+  x' = x + 52,5, y' = 34 − y (sol alt, y yukarı, ortak format). **Hücum yönü çevrilmez** (kamera/takım yönü V3'te; GSR'de left/right takım
+  etiketi var ama hangi takım hücumda belirlenmedi). y yönü tek klip korelasyonuyla doğrulandı, saha çizgisi poligonlarıyla değil.
+- **Top VAR (yalnız etikette), z yok** (NaN; saha izdüşümü, havadaki top kaymış olabilir). Kare başına ~1 top (birden fazlaysa ilki).
+  **Tahminde top:** GSR V1–V4'te etiket topu kullanılır; TrackLab ham CSV'sinde `role == "ball"` satırları vardır ancak seyrektir (etiketsiz V5'te `video_giris.top_tablosu` + 40 m/s hız süzgeciyle kullanılır; TRT geniş açı karelerinin yalnız %20,2'sinde tespit). Top olmayan kare = `top_gorunur` False.
+- Takım: left → 0, right → 1; iz için çoğunluk değeri (kare başı etiket konum hatası ölçümünde satır değeri). Rol: kaleci çoğunluğu.
+  Oyuncu ekseni = ham `track_id` (klip içinde benzersiz). **Kimlik kopması:** tahminde 021/022/023 için 80/84/59 iz, etiket 21/21/21
+  (oyuncu+kaleci; üç klip birlikte 232 tahmin izi / 68 gerçek) → izler birleştirilmedi, ham track_id korundu (çözüm V3).
+- 25 → 10 Hz: `ortak_format.yeniden_ornekle` (doğrusal, görünürlük temkinli: iki komşu da görünür).
+
+**Tahmin ↔ etiket konum hatası** (`scripts/gsr_konum_hatasi.py` → `outputs/sonuclar/gsr_konum_hatasi_3klip.csv`; 25 Hz kareler; aynı karede aynı
+(takım, rol) içinde Hungarian, eşik 5 m üstü eşleşmemiş; eşleşme oranı = eşleşen / etiket nesnesi; hakem ve top hariç):
+
+| klip | etiket nesne | tahmin nesne | eşleşme | medyan (m) | p90 (m) |
+|---|---|---|---|---|---|
+| 021 | 10 735 | 9 898 | %82,4 | 0,58 | 1,85 |
+| 022 | 9 107 | 8 303 | %87,1 | 0,51 | 1,25 |
+| 023 | 14 381 | 11 132 | %60,5 | 1,65 | 3,56 |
+
+Eşleşmeyenler: tahmin kadrajdaki oyuncuyu kaçırmış, takım/rol yanlış, ya da >5 m. Hata yalnız eşleşenler üzerinden (seçim yanlılığı: iyimser).
+
+### V3 ön işleme (2026-12-17; plan `docs/plans/2026-12-17-video-v3-on-isleme.md`)
+
+`ghostdef.data.gsr_on`, `scripts/gsr_isle.py` → `data/processed/gsr/{etiket,video}/<klip>.npz` (git dışı) + `outputs/sonuclar/gsr_on_isleme.csv`
+(klip başına özet; `dev` sütunu). Tahmin zip'leri `data/raw/gsr/valid_*.zip` (etiket zip'i hariç) içinden klip listesiyle okunur (`gsr.tahmin_klipleri`);
+yeni zip gelince aynı betik, CSV'de klip satırı üzerine yazılır. **Geliştirme klipleri 021/022/023; eşik/yöntem kararları yalnız bunlarda, diğerleri test.**
+- **V3.0 eksen:** kare başına ayak noktalarından (bbox_image alt orta ↔ bbox_pitch) H kestirilip GSR koordinatında bilinen çizgiler görüntüye izdüşürüldü
+  (`scripts/gsr_eksen_dogrula.py`, 021/022/023, her 5. kare): "Side line top" anotasyonu y=−34 çizgisinin izdüşümüne medyan 10 px; y çevrilirse (+34) ≈900–1240 px
+  → y aşağı, `y' = 34 − y` DOĞRU. Sol ceza sahası çizgisi x=−36'ya 3–5 px (x çevrilirse görüntüde yok). Etiket takımları: 021'de takım 0 solda (kaleci x≈5), 023'te
+  takım 1 sağda (x≈100) → takım left/right etiketi klip içinde sabit, hücum yönü kaleci x'inden. Mini harita `outputs/gsr/eksen_<klip>.png`.
+- **Temizlik:** sahadan >10 m taşan oyuncu satırı (top >60 m) atılır (bozuk izdüşüm: 022'de y≈1400 m): etiket 022'de 52 (top), tahmin 022/023'te 21/7 satır.
+- **V3.1 iz birleştirme (yalnız video kolu):** aynı takım+rol, zaman örtüşmesi yok, boşluk ≤10 s, uç mesafesi ≤ 8 m/s·boşluk + 2 m, tek Hungarian
+  (maliyet = mesafe + boşluk s). Plandan sapma: pay 1→2 m, boşluk üst sınırı 10 s (dev klipte taranan {2,4,6,10,20} s × {5,8} m/s × {0,5–3} m; ≥10 s'de kazanç yok).
+  Ölçüt = etikete göre; saflık = eşleşenlerin baskın etiket kimliğine payı.
+
+  | klip | iz tahmin önce → sonra / etiket | IDF1 önce → sonra | saflık önce → sonra | eşleşen medyan hata (m) önce / sonra | eşleşme oranı |
+  |---|---|---|---|---|---|
+  | 021 | 80 → 33 / 21 | 0,554 → 0,690 | 0,990 → 0,894 | 0,58 / 0,58 | %82,4 |
+  | 022 | 84 → 35 / 21 | 0,619 → 0,751 | 0,982 → 0,920 | 0,51 / 0,51 | %87,1 |
+  | 023 | 59 → 30 / 21 | 0,397 → 0,434 | 0,842 → 0,757 | 1,65 / 1,65 | %60,5 |
+
+  İz sayısı tahmin/etiket 3,8/4,0/2,8× → 1,6/1,7/1,4× (hedef ≤1,5×: 023'te sağlandı, diğerlerinde değil). Birleştirme konumu değiştirmez → hata aynı;
+  bedel: saflık düşer (yanlış birleştirme). Birleştirme sonrası da takım başına pencerede >11 iz kalır (video kolunda pencere başına ~2–4 iz kırpıldı:
+  en az geçerli karesi olanlar atılır; yanlış pozitif/kopuk kısa izler).
+- **V3.2:** top ve sahip takım **etiketten** (iki kolda aynı, pencere listesi etiketten). Sahip = kare başı topa en yakın gözlenen oyuncunun takımı (≤1,5 m),
+  klip içinde ileri/geri doldurulur, pencere çoğunluğu (eşitlikte son kare). Yön: kalecilerin klip medyan x'i (yalnız biri görünüyorsa onunla; üçünde de tek kaleci
+  göründü → "kaleci(tek)"), pencere başına hücum eden takım +x'e döndürülür (`dondur_180`). Elenen pencere: topsuz/sahipsiz 0 (3 klipte 26/26 pencere, adım 1 s).
+- **V3.3 doldurma** (kod `doldurma` [N,23]: 0 gözlenen, 1 ara, 2 ekstrapolasyon, 3 şablon/kaleci hedefi): (a) iki ucu gözlenen ≤1 s doğrusal; (b) uçtan ≤2 s hızı
+  sönümlü (τ 1 s, ≤8 m/s) öteleme; (c) kalan yuva boşlukları = PFF şablon rolünün topa göre ortalama konumu (kaleci: PFF kaleci x ortalaması + y'nin top y'sine
+  doğrusal bağı) + gözlenen uçlarla süreklilik için ofset (iki uç doğrusal, tek uç 3 m/s ile söner). Plandan sapma: şablonun dayandığı "top" referansı hız sınırlıdır
+  (6 m/s; uzun paslarda şablon oyuncu hızından hızlı kaymasın; önce Gaussian σ denendi, 022'de ivme aşımı %3–4 kaldı → hız sınırı %0,7). Doldurulanlar `gorunur=False`,
+  `mask=True`; kaleci görünmüyorsa şablon ataması için sentetik kaleci konur (yoksa en yakın oyuncuyu kaleci sanır). Top: ≤1 s boşluk doğrusal.
+- **V3.4:** her 5 s pencere (50 kare, adım 1 s → 30 s klipte 26) ayrı segment; yuvalar PFF şablonuyla (`yuva_haritasi`; şablon PFF 56 eğitim maçından,
+  `data/processed/gsr/pff_sablon.npz` önbelleği) sıralı → `PencereVeriSeti(..., sablon=None)`; başka şablonla (`sablon=...`) yeniden sıralama da çalışır. npz = ortak
+  format alanları + `doldurma`. Dataset kurulum A yüklemesi iki kolda 78 pencereyle (3 klip) çalıştı; `kontrol()` iki kolda geçer sayılabilir (aşağıda).
+- **Özet (dev 021/022/023; yuva oranları pencere×kare×yuva payı):**
+
+  | klip | kol | gözlenen | ara | ekstrap. | şablon | ivme aşımı >12 m/s |
+  |---|---|---|---|---|---|---|
+  | 021 | etiket | %62,6 / 67,0 | %0,2 / 0 | %8,6 / 10,5 | %28,6 / 22,5 | %0,9 |
+  | 021 | video | %54,2 / 59,1 | %3,4 / 4,0 | %21,3 / 15,8 | %21,1 / 21,1 | %4,1 |
+  | 022 | etiket | %51,6 / 56,9 | %0 / 0 | %15,7 / 19,1 | %32,8 / 24,1 | %0,7 |
+  | 022 | video | %48,5 / 47,4 | %3,2 / 3,5 | %21,9 / 27,6 | %26,5 / 21,6 | %3,1 |
+  | 023 | etiket | %86,7 / 88,7 | %0,2 / 0,3 | %3,6 / 2,1 | %9,5 / 8,9 | %0,3 |
+  | 023 | video | %46,3 / 72,6 | %5,5 / 6,7 | %11,5 / 8,6 | %36,7 / 12,1 | %5,4 |
+
+  (hücum / savunma yuvaları.) Etiket kolunda doldurulan–doldurulan geçişlerde aşım %0,9; video kolundaki aşım gözlenen konumlardaki tracker sıçramalarından
+  (en az biri gözlenen geçişlerde %6,7; p99,9 62–371 m/s; saha dışı oranı 021'de %4). Top yuvası gözlenen: %100 / %83 / %100.
+- **V3.6 sıçrama süzgeci (yalnız video kolu; `gsr_on.sicrama_suz`, `gsr_isle.py --suzgec`, varsayılan 12 m/s, 0 = kapalı/ham kol):** iz birleştirmeden sonra, 25 Hz
+  gözlenen noktalarda önceki VE sonraki gözlenen noktaya hız > eşik ise nokta atılır (uçlarda tek komşu; 2 tur) → "gözlenmedi", sonra (a)/(b)/(c) ile dolar.
+  Etiket koluna uygulanmaz. Eşik yalnız dev klipleri; kalıcı seviye kayması yakalanmaz. Tarama (aşım = `kontrol()` >12 m/s, video kolu; etiket %0,9/0,7/0,3):
+
+  | eşik m/s | 021 aşım / atılan / medyan hata | 022 | 023 |
+  |---|---|---|---|
+  | kapalı | %4,1 / 0 / 0,579 | %3,1 / 0 / 0,511 | %5,4 / 0 / 1,647 |
+  | 10 | %0,9 / %18,0 / 0,529 | %1,6 / %12,4 / 0,490 | %1,0 / %16,0 / 1,605 |
+  | **12** | %0,9 / %13,9 / 0,536 | %1,7 / %9,4 / 0,493 | %1,2 / %12,8 / 1,592 |
+  | 15 | %1,2 / %10,5 / 0,543 | %1,8 / %6,8 / 0,497 | %1,5 / %9,8 / 1,580 |
+  | 20 | %1,7 / %6,8 / 0,556 | %2,1 / %4,2 / 0,501 | %2,1 / %6,9 / 1,585 |
+
+  12 seçildi (aşımı etikete en çok yaklaştıran 10–12 arası; 10'da atılan daha fazla, `kontrol()` eşiğiyle aynı). Atılan oran 25 Hz'te gözlenen noktaların %9–14'ü
+  (çoğu ≤1 m'lik tracker titremesi; eşleşen medyan hata iyileşir, kötüleşmez); gözlenen yuva oranı yaklaşık %5–10 puan düşer (atılanlar ara değer/ekstrapolasyonla dolar).
+  Aşım etiket düzeyine inmedi (022/023'te 2–4×); p99,9 62–371 → 24–128 m/s. V4'te süzgeçsiz ham satır da raporlanır (`--suzgec 0 --cikti ... --csv ...`).
+  **10 Hz denemesi (`--suzgec_hz 10`, `gsr_on.sicrama_suz_hz`):** hız 0,1 s kovalarında (kova ortasına en yakın ham kare; kova ortalaması sıçramayı sulandırıp daha kötü çıktı) ölçülür,
+  atılan kovanın 25 Hz satırları atılır. Eşik 12'de aşım video 021/022/023: 25 Hz %0,9/1,7/1,2, 10 Hz %2,5/2,1/3,0 (kapalı %4,1/3,1/5,4); atılan %3,2–4,5 (25 Hz'te %9–14);
+  eşleşen medyan hata ≈ aynı. 10 Hz az nokta atar ama sıçramaların yarısını bırakır → aşım hedefi için 25 Hz kalır.
+- **Test bölmesi (54 klip, 2026-12-18; `gsr_on_isleme{,_ham}.csv`):** `valid_p0..p5` indirildi (`096` Colab p5'ten çıkmadı → 3 dev + 54 test = 57 klip). 54 test klibinde
+  eşleşen konum hatası medyanlarının medyanı **0,81 m** (p10/p90 0,52 / 2,21 m), eşleşme oranı medyan **%44,7** (dev %82,4), iz birleştirme IDF1 medyan 0,309 → 0,322,
+  video kolu hücum gözlenen oranı ort. **0,342** (dev 0,411) → test kliplerinde takip ve kadraj kapsama dev'den belirgin daha zor.
+- **Etiketsiz yayın videosu (V5, 2026-12-18; `ghostdef.data.video_giris`, `scripts/video_hayalet.py`):** TRT Euro 2024 finali (`data/raw/video/trt_euro24_final.mp4`, 720p,
+  25 fps, 7655 kare / 5:06; Colab `SNGS-950` tahmini `data/raw/gsr/trt-*.zip`). `ffmpeg scdet` (41 kesme) + dev'den sabit geniş açı süzgeci (eğim ≥45,9°, saha içi oyuncu ≥6,
+  oran ≥0,8) → %45,7 geniş açı (15 parça ≥5 s, toplam 120,4 s). Ayrıntı `docs/deney_notlari.md` → V5.
+
 ## Açık kontroller
 - **Şablon kalecisi PFF'de kodla bulunmuyor:** `sablon.TW` yalnız DFL'nin "TW" kodu; PFF'de kod "GK" → her zaman
   yedek yol (kendi kalesine en yakın). PFF ön eğitim planında düzeltilmeli (6. hafta).
