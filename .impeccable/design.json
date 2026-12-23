@@ -1,0 +1,493 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T17:30:54+00:00",
+  "title": "Design System: Hayalet Savunma",
+  "extensions": {
+    "colorMeta": {
+      "turf-deep": {
+        "role": "neutral",
+        "displayName": "Derin Çim",
+        "canonical": "oklch(26% 0.041 157)",
+        "tonalRamp": [
+          "#001005",
+          "#122b1d",
+          "#2f4939",
+          "#4e6958",
+          "#6e8a79",
+          "#91ad9b",
+          "#b4d2bf",
+          "#d9f7e4"
+        ]
+      },
+      "turf-shell-stripe": {
+        "role": "neutral",
+        "displayName": "Kabuk Şeridi",
+        "canonical": "oklch(27% 0.046 157)",
+        "tonalRamp": [
+          "#001004",
+          "#102c1c",
+          "#2d4938",
+          "#4c6957",
+          "#6c8b77",
+          "#8eae99",
+          "#b2d3bd",
+          "#d7f8e2"
+        ]
+      },
+      "turf-stage-light": {
+        "role": "neutral",
+        "displayName": "Sahne Çimi (açık şerit)",
+        "canonical": "oklch(37% 0.070 155)",
+        "tonalRamp": [
+          "#001201",
+          "#002e15",
+          "#1e4d32",
+          "#3f6d50",
+          "#608f70",
+          "#82b292",
+          "#a5d7b6",
+          "#cafddb"
+        ]
+      },
+      "turf-stage-dark": {
+        "role": "neutral",
+        "displayName": "Sahne Çimi (koyu şerit)",
+        "canonical": "oklch(34% 0.062 157)",
+        "tonalRamp": [
+          "#001202",
+          "#012e18",
+          "#224c34",
+          "#426c53",
+          "#638e73",
+          "#85b195",
+          "#a9d6b9",
+          "#cdfcde"
+        ]
+      },
+      "timeline-live-light": {
+        "role": "neutral",
+        "displayName": "Canlı Segment Şeridi (açık)",
+        "canonical": "oklch(47% 0.091 154)",
+        "tonalRamp": [
+          "#001400",
+          "#00310d",
+          "#07502a",
+          "#317049",
+          "#539269",
+          "#76b68b",
+          "#9adbae",
+          "#bfffd3"
+        ]
+      },
+      "timeline-live-dark": {
+        "role": "neutral",
+        "displayName": "Canlı Segment Şeridi (koyu)",
+        "canonical": "oklch(31% 0.057 156)",
+        "tonalRamp": [
+          "#001102",
+          "#062d19",
+          "#274b35",
+          "#466b53",
+          "#668d74",
+          "#89b096",
+          "#acd5ba",
+          "#d1fbdf"
+        ]
+      },
+      "chalk": {
+        "role": "secondary",
+        "displayName": "Tebeşir",
+        "canonical": "oklch(95% 0.014 93)",
+        "tonalRamp": [
+          "#0d0b05",
+          "#27251e",
+          "#44423a",
+          "#646159",
+          "#858279",
+          "#a8a59c",
+          "#ccc9bf",
+          "#f1eee4"
+        ]
+      },
+      "floodlight": {
+        "role": "primary",
+        "displayName": "Projektör Sarısı",
+        "canonical": "oklch(81% 0.153 82)",
+        "tonalRamp": [
+          "#260000",
+          "#471100",
+          "#683300",
+          "#8b5400",
+          "#af7600",
+          "#d49900",
+          "#fabe3d",
+          "#ffe469"
+        ]
+      },
+      "error-coral": {
+        "role": "neutral",
+        "displayName": "Hata Mercanı",
+        "canonical": "oklch(79% 0.120 29)",
+        "tonalRamp": [
+          "#2d0000",
+          "#510000",
+          "#752019",
+          "#9a4238",
+          "#bf6458",
+          "#e68779",
+          "#ffab9c",
+          "#ffd0c0"
+        ]
+      },
+      "team-home-rose": {
+        "role": "tertiary",
+        "displayName": "Ev / Hücum Gülü (yalnız veri)",
+        "canonical": "oklch(64% 0.174 14)",
+        "tonalRamp": [
+          "#380000",
+          "#5f0007",
+          "#860024",
+          "#ad2142",
+          "#d64a62",
+          "#fe6f83",
+          "#ff95a6",
+          "#ffbaca"
+        ]
+      },
+      "team-away-teal": {
+        "role": "tertiary",
+        "displayName": "Deplasman / Savunma Turkuazı (yalnız veri)",
+        "canonical": "oklch(66% 0.109 210)",
+        "tonalRamp": [
+          "#001224",
+          "#003042",
+          "#005061",
+          "#007183",
+          "#0093a6",
+          "#3bb7cb",
+          "#67ddf0",
+          "#8fffff"
+        ]
+      },
+      "ghost-cyan": {
+        "role": "tertiary",
+        "displayName": "Hayalet Camgöbeği (pas sayfaları)",
+        "canonical": "oklch(86% 0.080 206)",
+        "tonalRamp": [
+          "#00121b",
+          "#002f38",
+          "#004d57",
+          "#106e77",
+          "#3e909a",
+          "#63b4be",
+          "#88d9e3",
+          "#adffff"
+        ]
+      },
+      "ghost-link-near": {
+        "role": "tertiary",
+        "displayName": "Hayalet Camgöbeği (3D bağ, yakın uç)",
+        "canonical": "oklch(83% 0.071 211)",
+        "tonalRamp": [
+          "#00111c",
+          "#002d38",
+          "#004c57",
+          "#266c78",
+          "#4b8e9a",
+          "#6eb1be",
+          "#92d6e3",
+          "#b7fcff"
+        ]
+      },
+      "ghost-link-far": {
+        "role": "tertiary",
+        "displayName": "Fark Bağı Uzak Ucu",
+        "canonical": "oklch(79% 0.150 61)",
+        "tonalRamp": [
+          "#2f0000",
+          "#520000",
+          "#762300",
+          "#9b4600",
+          "#c06900",
+          "#e78c30",
+          "#ffb05a",
+          "#ffd680"
+        ]
+      },
+      "ghost-attack-amber": {
+        "role": "tertiary",
+        "displayName": "Hayalet Hücum Kehribarı",
+        "canonical": "oklch(75% 0.130 80)",
+        "tonalRamp": [
+          "#240000",
+          "#441600",
+          "#653500",
+          "#875600",
+          "#ab7800",
+          "#cf9b36",
+          "#f5bf5f",
+          "#ffe585"
+        ]
+      },
+      "chalk-line-strong": {
+        "role": "neutral",
+        "displayName": "Tebeşir çizgi %90",
+        "canonical": "rgba(243, 240, 230, 0.9)",
+        "tonalRamp": []
+      },
+      "chalk-muted": {
+        "role": "neutral",
+        "displayName": "Soluk tebeşir metin %72",
+        "canonical": "rgba(243, 240, 230, 0.72)",
+        "tonalRamp": []
+      },
+      "chalk-line-mid": {
+        "role": "neutral",
+        "displayName": "Orta çizgi %45",
+        "canonical": "rgba(243, 240, 230, 0.45)",
+        "tonalRamp": []
+      },
+      "chalk-line-faint": {
+        "role": "neutral",
+        "displayName": "İnce ayraç %18",
+        "canonical": "rgba(243, 240, 230, 0.18)",
+        "tonalRamp": []
+      },
+      "chalk-tint": {
+        "role": "neutral",
+        "displayName": "Seçim zemini %10",
+        "canonical": "rgba(243, 240, 230, 0.1)",
+        "tonalRamp": []
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Ürün adı (üst şerit), büyük harf."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Boş durum başlığı."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Bölüm ve kol başlıkları."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Liste ve form metni."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "Açıklama ve ipucu metni, 12,5 px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Düğme, çip, sekme, grup etiketi; büyük harf Barlow."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Saat, sayaç, yüzde, metrik; tabular rakam."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Tek eğri: hover, açılır ok, çekmece, ilerleme dolgusu."
+      },
+      {
+        "name": "gecis-hizli",
+        "value": "140ms",
+        "purpose": "Kenar rengi ve dolgu geçişi."
+      },
+      {
+        "name": "gecis-ok",
+        "value": "160ms",
+        "purpose": "Açılır ok dönüşü."
+      },
+      {
+        "name": "gecis-cekmece",
+        "value": "220ms",
+        "purpose": "Dar ekranda liste çekmecesi."
+      },
+      {
+        "name": "gecis-ilerleme",
+        "value": "320ms",
+        "purpose": "İlerleme dolgusu genişliği."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition/animation: none",
+        "purpose": "prefers-reduced-motion: reduce altında tüm hareket kapanır."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm-oynatici",
+        "value": "900px"
+      },
+      {
+        "name": "kabuk-kompakt",
+        "value": "1100px"
+      },
+      {
+        "name": "kabuk-dar",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Kol Seçici",
+      "kind": "nav",
+      "refersTo": "kol-secici",
+      "description": "Üst şeritte iki eşit veri kolu; seçili kol sarı dolgulu, kalite notu altında.",
+      "html": "<div class=\"ds-wrap\"><div class=\"ds-kollar\" role=\"group\" aria-label=\"Veri kolu\"><button class=\"ds-kol\" aria-pressed=\"true\"><b>Tracking verisi</b><span>DFL · 25 Hz · ölçülü</span></button><button class=\"ds-kol\" aria-pressed=\"false\"><b>Video girişi</b><span>Yayından · medyan 0,60 m</span></button></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-kollar{display:flex;max-width:520px}.ds-kol{flex:1;text-align:left;padding:8px 16px;background:none;color:#f3f0e6;border:2px solid rgba(243,240,230,.45);cursor:pointer;border-radius:0;transition:border-color 140ms cubic-bezier(.16,1,.3,1)}.ds-kol+.ds-kol{border-left:0}.ds-kol b{display:block;font:600 17px/1.2 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.05em}.ds-kol span{display:block;font-size:11.5px;line-height:1.25;color:rgba(243,240,230,.72)}.ds-kol:hover:not([aria-pressed=true]){border-color:#f2b632}.ds-kol[aria-pressed=true]{background:#f2b632;border-color:#f2b632;color:#10291b}.ds-kol[aria-pressed=true] span{color:#10291b}button:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}"
+    },
+    {
+      "name": "Birincil Düğme",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Sayfanın tek ana eylemi; sarı dolgu, hover'da tebeşir.",
+      "html": "<div class=\"ds-wrap\"><button class=\"ds-btn-primary\">Yerel GPU'da işle</button></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-btn-primary{font:600 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0;cursor:pointer;min-height:38px;padding:0 14px;background:#f2b632;color:#10291b;border:2px solid #f2b632;transition:background-color 140ms cubic-bezier(.16,1,.3,1),border-color 140ms cubic-bezier(.16,1,.3,1)}.ds-btn-primary:hover{background:#f3f0e6;border-color:#f3f0e6}.ds-btn-primary:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}.ds-btn-primary:disabled{background:none;color:rgba(243,240,230,.72);border:2px dashed rgba(243,240,230,.45);opacity:.45}"
+    },
+    {
+      "name": "İkincil Düğme",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Tebeşir çerçeveli; hover'da sarı kenar. Devre dışı kesik.",
+      "html": "<div class=\"ds-wrap\"><button class=\"ds-btn-secondary\">Yeni sekme</button> <button class=\"ds-btn-secondary\" disabled>Devre dışı</button></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-btn-secondary{font:600 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0;cursor:pointer;min-height:32px;padding:0 10px;background:none;color:#f3f0e6;border:2px solid rgba(243,240,230,.45);transition:border-color 140ms cubic-bezier(.16,1,.3,1)}.ds-btn-secondary:hover:not(:disabled){border-color:#f2b632}.ds-btn-secondary:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}.ds-btn-secondary:disabled{opacity:.45;border-style:dashed;cursor:not-allowed}"
+    },
+    {
+      "name": "Segment Düğme Grubu",
+      "kind": "chip",
+      "refersTo": "segment-button",
+      "description": "Oynatıcı dokunda tek seçimli grup (Hız, Kamera, Kalite); basılı düğme sarı.",
+      "html": "<div class=\"ds-wrap\"><div class=\"ds-grup\" role=\"group\" aria-label=\"Oynatma hızı\"><b aria-hidden=\"true\">Hız</b><button aria-pressed=\"false\">0,5×</button><button aria-pressed=\"true\">1×</button><button aria-pressed=\"false\">2×</button></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-grup{display:flex;align-items:center;gap:6px}.ds-grup b{font:600 12px 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.12em;color:rgba(243,240,230,.72);margin-right:2px}.ds-grup button{font:600 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0;cursor:pointer;min-height:36px;padding:4px 12px;background:none;color:#f3f0e6;border:2px solid rgba(243,240,230,.45);transition:border-color 140ms cubic-bezier(.16,1,.3,1)}.ds-grup button:hover{border-color:#f2b632}.ds-grup button[aria-pressed=true]{background:#f2b632;border-color:#f2b632;color:#10291b}.ds-grup button:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}"
+    },
+    {
+      "name": "Katman Çipi (Yumuşatma)",
+      "kind": "chip",
+      "refersTo": "katman-cipi",
+      "description": "Gizli onay kutulu çip; açıkken sarı, devre dışıyken kesik. Yumuşatma düğmesi de bu çiptir (video sahnelerinde, varsayılan açık).",
+      "html": "<div class=\"ds-wrap\"><label class=\"ds-cip\"><input type=\"checkbox\" checked>Yumuşatma</label> <label class=\"ds-cip\"><input type=\"checkbox\">Bağ</label> <label class=\"ds-cip off\"><input type=\"checkbox\" disabled>Hayalet hücum</label></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-cip{position:relative;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border:2px solid rgba(243,240,230,.45);color:#f3f0e6;font:600 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0;cursor:pointer;transition:border-color 140ms cubic-bezier(.16,1,.3,1)}.ds-cip:hover{border-color:#f2b632}.ds-cip:has(input:checked){background:#f2b632;border-color:#f2b632;color:#10291b}.ds-cip:has(input:disabled){opacity:.45;border-style:dashed}.ds-cip input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}.ds-cip:has(input:focus-visible){outline:3px solid #f3f0e6;outline-offset:2px}"
+    },
+    {
+      "name": "Sahne Öğesi",
+      "kind": "card",
+      "refersTo": "sahne-oge",
+      "description": "Sol listede sahne/maç satırı: kaynak rozeti, ad, meta; seçili olan tint ve 1 px tebeşir kenar.",
+      "html": "<div class=\"ds-wrap\" style=\"width:280px\"><button class=\"ds-oge\"><span class=\"ds-ust\"><span class=\"ds-ad\">TRT final kesiti</span><span class=\"ds-rozet\">TRT</span></span><span class=\"ds-alt\">8,0 s · 4 bölüm</span></button><button class=\"ds-oge\" aria-current=\"true\"><span class=\"ds-ust\"><span class=\"ds-ad\">J03WOH tam maç</span><span class=\"ds-rozet\">IDSSE</span></span><span class=\"ds-alt\">90 dk</span></button></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-oge{width:100%;text-align:left;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid transparent;border-bottom-color:rgba(243,240,230,.18);background:none;color:#f3f0e6;cursor:pointer;border-radius:0}.ds-oge:hover{background:rgba(243,240,230,.1)}.ds-oge:hover .ds-ad{color:#f2b632}.ds-oge[aria-current=true]{background:rgba(243,240,230,.1);border-color:rgba(243,240,230,.9)}.ds-ust{display:flex;justify-content:space-between;gap:8px;align-items:center}.ds-ad{font-weight:600}.ds-alt{font-size:12.5px;color:rgba(243,240,230,.72);font-variant-numeric:tabular-nums}.ds-rozet{padding:1px 9px;border:1.5px solid #f3f0e6;font:600 14px/1.25 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.07em}.ds-oge:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}"
+    },
+    {
+      "name": "Kaynak Rozeti ve Sahne Üst Şeridi",
+      "kind": "custom",
+      "refersTo": "kaynak-rozeti",
+      "description": "Sahne açıkken kaynak (kol · kaynak), ad ve meta; 1,5 px tebeşir kenarlı rozet.",
+      "html": "<div class=\"ds-wrap\"><div class=\"ds-serit\"><span class=\"ds-rozet\">Video girişi · GSR</span><strong>Klip 023</strong><span class=\"ds-meta\">25 Hz · 30 s</span></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-serit{display:flex;align-items:center;gap:16px;padding:6px 20px;min-height:44px;background:rgba(16,41,27,.82);border-bottom:1px solid rgba(243,240,230,.45)}.ds-rozet{padding:1px 9px;border:1.5px solid #f3f0e6;font:600 14px/1.25 'Barlow Condensed',sans-serif;text-transform:uppercase;letter-spacing:.07em}.ds-serit strong{font-weight:600}.ds-meta{font:500 17px 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;color:rgba(243,240,230,.72)}"
+    },
+    {
+      "name": "Biçme Şeridi Zaman Çizgisi",
+      "kind": "custom",
+      "refersTo": "dok",
+      "description": "İmza bileşen: canlı segmentler dönüşümlü çim şeritleri, savunan takım üst kenarı, ölü top tebeşir taraması, devre ayracı orta çizgi, tebeşir oynatma başı.",
+      "html": "<div class=\"ds-wrap\"><div class=\"ds-izlek\" role=\"img\" aria-label=\"Zaman çizgisi örneği\"><i class=\"ds-s a\" style=\"left:0;width:22%\"></i><i class=\"ds-s b\" style=\"left:22%;width:18%\"></i><i class=\"ds-tarama\" style=\"left:40%;width:8%\"></i><i class=\"ds-s a\" style=\"left:48%;width:20%\"></i><i class=\"ds-orta\" style=\"left:68%\"></i><i class=\"ds-s b\" style=\"left:68.5%;width:31.5%\"></i><span class=\"ds-yari\" style=\"left:1%\">1. YARI</span><span class=\"ds-yari\" style=\"left:69%\">2. YARI</span><i class=\"ds-bas\"></i></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-izlek{position:relative;height:52px;border:1px solid rgba(243,240,230,.6);background:#10291b;overflow:hidden;margin-top:0}.ds-s{position:absolute;top:18px;bottom:0;display:block}.ds-s.a{background:#2a6a43;border-top:4px solid #e0546a}.ds-s.b{background:#133823;border-top:4px solid #1fa5b8}.ds-tarama{position:absolute;top:18px;bottom:0;background:repeating-linear-gradient(135deg,rgba(243,240,230,.14) 0 1px,transparent 1px 12px)}.ds-orta{position:absolute;top:0;bottom:0;width:2px;background:#f3f0e6}.ds-yari{position:absolute;top:2px;font:600 12px 'Barlow Condensed',sans-serif;color:#f3f0e6;letter-spacing:.04em}.ds-bas{position:absolute;top:0;bottom:0;left:34%;width:3px;background:#f3f0e6;box-shadow:0 0 0 2px #10291b}"
+    },
+    {
+      "name": "Lejant",
+      "kind": "custom",
+      "refersTo": "lejant-dugme",
+      "description": "Sol altta katlanır, varsayılan kapalı; açılınca düğmenin üstünde 1 px kenarlı kutu (takım rengi örnekleri veri anlamı taşır).",
+      "html": "<div class=\"ds-wrap\" style=\"width:300px\"><div class=\"ds-lej\"><div class=\"ds-gov\"><ul><li><i class=\"h\"></i>Ev</li><li><i class=\"s\"></i>Deplasman</li><li><i class=\"g\"></i>Hayalet · tipik savunma konumu</li><li><i class=\"bag\"></i>Fark bağı <small>yakın → uzak (1,5 – 9 m)</small></li></ul></div><button aria-expanded=\"true\">Lejant</button></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-lej{display:flex;flex-direction:column;align-items:flex-start;gap:6px}.ds-gov{width:100%;padding:11px 14px;border:1px solid rgba(243,240,230,.45);background:rgba(16,41,27,.94);font-size:12.5px}.ds-gov ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}.ds-gov li{display:flex;align-items:center;gap:9px}.ds-gov small{color:rgba(243,240,230,.72);font-size:12px}.ds-gov i{flex:none;width:20px;height:10px;display:inline-block}.ds-gov i.h{background:#e0546a}.ds-gov i.s{background:#1fa5b8}.ds-gov i.g{background:none;border:2px dashed #8fe0ea;height:12px}.ds-gov i.bag{height:5px;background:linear-gradient(90deg,#8fd3e0,#ffa24a)}.ds-lej button{font:600 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-transform:uppercase;letter-spacing:.06em;border-radius:0;cursor:pointer;min-height:36px;padding:4px 12px;background:rgba(16,41,27,.94);color:#f3f0e6;border:2px solid #f3f0e6}.ds-lej button:hover{border-color:#f2b632}.ds-lej button:focus-visible{outline:3px solid #f3f0e6;outline-offset:2px}"
+    },
+    {
+      "name": "İlerleme Çubuğu",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Biçilen şerit gibi dolan 14 px çubuk; tamamlanınca düz tebeşir, hatada mercan.",
+      "html": "<div class=\"ds-wrap\" style=\"width:300px\"><div class=\"ds-cubuk\" role=\"progressbar\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"55\" aria-label=\"İşlem yüzdesi\"><div class=\"ds-dolgu\" style=\"width:55%\"></div></div></div>",
+      "css": ":host{all:initial} .ds-wrap{background:#10291b;padding:16px;color:#f3f0e6;font:400 14px/1.4 'Source Sans 3',system-ui,sans-serif} .ds-cubuk{height:14px;border:1px solid rgba(243,240,230,.9);overflow:hidden}.ds-dolgu{height:100%;background:repeating-linear-gradient(90deg,#f3f0e6 0 10px,rgba(243,240,230,.6) 10px 20px);transition:width 320ms cubic-bezier(.16,1,.3,1)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Biçilmiş Çim ve Tebeşir",
+    "overview": "Arayüz sahanın malzemesinden yapılır. Koyu çim zemin, üzerinde tebeşir çizgi ve tebeşir yazı; tek renkli eylem işareti projektör sarısı. Biçme şeritleri zamanı taşır: kabuk zemininde geniş ve soluk, zaman çizgisinde canlı segmentleri gösteren asıl veri. Gri kartlı analitik panosu, cam bulanıklığı ve yuvarlak köşeler bilerek dışarıda.\n\nYoğunluk Operate modundadır: jüri ve danışman ekranda izler, Faruk demo eder. Önce sonuç, ayrıntı isteğe bağlı. İki veri kolu eşit ağırlıkta ve her zaman kalite notuyla görünür; 'tipik, ideal değil' ayrımı arayüz dilinde korunur.",
+    "keyCharacteristics": [
+      "Koyu çim zemin, tek kalınlık tebeşir çizgi (yapı 2 px, ince ayraç 1 px), en fazla üç tebeşir tonu.",
+      "Sıfır yuvarlatma, sıfır gölge, sıfır bulanıklık.",
+      "Projektör sarısı yalnız tıklanabilir ya da seçili öğede.",
+      "Takım renkleri yalnız veride.",
+      "Barlow Condensed büyük harf başlık ve tabular rakam, Source Sans 3 metin.",
+      "İmza hareketi: biçme şeridi zaman çizgisi."
+    ],
+    "rules": [
+      {
+        "name": "The Floodlight Rule",
+        "body": "Sarı yalnız tıklanabilir ya da seçili öğede. Başlık, ikon, ayraç, rozet ya da arka plan süsünde kullanılamaz.",
+        "section": "colors"
+      },
+      {
+        "name": "The Team Colors In Data Only Rule",
+        "body": "#e0546a ve #1fa5b8 yalnız verinin kendisini taşır. Düğme, rozet ya da zemin onlarla boyanmaz.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Chalk Tones Rule",
+        "body": "Bir bileşende en fazla üç tebeşir tonu; dördüncü ton eklenmez.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Her sayaç, süre, yüzde ve ölçüm Barlow Condensed tabular rakamla yazılır; akan rakam genişlik zıplatmaz.",
+        "section": "typography"
+      },
+      {
+        "name": "The Caps Is Chrome Rule",
+        "body": "Büyük harf Barlow yalnız kromda (başlık, düğme, etiket); sürekli okunan metin Source Sans 3 küçük harftir.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Pitch Rule",
+        "body": "Yüzey düzdür; box-shadow ve backdrop-filter yok. Tek istisna oynatma başındaki 2 px koyu çim halka.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dashed Is Provisional Rule",
+        "body": "Kesik çizgi 'kalıcı değil' demektir: devre dışı düğme, uyarı kutusu, bırakma alanı, ölü top taraması, hayalet ve üretilen hücum işareti.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do sarıyı (#f2b632) yalnız tıklanabilir ya da seçili öğede kullan: kol seçici, birincil düğme, basılı segment düğmesi, açık çip, oynat; hover'da kenar/ad.",
+      "Do her sahnede veri kolunu ve kalite notunu görünür tut (kol seçici notu + sahne rozeti 'Kol · kaynak').",
+      "Do hayaleti 'tipik savunma' olarak adlandır ve kesik kenarla çiz.",
+      "Do gerçek–hayalet sapmasını her yüzeyde aynı sabit ölçekle (yakın 1,5 m → uzak 9 m) göster.",
+      "Do sayıları Barlow Condensed tabular rakamla yaz; yalnız ölçülmüş sonuçları göster.",
+      "Do video kaynaklı sahnelerde Yumuşatma düğmesini göster, varsayılan açık bırak, ham veriye dönüşü sağla ve bunu açıkla.",
+      "Do ayraçta tek kalınlık tebeşir çizgi kullan; bileşen başına en çok üç tebeşir tonu.",
+      "Do fontları yerelden (/static/fonts/fonts.css) yükle; demo çevrimdışı çalışsın."
+    ],
+    "donts": [
+      "Don't yuvarlatma, gölge, bulanıklık (backdrop-filter), gradyan metin ya da cam kart ekleme.",
+      "Don't takım renklerini (#e0546a, #1fa5b8) arayüz kromunda kullan; yalnız veride.",
+      "Don't sarıyı süs, başlık ya da durum rengi olarak kullan; tamamlanma ve etkinlik tebeşir dolguyla gösterilir.",
+      "Don't gri kartlı analitik panosu ya da 'kart içinde kart' kur; gruplama ayraçla.",
+      "Don't hayaleti 'ideal' ya da 'doğru' savunma diye adlandır.",
+      "Don't video kolunun kalite notunu gizle ya da yumuşatılmış görüntüyü ham ölçüm gibi sun.",
+      "Don't ikon yerine metin glifi (⏸ ↺ ‹ ›) kullan; ikonlar kare uçlu çizgi SVG.",
+      "Don't yeni bağımlılık ya da CDN yazı tipi ekle.",
+      "Don't direction contract'ı (.impeccable/surfaces/) tarayıcıya giden dosyalara kopyala."
+    ]
+  }
+}

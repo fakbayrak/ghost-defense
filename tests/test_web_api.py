@@ -86,8 +86,10 @@ def test_saglik_sahneler_ve_web3d_statik(tmp_path: Path):
 
         r_web3d = client.get("/web3d/index.html")
         assert r_web3d.status_code == 200
+        assert r_web3d.headers["cache-control"] == "no-cache"  # güncellemeden sonra eski JS modülü kalmasın
         r_ana = client.get("/")
         assert r_ana.status_code == 200
+        assert r_ana.headers["cache-control"] == "no-cache"  # kabuk HTML'i de eski kalmasın
         r_cikti = client.get("/outputs/sahne3d/web_ornek_p01_b1.json")
         assert r_cikti.status_code == 200
 
@@ -220,3 +222,41 @@ def test_eszamanli_ikinci_yukleme_409_ve_bilinmeyen_is_404(tmp_path: Path, monke
                 break
             time.sleep(0.02)
         assert client.get(f"/api/isler/{id1}").json()["durum"] == "tamamlandi"
+
+
+def test_maclar_listesi_ve_mac3d_statik(tmp_path: Path):
+    mac_dizin = tmp_path / "mac3d"
+    mac_dizin.mkdir()
+    meta = {"mac": "X1", "hz": 10.0, "n": 600, "takimlar": [{"takim": 0, "ad": "Ev"}, {"takim": 1, "ad": "Dep"}],
+            "segmentler": [{"no": 0}, {"no": 1}]}
+    (mac_dizin / "X1.json").write_text(json.dumps(meta), encoding="utf-8")
+    (mac_dizin / "bozuk.json").write_text("{", encoding="utf-8")
+    (mac_dizin / "nan.json").write_text(json.dumps({**meta, "mac": "nan", "hz": float("nan")}), encoding="utf-8")  # NaN meta listeyi 500e düşürmemeli
+    (mac_dizin / "X1.bin").write_bytes(b"\x00" * 5000)
+    app = uygulama_olustur(
+        sahne_dizin=tmp_path / "sahne3d", yukleme_dizin=tmp_path / "uploads", statik_dizin=tmp_path / "static",
+        mac_dizin=mac_dizin,
+    )
+    with TestClient(app) as client:
+        m = client.get("/api/maclar").json()["maclar"]
+        assert len(m) == 1 and m[0]["mac"] == "X1"
+        assert m[0]["segment_sayisi"] == 2 and m[0]["sure_s"] == 60.0
+        assert m[0]["veri_url"] == "/outputs/mac3d/X1.json"
+        r = client.get("/outputs/mac3d/X1.bin")
+        assert r.status_code == 200 and len(r.content) == 5000
+        assert r.headers.get("content-encoding") == "gzip"
+
+
+def test_pas_demo_statik_ve_dizin_yoksa_sessiz(tmp_path: Path):
+    pas = tmp_path / "pas_demo"
+    pas.mkdir()
+    (pas / "paslar.json").write_text('{"a":1}', encoding="utf-8")
+    kw = dict(sahne_dizin=tmp_path / "sahne3d", yukleme_dizin=tmp_path / "uploads", statik_dizin=tmp_path / "static",
+              mac_dizin=tmp_path / "mac3d")
+    with TestClient(uygulama_olustur(pas_dizin=pas, **kw)) as client:
+        r = client.get("/outputs/pas_demo/paslar.json")
+        assert r.status_code == 200 and r.json() == {"a": 1}
+        assert r.headers["cache-control"] == "no-cache"
+    with TestClient(uygulama_olustur(pas_dizin=tmp_path / "yok", **kw)) as client:   # dizin yok: uygulama açılır, 404
+        assert client.get("/outputs/pas_demo/paslar.json").status_code == 404
+    assert not (tmp_path / "yok").exists()

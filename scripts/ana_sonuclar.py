@@ -12,6 +12,7 @@ Kullanım: .venv/Scripts/python scripts/ana_sonuclar.py
 Çıktı (outputs/sonuclar/): ana_tablo.csv/.md, ana_mac.csv, ana_takim.csv, ana_zincir.png, ana_gercekcilik.png,
 ana_mac.png, saglamlik.png (saglamlik.sekil'den).
 """
+from ghostdef.grafik import tr_kaydet
 import math
 import re
 from pathlib import Path
@@ -256,7 +257,7 @@ def sekil_zincir(t):
                 ax.legend(loc="upper right", fontsize=8)
     fig.suptitle("Model zinciri: ortalama ± std (3 tohum; baseline ve pürüzsüz tek tohum)")
     fig.tight_layout()
-    fig.savefig(SON / "ana_zincir.png", dpi=150)
+    tr_kaydet(fig, SON / "ana_zincir.png", dpi=150)
 
 
 def sekil_gercekcilik(t):
@@ -279,7 +280,7 @@ def sekil_gercekcilik(t):
         ax.legend(fontsize=8)
     fig.suptitle("AS1 gerçekçilik — IDSSE, kurulum A (7 kat; ortalama ± std, 3 tohum)")
     fig.tight_layout()
-    fig.savefig(SON / "ana_gercekcilik.png", dpi=150)
+    tr_kaydet(fig, SON / "ana_gercekcilik.png", dpi=150)
 
 
 def sekil_mac(mac, takim):
@@ -308,7 +309,7 @@ def sekil_mac(mac, takim):
         bx.grid(axis="y", alpha=0.3)
         bx.legend(fontsize=7)
     fig.tight_layout()
-    fig.savefig(SON / "ana_mac.png", dpi=150)
+    tr_kaydet(fig, SON / "ana_mac.png", dpi=150)
 
 
 def main():

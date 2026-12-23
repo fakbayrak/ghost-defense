@@ -14,6 +14,7 @@ Kademe 1b (plan docs/plans/2026-12-12-kademe1b-iyilestirme.md): eğitimsiz çık
 Çıktılar (outputs/sonuclar/): tepki_kat.csv (kat × model ham ölçütler), tepki_E1..E4.csv (kat satırları + ORT),
 tepki_hukum.csv, tepki_ozet.png; E4 pencere düzeyi Δ'lar outputs/tepki/E4_<kat>.npz.
 """
+from ghostdef.grafik import tr_kaydet
 import argparse
 import csv
 import time
@@ -509,7 +510,7 @@ def sekil(rs, katlar):
     for a in ax.ravel():
         a.tick_params(axis="x", labelrotation=45)
     fig.tight_layout()
-    fig.savefig(KOK / "sonuclar" / f"{ONEK}_ozet.png", dpi=130)
+    tr_kaydet(fig, KOK / "sonuclar" / f"{ONEK}_ozet.png", dpi=130)
     print("Şekil:", KOK / "sonuclar" / f"{ONEK}_ozet.png")
 
 

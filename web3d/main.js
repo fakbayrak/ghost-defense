@@ -5,22 +5,18 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { sahaKur } from "./saha.js";
 import { stadyumKur } from "./stadyum.js";
+import { kameraKur } from "./kamera.js";
+import { topKur } from "./top.js";
 import {
   oyuncularKur, oyuncularGuncelle, oyuncuNesne, oyuncuNo, oyuncuBul, savunmaSec, savunmaUzerinde,
   hayaletAc, hayaletHucumAc, baglantiAc, etiketAc, hucumEtiketAc, hucumBagAc, topKonum, egriOrnek, rolAd, hayaletHucumVar,
 } from "./oyuncular.js";
 
 const $ = (s) => document.querySelector(s);
-const E = Object.fromEntries(["durum", "zaman", "saat", "fps", "oynat", "duyuru", "kartAd", "kartFark", "kart", "oyuncu", "hayaletAc", "bagAc", "etiketAc", "hucumAc", "hucumEtiketAc", "hucumBagAc", "baslik"].map((i) => [i, $("#" + i)])); // kare başına sorgu yok
+const E = Object.fromEntries(["durum", "zaman", "saat", "fps", "oynat", "duyuru", "kartAd", "kartFark", "kart", "oyuncu", "hayaletAc", "bagAc", "etiketAc", "hucumAc", "hucumEtiketAc", "hucumBagAc", "yumusatAc", "baslik"].map((i) => [i, $("#" + i)])); // kare başına sorgu yok
 const SX = (x) => x - 52.5, SZ = (y) => 34 - y;
 const kenet = (x, a, b) => Math.min(Math.max(x, a), b);
-const aciSar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const virgul = (x, n = 1) => x.toFixed(n).replace(".", ",");
-const duz = (t) => t * t * (3 - 2 * t);
-const AZALT = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const _q = new URLSearchParams(location.search); // ?yayinY=&yayinZ=&yayinBak= : yayın kamerası ayarı (deneme)
-const GOZ_Y = 1.7, YAYIN_Y = +_q.get("yayinY") || 9, YAYIN_Z = +_q.get("yayinZ") || 48, YAYIN_BAK = +_q.get("yayinBak") || 0.85, GECIS_S = AZALT ? 0.001 : 0.9, BAKIS_SINIR = 1.75; // 100° baş dönüşü
 const IKON = {
   oynat: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z"/></svg>',
   durdur: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/></svg>',
@@ -42,40 +38,15 @@ renderer.setPixelRatio(piksel());
 const saha = sahaKur(sahne, { kalite });
 const stadyum = stadyumKur(sahne, { kalite, renderer });
 
-// --- Top: ekose desen (12 beşgen) + yuvarlanma + yer gölgesi ---
-function topDokusu() {
-  const c = document.createElement("canvas"); c.width = 512; c.height = 256;
-  const g = c.getContext("2d"); g.fillStyle = "#f4f4f2"; g.fillRect(0, 0, 512, 256); g.fillStyle = "#1b1d21";
-  const f = (1 + Math.sqrt(5)) / 2, tepe = [];
-  for (const a of [-1, 1]) for (const b of [-f, f]) tepe.push([0, a, b], [a, b, 0], [b, 0, a]); // ikosahedron köşeleri
-  for (const [x, y, z] of tepe) {
-    const L = Math.hypot(x, y, z), lon = Math.atan2(z, x), lat = Math.asin(y / L);
-    for (const kay of [-1, 0, 1]) { // dikiş boyunca sarma
-      const cx = ((lon / (2 * Math.PI) + 0.5) + kay) * 512, cy = (0.5 - lat / Math.PI) * 256, r = 17, rx = r / Math.max(Math.cos(lat), 0.35);
-      g.beginPath();
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * 2 * Math.PI - Math.PI / 2; g.lineTo(cx + Math.cos(a) * rx, cy + Math.sin(a) * r); }
-      g.fill();
-    }
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return t;
-}
-const top = new THREE.Mesh(new THREE.SphereGeometry(0.11, 24, 16), new THREE.MeshStandardMaterial({ map: topDokusu(), roughness: 0.5, envMapIntensity: 0.6 }));
-top.castShadow = true; sahne.add(top);
-const topGolge = new THREE.Mesh(new THREE.CircleGeometry(0.2, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false }));
-topGolge.rotation.x = -Math.PI / 2; topGolge.renderOrder = 1; sahne.add(topGolge);
+const topNesne = topKur(sahne);
 // Seçili hücum oyuncusu halkası (savunmacılar için oyuncular.js halkası var).
 const halka = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.64, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf2c14e, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
 halka.renderOrder = 1; halka.visible = false; sahne.add(halka);
 
 // --- Durum ---
-let veri = null, kare = 0, oynuyor = false, hiz = 1, mod = "yayin", secili = 0, hazir = false, kurNo = 0;
-const tt = new Array(6), ref = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 32, near: 0.3 };
-const gecis = { t: 1, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 32 };
-const yy = { ilk: true, x: 0, z: 0, fov: 30 };
-const gz = { ilk: true, e: new Array(4), prev: new THREE.Vector3(), vx: 0, vz: 0, heading: 0, yaw: 0, pitch: 0 };
-let sonFov = 0, sonZ = -1, kaydirildi = false, ptrX = 0, ptrY = 0, ptrVar = false, hataMetni = "", kare6 = 0;
-const _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0), _t = new THREE.Vector3();
+let veri = null, kare = 0, oynuyor = false, hiz = 1, secili = 0, hazir = false, kurNo = 0;
+const tt = new Array(6), gze = new Array(4), kd = kameraKur(kamera, orbit), gozKonum = { x: 0, z: 0 };
+let sonZ = -1, kaydirildi = false, ptrX = 0, ptrY = 0, ptrVar = false, hataMetni = "", kare6 = 0;
 const yaz = (m) => { E.durum.textContent = m; };
 
 // --- Kurulum ---
@@ -98,7 +69,7 @@ async function kur(j) {
   kare = kenet(+q.get("kare") || 0, 0, j.t.length - 1); oynuyor = q.get("oynat") === "1"; oynatGuncelle();
   const sor = q.get("oyuncu");
   oyuncuSec(sor !== null && +sor >= 0 && +sor < 22 ? +sor : topaYakin(kare), true);
-  yy.ilk = true; gz.ilk = true;
+  kd.sifirla();
   katmanlariUygula();
   modAyarla(q.get("kamera") === "goz" ? "goz" : q.get("kamera") === "serbest" ? "serbest" : "yayin", true);
   yaz("");
@@ -110,6 +81,8 @@ function araclariAyarla(j) {
   ac(E.hayaletAc, j.hayalet); ac(E.bagAc, j.hayalet); ac(E.etiketAc, j.hayalet);
   const hucum = !!(j.hayalet_hucum && j.hayalet_hucum_uretilen);
   ac(E.hucumAc, hucum && kalite === "yuksek", hucum && kalite !== "yuksek" ? "Hayalet hücum yalnız yüksek kalitede çizilir" : "Hayalet hücum (tepki veren hücum çıktısı olan dosyalarda)");
+  E.yumusatAc.parentElement.style.display = j._ham ? "" : "none"; E.yumusatAc.disabled = !j._ham;
+  if (j._ham) yumusatmaUygula(E.yumusatAc.checked);
   for (const e of [E.hucumEtiketAc, E.hucumBagAc]) { e.parentElement.style.display = hucum && kalite === "yuksek" ? "" : "none"; e.disabled = !(hucum && kalite === "yuksek"); }
 }
 
@@ -134,7 +107,7 @@ function katmanlariUygula() {
 // --- Oyuncu seçimi ---
 let sonKart = "", sonDuyuru = "";
 function oyuncuSec(i, sessiz = false) {
-  secili = (i + 22) % 22; gz.ilk = true;
+  secili = (i + 22) % 22; kd.gozSifirla();
   E.oyuncu.value = secili;
   savunmaSec(secili >= 11 ? secili - 11 : -1);
   kartGuncelle(true);
@@ -166,77 +139,21 @@ function kartGuncelle(zorla = false) {
 }
 
 // --- Kamera ---
-function lookQuat(pos, hedef, out) { _m.lookAt(pos, hedef, _up); return out.setFromRotationMatrix(_m); }
-
-// Yayın: ana tribün yüksekliğinden, topu (hız önceden okunarak) yumuşak izleyen pan + hafif zoom.
-function yayinPozu(dt, t) {
-  const hz = veri.hz, bx = SX(t[0]), bz = SZ(t[1]), vx = t[3] * hz, vz = -t[4] * hz;
-  const ax = kenet(bx + vx * 0.6, -46, 46), az = kenet(bz + vz * 0.6, -30, 30);
-  if (yy.ilk || Math.hypot(ax - yy.x, az - yy.z) > 40) { yy.x = ax; yy.z = az; yy.fov = 30; yy.ilk = false; }
-  const k = 1 - Math.exp(-dt / 0.8);
-  yy.x += (ax - yy.x) * k; yy.z += (az - yy.z) * k;
-  yy.fov += (30 + Math.min(Math.hypot(vx, vz), 25) * 0.3 - yy.fov) * (1 - Math.exp(-dt / 1.2)); // hızlı top: hafif uzaklaş
-  ref.pos.set(yy.x * 0.6, YAYIN_Y, YAYIN_Z);
-  lookQuat(ref.pos, _t.set(yy.x, 0.5, yy.z * YAYIN_BAK), ref.quat);
-  ref.fov = yy.fov; ref.near = 0.5;
-  return true;
-}
-
-// Oyuncu gözü: göz hizası 1,7 m; baş yönü = yumuşatılmış hareket yönü, topa doğru ±100° dönebilir.
-function gozPozu(dt, t) {
+// Göz modunda seçili oyuncunun konumu veriden (gizle: model saklanır ve konumu güncellenmez), oyuncular.js ile aynı eğriyle.
+function gozKonumu() {
   const a = Math.floor(kare), b = Math.min(a + 1, veri.t.length - 1);
-  if (!veri.maske[a][secili] || !veri.maske[b][secili]) return false;
-  // gizle: seçili modeli saklar ve konumunu güncellemez → konum veriden, oyuncular.js ile aynı eğriyle
-  const e = egriOrnek(veri.xy, 2 * secili, kare, 2, gz.e, (k) => veri.maske[k][secili]), p = _p.set(SX(e[0]), 0, SZ(e[1]));
-  const bx = SX(t[0]), bz = SZ(t[1]), by = Math.max(t[2], 0.11);
-  const dx = p.x - gz.prev.x, dz = p.z - gz.prev.z, adim = Math.hypot(dx, dz);
-  const dBall = Math.hypot(bx - p.x, bz - p.z), topYon = Math.atan2(bx - p.x, bz - p.z);
-  if (gz.ilk) { gz.heading = gz.yaw = dBall > 0.5 ? topYon : 0; gz.vx = gz.vz = 0; gz.pitch = -0.1; }
-  else if (adim > 1e-5 && adim < 3 && dt > 1e-3) { // kare sıçramasında (kaydırma) hız tahmini yapılmaz; duraklatmada donuk
-    const k = 1 - Math.exp(-dt / 0.25);
-    gz.vx += (dx / dt - gz.vx) * k; gz.vz += (dz / dt - gz.vz) * k;
-    const yon = Math.hypot(gz.vx, gz.vz) > 1.3 ? Math.atan2(gz.vx, gz.vz) : dBall > 1 ? topYon : gz.heading;
-    gz.heading += aciSar(yon - gz.heading) * (1 - Math.exp(-dt / 0.3));
-  }
-  gz.prev.copy(p); gz.ilk = false;
-  const bak = dBall > 0.8 ? gz.heading + kenet(aciSar(topYon - gz.heading), -BAKIS_SINIR, BAKIS_SINIR) : gz.yaw;
-  gz.yaw += aciSar(bak - gz.yaw) * (1 - Math.exp(-dt / 0.18));
-  gz.pitch += (dBall > 1 ? kenet(Math.atan2(by - GOZ_Y, dBall), -0.6, 0.3) : -0.3) * (1 - Math.exp(-dt / 0.2)) - gz.pitch * (1 - Math.exp(-dt / 0.2));
-  const cp = Math.cos(gz.pitch), sy = Math.sin(gz.yaw), cy = Math.cos(gz.yaw);
-  ref.pos.set(p.x + sy * 0.12, GOZ_Y, p.z + cy * 0.12);
-  lookQuat(ref.pos, _t.set(ref.pos.x + sy * cp, GOZ_Y + Math.sin(gz.pitch), ref.pos.z + cy * cp), ref.quat);
-  ref.fov = 78; ref.near = 0.1;
-  return true;
+  if (!veri.maske[a][secili] || !veri.maske[b][secili]) return null;
+  const e = egriOrnek(veri.xy, 2 * secili, kare, 2, gze, (k) => veri.maske[k][secili]);
+  gozKonum.x = SX(e[0]); gozKonum.z = SZ(e[1]);
+  return gozKonum;
 }
-
 function kameraGuncelle(dt) {
   if (!veri) return;
-  if (mod === "serbest") { orbit.update(); return; }
-  const t = topKonum(veri, kare, tt);
-  if (!(mod === "yayin" ? yayinPozu(dt, t) : gozPozu(dt, t))) return;
-  if (gecis.t < 1) { // yumuşak kamera geçişi
-    gecis.t = Math.min(1, gecis.t + dt / GECIS_S);
-    const k = duz(gecis.t);
-    kamera.position.lerpVectors(gecis.pos, ref.pos, k); kamera.quaternion.slerpQuaternions(gecis.quat, ref.quat, k);
-    kamera.fov = gecis.fov + (ref.fov - gecis.fov) * k;
-  } else { kamera.position.copy(ref.pos); kamera.quaternion.copy(ref.quat); kamera.fov = ref.fov; }
-  if (kamera.near !== ref.near || kamera.fov !== sonFov) { kamera.near = ref.near; kamera.updateProjectionMatrix(); }
-  sonFov = kamera.fov;
+  kd.guncelle(dt, topKonum(veri, kare, tt), veri.hz, kd.mod === "goz" ? gozKonumu() : null);
 }
 
 function modAyarla(m, ilkKur = false) {
-  const onceki = mod; mod = m;
-  orbit.enabled = m === "serbest";
-  if (m === "serbest") {
-    if (ilkKur || onceki === "serbest") { kamera.position.set(0, 42, 78); kamera.lookAt(0, 0, 0); }
-    kamera.fov = 45; kamera.near = 0.3; kamera.updateProjectionMatrix(); // yayın/göz kamerasından gelen fov (78°) ve near kalmasın
-    const t = veri ? topKonum(veri, kare, tt) : [52.5, 34, 0];
-    orbit.target.set(SX(t[0]), 0, SZ(t[1])); orbit.update();
-  } else {
-    gecis.pos.copy(kamera.position); gecis.quat.copy(kamera.quaternion); gecis.fov = kamera.fov;
-    gecis.t = ilkKur ? 1 : 0; // ilk kurulumda geçiş yok
-    if (m === "goz") gz.ilk = true;
-  }
+  kd.modAyarla(m, ilkKur, veri ? topKonum(veri, kare, tt) : null);
   document.querySelectorAll("#kameralar button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mod === m)));
   E.duyuru.textContent = ilkKur ? "" : `Kamera: ${{ yayin: "yayın", goz: "oyuncu gözü", serbest: "serbest" }[m]}`;
 }
@@ -280,13 +197,13 @@ async function kaliteAyarla(k) {
 }
 // Kalite değişince oyuncular yeniden kurulur (gölge/numara/hayalet efekti); kare, mod, seçim korunur.
 async function kur2(j) {
-  const no = ++kurNo, m = mod, s = secili, f = kare, o = oynuyor;
+  const no = ++kurNo, s = secili, f = kare, o = oynuyor;
   yaz("Kalite değiştiriliyor…"); hazir = false;
   try {
     if (!(await oyuncularKur(sahne, j, { kalite })) || no !== kurNo) return;
   } catch (err) { hazir = true; throw err; } // GLB yoksa eski oyuncular kalır, "değiştiriliyor" takılı kalmasın (kaliteAyarla mesajı yazar)
-  hazir = true; araclariAyarla(j); katmanlariUygula(); oyuncuSec(s, true); kare = f; oynuyor = o; yy.ilk = true; gz.ilk = true; sonZ = -1; yaz("");
-  if (m === "goz" || m === "yayin") { gecis.t = 1; }
+  hazir = true; araclariAyarla(j); katmanlariUygula(); oyuncuSec(s, true); kare = f; oynuyor = o; kd.sifirla(); sonZ = -1; yaz("");
+  kd.gecisYok();
 }
 
 // --- Girdiler ---
@@ -300,8 +217,11 @@ E.hayaletAc.onchange = (e) => { hayaletAc(e.target.checked); kartGuncelle(true);
 E.bagAc.onchange = (e) => baglantiAc(e.target.checked);
 E.etiketAc.onchange = (e) => etiketAc(e.target.checked);
 E.hucumAc.onchange = (e) => hayaletHucumAc(e.target.checked);
+E.yumusatAc.onchange = (e) => yumusatmaUygula(e.target.checked);
 E.hucumEtiketAc.onchange = (e) => hucumEtiketAc(e.target.checked);
 E.hucumBagAc.onchange = (e) => hucumBagAc(e.target.checked);
+const dok = $(".dok"); // lejant ve kart dokun üstünde durur: yükseklik CSS değişkeni
+new ResizeObserver(() => document.documentElement.style.setProperty("--dok", `${dok.offsetHeight}px`)).observe(dok);
 $("#dosya").onchange = async (e) => { const f = e.target.files[0]; if (f) yukle(await f.text()); };
 const cevir = (id) => { const e = $(id); if (!e.disabled) { e.checked = !e.checked; e.dispatchEvent(new Event("change")); } };
 const kameralar = ["yayin", "goz", "serbest"];
@@ -316,7 +236,7 @@ addEventListener("keydown", (e) => {
     ArrowRight: () => { kare = Math.min(kare + veri.hz, veri.t.length - 1); kaydirildi = true; }, ArrowLeft: () => { kare = Math.max(kare - veri.hz, 0); kaydirildi = true; },
     Digit1: () => hizAyarla(0.5), Digit2: () => hizAyarla(1), Digit3: () => hizAyarla(2),
     KeyY: () => modAyarla("yayin"), KeyG: () => modAyarla("goz"), KeyS: () => modAyarla("serbest"),
-    KeyK: () => modAyarla(kameralar[(kameralar.indexOf(mod) + 1) % 3]),
+    KeyK: () => modAyarla(kameralar[(kameralar.indexOf(kd.mod) + 1) % 3]),
     Period: () => oyuncuSec(secili + 1), Comma: () => oyuncuSec(secili - 1),
     KeyH: () => cevir("#hayaletAc"), KeyB: () => cevir("#bagAc"), KeyT: () => cevir("#etiketAc"),
     KeyQ: () => kaliteAyarla(kalite === "yuksek" ? "dusuk" : "yuksek").catch(console.error),
@@ -335,7 +255,7 @@ function bul(x, y) {
   let hi = -1, en = Infinity;
   for (let i = 0; i < 11; i++) {
     const g = oyuncuNesne(i);
-    if (!g?.visible || (mod === "goz" && i === secili)) continue;
+    if (!g?.visible || (kd.mod === "goz" && i === secili)) continue;
     _a.copy(g.position); _b.copy(g.position).y = 1.9;
     if (rc.ray.distanceSqToSegment(_a, _b, _c, _d) < 0.2 && rc.ray.origin.distanceTo(_c) < en) { en = rc.ray.origin.distanceTo(_c); hi = i; }
   }
@@ -379,10 +299,62 @@ function dogrula(j) {
   satir("hayalet", 22, true); satir("hayalet_hucum", 22, true); satir("hayalet_hucum_uretilen", 11, false);
   if (j.hayalet_hucum_uretilen && !j.hayalet_hucum) throw new Error("hayalet_hucum_uretilen var, hayalet_hucum yok");
 }
+// Video kaynaklı (GSR/TRT) konumlar kalibrasyon gürültüsüyle kareden kareye titriyor (ivme IDSSE'nin ~10 katı).
+// Yalnız görüntü için sıfır fazlı Gauss yumuşatma; ölçümler ve dosyalar ham veriyle kalır.
+const YUMUSAT_SIGMA_S = 0.2;
+function yumusat(d, genislik, sigma) {
+  const n = d.length, r = Math.ceil(3 * sigma), w = Array.from({ length: 2 * r + 1 }, (_, k) => Math.exp(-0.5 * ((k - r) / sigma) ** 2));
+  const cikis = new Array(n);
+  for (let k = 0; k < n; k++) {
+    const satir = d[k].slice(); // fazladan sütunlar (varsa) aynen kalır
+    for (let m = 0; m < genislik; m++) {
+      let top = 0, ag = 0;
+      for (let o = -r; o <= r; o++) { const i = k + o; if (i < 0 || i >= n) continue; top += w[o + r] * d[i][m]; ag += w[o + r]; } // uçlarda yeniden normalize
+      satir[m] = top / ag;
+    }
+    cikis[k] = satir;
+  }
+  return cikis;
+}
+// Kimlik karışması / kalibrasyon atlaması kaynaklı sıçramalar Gauss ile yalnız yayılır: önce oyuncu adımını fiziksel üst hızla sınırla.
+// İleri ve geri geçişin ortalaması: tek yönlü sınırlamanın gecikmesi simetrik dengelenir.
+const OYUNCU_VMAX = 10; // m/s, elit sprint üst sınırı
+function hizSinirla(d, oyuncuSayisi, vmax, hz) {
+  const m = vmax / hz, n = d.length;
+  const gec = (sira) => {
+    const o = new Array(n); o[sira[0]] = d[sira[0]].slice();
+    for (let s = 1; s < n; s++) {
+      const k = sira[s], p = o[sira[s - 1]], r = d[k].slice();
+      for (let i = 0; i < oyuncuSayisi; i++) {
+        const dx = r[2 * i] - p[2 * i], dy = r[2 * i + 1] - p[2 * i + 1], L = Math.hypot(dx, dy);
+        if (L > m) { r[2 * i] = p[2 * i] + (dx * m) / L; r[2 * i + 1] = p[2 * i + 1] + (dy * m) / L; }
+      }
+      o[k] = r;
+    }
+    return o;
+  };
+  const ileri = gec([...Array(n).keys()]), geri = gec([...Array(n).keys()].reverse());
+  return ileri.map((r, k) => r.map((v, c) => (c < 2 * oyuncuSayisi ? (v + geri[k][c]) / 2 : v)));
+}
+function yumusatmaHazirla(j) {
+  if (!(j.video || j.gsr)) return;
+  const s = YUMUSAT_SIGMA_S * j.hz;
+  j._ham = { xy: j.xy, top: j.top };
+  j._yum = { xy: yumusat(hizSinirla(j.xy, 22, OYUNCU_VMAX, j.hz), 44, s), top: yumusat(j.top, 3, s) }; // top muaf: şut/pas gerçekten hızlı
+}
+function yumusatmaUygula(ac) {
+  if (!veri?._ham) return;
+  const k = ac ? veri._yum : veri._ham;
+  veri.xy = k.xy; veri.top = k.top;
+}
+// Öz-denetim: sabit dizi değişmez, tek sıçrama yayılır ve toplam korunur.
+console.assert(hizSinirla([[0, 0], [5, 0], [5, 0]], 1, 10, 10)[1][0] <= 1 + 1e-9 + 2.5 && hizSinirla([[0, 0], [0.5, 0]], 1, 10, 10)[1][0] === 0.5, "hizSinirla öz-denetimi");
+console.assert(yumusat([[1], [1], [1]], 1, 1).every((r) => Math.abs(r[0] - 1) < 1e-12) && Math.abs(yumusat([[0], [0], [9], [0], [0]], 1, 1)[2][0] - 9) > 1, "yumusat öz-denetimi");
 function yukle(metin) {
   try {
     const j = JSON.parse(metin);
     dogrula(j);
+    yumusatmaHazirla(j);
     kur(j).catch((err) => yaz(`Sahne kurulamadı: ${err.message}`));
   } catch (err) { yaz(`Dosya okunamadı: ${err.message}`); }
 }
@@ -409,18 +381,11 @@ renderer.setAnimationLoop((now) => {
         kare += dt * hiz * veri.hz;
         if (kare >= veri.t.length - 1) { kare = veri.t.length - 1; oynuyor = false; oynatGuncelle(); }
       }
-      ogOpt.gizle = mod === "goz" ? secili : -1; ogOpt.anlik = kaydirildi; kaydirildi = false;
+      ogOpt.gizle = kd.mod === "goz" ? secili : -1; ogOpt.anlik = kaydirildi; kaydirildi = false;
       oyuncularGuncelle(kare, oynuyor ? dt * hiz : 0.0001, ogOpt);
       if (ptrVar) ustundeGuncelle();
-      const t = topKonum(veri, kare, tt), y = Math.max(t[2], 0.11);
-      top.position.set(SX(t[0]), y, SZ(t[1]));
-      topGolge.position.set(top.position.x, 0.03, top.position.z);
-      topGolge.scale.setScalar(1 + Math.min(y, 6) * 0.15); topGolge.material.opacity = 0.4 / (1 + y * 0.5);
-      if (oynuyor) { // yuvarlanma: dönüş ekseni = yukarı × hız
-        const hx = t[3] * veri.hz, hz = -t[4] * veri.hz, v = Math.hypot(hx, hz);
-        if (v > 0.05) top.rotateOnWorldAxis(_a.set(hz, 0, -hx).normalize(), (v * dt * hiz) / 0.11);
-      }
-      const g = secili < 11 && mod !== "goz" ? oyuncuNesne(secili) : null;
+      topNesne.guncelle(topKonum(veri, kare, tt), veri.hz, dt * hiz, oynuyor);
+      const g = secili < 11 && kd.mod !== "goz" ? oyuncuNesne(secili) : null;
       halka.visible = !!g?.visible; if (g) halka.position.set(g.position.x, 0.05, g.position.z);
       kameraGuncelle(dt);
       saat();

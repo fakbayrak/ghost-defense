@@ -1,5 +1,6 @@
 """Korner K3 özeti: kat CSV'leri + hata dizileri → outputs/sonuclar/korner_ozet.csv, korner_hukum.csv, korner_ozet.png (plan 2026-12-17-korner-duran-top, 'Ölçütler').
 Kullanım: .venv/Scripts/python scripts/korner_ozet.py [--ayarli]  (--ayarli: + difuzyon_ayarli, çıktılar *_ayarli.*)"""
+from ghostdef.grafik import tr_kaydet
 import csv
 import sys
 
@@ -135,7 +136,7 @@ def grafik(oz):
             a.set_title(f"{tur} — {'PFF doğrulama' if veri == 'pff_dog' else 'IDSSE test'}")
             a.set_ylabel("eşleştirilmiş ortalama hata (m)")
     fig.tight_layout()
-    fig.savefig(ko.SONUC / f"korner_ozet{'_ayarli' if AYARLI else ''}.png", dpi=130)
+    tr_kaydet(fig, ko.SONUC / f"korner_ozet{'_ayarli' if AYARLI else ''}.png", dpi=130)
 
 
 def main():

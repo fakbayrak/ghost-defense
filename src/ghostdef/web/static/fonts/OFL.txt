@@ -1,0 +1,6 @@
+Barlow Condensed (c) The Barlow Project Authors (https://github.com/jpt/barlow)
+Source Sans 3 (c) Adobe (https://github.com/adobe-fonts/source-sans)
+
+Her iki yazı tipi SIL Open Font License, Version 1.1 ile lisanslıdır.
+Tam metin: https://openfontlicense.org/open-font-license-official-text/
+Dosyalar Google Fonts'tan (fonts.gstatic.com) indirilip yerelde barındırılır; yalnız latin ve latin-ext alt kümeleri.

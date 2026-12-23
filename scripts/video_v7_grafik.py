@@ -10,6 +10,7 @@ Kaynaklar (salt okunur):
 Kullanım: .venv/Scripts/python scripts/video_v7_grafik.py
 Çıktı: outputs/sonuclar/video_v7_kiyas.png (300 dpi)
 """
+from ghostdef.grafik import tr_kaydet
 from pathlib import Path
 
 import matplotlib
@@ -265,7 +266,7 @@ def main() -> None:
 
     fig.subplots_adjust(left=0.065, right=0.98, top=0.88, bottom=0.085)
     CIKTI.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(CIKTI, dpi=300, facecolor=ZEMIN, bbox_inches="tight", pad_inches=0.18)
+    tr_kaydet(fig, CIKTI, dpi=300, facecolor=ZEMIN, bbox_inches="tight", pad_inches=0.18)
     plt.close(fig)
     print(f"Grafik kaydedildi: {CIKTI}")
 

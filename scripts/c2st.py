@@ -13,6 +13,7 @@ Kullanım:
   .venv/Scripts/python scripts/c2st.py --veri idsse --devam
   .venv/Scripts/python scripts/c2st.py --ozet
 """
+from ghostdef.grafik import tr_kaydet
 import argparse
 import csv
 import time
@@ -441,7 +442,7 @@ def _sekil_ciz(ozet_satirlar: list[dict], veriler: list[str], png_yol: Path) -> 
     fig.suptitle("C2ST — Gerçek vs. Hayalet Ayırt Etme Başarısı (Kurulum A)", fontsize=12.5, fontweight="bold", y=1.06)
     fig.tight_layout(rect=[0, 0, 1, 0.90])
     png_yol.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(png_yol, dpi=180, bbox_inches="tight")
+    tr_kaydet(fig, png_yol, dpi=180, bbox_inches="tight")
     plt.close(fig)
 
 

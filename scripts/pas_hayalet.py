@@ -11,6 +11,7 @@ Aşamalar (her biri ayrı çalışır, ara sonuç diske yazılır):
   --degerlendir   p'ler, metrikler, takım tablosu, şekiller → outputs/sonuclar/pas_hayalet*.csv/png
 Kullanım: .venv/Scripts/python scripts/pas_hayalet.py --uret --maclar 10502 [--kat 0] [--ek kat3]
 """
+from ghostdef.grafik import tr_kaydet
 import argparse
 import csv
 import json
@@ -317,7 +318,7 @@ def sekiller(t, p, p_hay, h, delta, y, satirlar, satir_t, m_):
     ax.set_xlabel("Savunan takım başına ort. Δ (%95 maç-bootstrap GA)\n< 0: rakip pasları tipikten zorlaştırıyor")
     ax.set_title("Savunan takım sıralaması")
     f.tight_layout()
-    f.savefig(SONUC / "pas_hayalet.png", dpi=140)
+    tr_kaydet(f, SONUC / "pas_hayalet.png", dpi=140)
     plt.close(f)
     # örnek paslar: en negatif, en pozitif, ve sabit tohumla iki rastgele (hepsinde 11 savunmacı dolu)
     tam = np.flatnonzero(h["var"].all(1))
@@ -344,8 +345,21 @@ def sekiller(t, p, p_hay, h, delta, y, satirlar, satir_t, m_):
     axs[0, 0].legend(loc="lower left", fontsize=7)
     fig.suptitle("Pas anında gerçek savunma ve tipik (hayalet) savunma; oklar pas yönü (hücum soldan sağa)")
     fig.tight_layout()
-    fig.savefig(SONUC / "pas_hayalet_ornek.png", dpi=120)
+    tr_kaydet(fig, SONUC / "pas_hayalet_ornek.png", dpi=120)
     plt.close(fig)
+
+
+def sekil_kayittan(klasor: Path):
+    """Yalnız şekiller: model/değerlendirme çalıştırmadan kayıtlı sonuc.npz + CSV'lerden (hesaplama yok)."""
+    import pandas as pd
+    d, idx, mac, kat, kat_of = veri()
+    h, _ = yukle_hayalet(klasor)
+    z = np.load(klasor / "sonuc.npz")
+    t = {k: v[h["satir"]] for k, v in d.items()}  # p_hesapla ile aynı
+    p = {k[2:]: z[k] for k in z.files if k.startswith("p_")}
+    satirlar = pd.read_csv(SONUC / "pas_hayalet.csv").to_dict("records")
+    satir_t = pd.read_csv(SONUC / "pas_hayalet_takim.csv").to_dict("records")
+    sekiller(t, p, p["hay"].mean(1), h, z["delta"], z["y"], satirlar, satir_t, z["mac"])
 
 
 def karsilastir(klasor_a: Path, klasor_b: Path):
@@ -367,6 +381,7 @@ def main():
     ap.add_argument("--maclar", nargs="*")
     ap.add_argument("--kat", type=int, default=0, help="hayalet modelinin IDSSE kat indisi (0 = J03WMX)")
     ap.add_argument("--ek", default="")
+    ap.add_argument("--sekil", action="store_true", help="yalnız şekiller (kayıtlı sonuc.npz + CSV)")
     ap.add_argument("--sekilsiz", action="store_true")
     a = ap.parse_args()
     cihaz = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -377,6 +392,8 @@ def main():
         uret(maclar, a.kat, a.ek, cihaz)
     if a.degerlendir:
         degerlendir(cikti_klasoru(a.ek), cihaz, not a.sekilsiz, a.ek)
+    if a.sekil:
+        sekil_kayittan(cikti_klasoru(a.ek))
     if a.karsilastir:
         karsilastir(cikti_klasoru(a.ek), cikti_klasoru(a.karsilastir))
 

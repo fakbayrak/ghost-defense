@@ -7,6 +7,8 @@
 //      oyuncuBul(raycaster) → yuva | -1 · savunmaBilgi(s) → {no, rol, ad, mesafe} · oyuncuNo(i) · ROL_NO · ROL_AD · rolAd(kod) · numaralar(oyuncular)
 //      egriOrnek(dizi, k, f, c, out, gecerli) / topKonum(veri, f, out): Catmull-Rom konum + türev (birim/kare)
 // Hayalet i ↔ veri.oyuncular[11 + i] (sahne3d_aktar.py: ikisi de şablon yuva sırası).
+// Maç modu (mac.js, P oyuncu): veri.hayaletGercek = hayalet i'nin gerçek oyuncu indeksi, veri.hayaletMaske[kare][i] = hayalet var mı,
+// veri.no = forma numaraları, veri.hucumRenk = üretilen hücum figür rengi (varsayılan açık pembe), veri.hucumGercek = hayalet hücum j ↔ gerçek oyuncu, veri.segId[kare] = segment kimliği (hayalet ara değeri segment sınırını geçmez; veri.surekli = oyuncu/top ara değeri geçer, ölü top). Yoksa yukarıdaki 22 oyunculu düzen.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
@@ -41,8 +43,8 @@ export function numaralar(oyuncular) {
   const hedef = (o) => ROL_NO[o.rol] ?? 8; // bilinmeyen rol → orta saha
   oyuncular.forEach((o, i) => { if (!dolu[o.takim].has(hedef(o))) { dolu[o.takim].add(hedef(o)); no[i] = hedef(o); } });
   oyuncular.forEach((o, i) => { // çakışanlar: en yakın boş numara
-    for (let d = 1; d < 11 && !no[i]; d++) for (const c of [hedef(o) - d, hedef(o) + d]) {
-      if (!no[i] && c >= 1 && c <= 11 && !dolu[o.takim].has(c)) { dolu[o.takim].add(c); no[i] = c; }
+    for (let d = 1; d < 99 && !no[i]; d++) for (const c of [hedef(o) - d, hedef(o) + d]) {
+      if (!no[i] && c >= 1 && c <= 99 && !dolu[o.takim].has(c)) { dolu[o.takim].add(c); no[i] = c; }
     }
   });
   return no;
@@ -65,6 +67,9 @@ const aciSar = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const kenet = (x, a, b) => Math.min(Math.max(x, a), b);
 const duz = (a, b, x) => { const t = kenet((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 let S = null; // modül durumu (tek sahne)
+// Segment duvarı: topKonum() çağrısı kare başına bir kez _seg'i ayarlar; ara değer komşuları başka segmentteyse geçersiz sayılır.
+let _seg = -1, _segId = null;
+export const segAyni = (k) => _segId === null || _segId[k] === _seg;
 
 // GLB'ler modül düzeyinde bir kez yüklenir (kalite değişince yeniden indirme/çözme yok); klonlar geometri ve ana malzemeleri paylaşır.
 const GLB = new URL("./assets/oyuncu.glb", import.meta.url).href, GLB_LOD = new URL("./assets/oyuncu_lod.glb", import.meta.url).href;
@@ -86,28 +91,31 @@ export async function oyuncularKur(sahne, veri, { kalite = "yuksek", glb = GLB, 
   if (no !== kurNo) return false; // await sırasında daha yeni bir kurulum başladı
   oyuncularYokEt();
   const hayG = lodG ?? tamG, gercekG = yuksek ? tamG : hayG;
+  const gercek = veri.hayaletGercek ?? Array.from({ length: 11 }, (_, i) => 11 + i); // hayalet i ↔ gerçek oyuncu indeksi
   S = {
     sahne, veri, yuksek, kok: new THREE.Group(), oy: [], hg: [], hh: [], hayalet: true, hayaletHucum: true, hucumEtiketVar: true, hucumBagVar: true, malz: kitler(),
-    no: numaralar(veri.oyuncular), bagVar: true, etiketVar: true, secili: -1, uzerinde: -1, odak: -1, kamera: null, dokular: [], atlas: {}, say: 0,
+    no: veri.no ?? numaralar(veri.oyuncular), gercek, bagVar: true, etiketVar: true, secili: -1, uzerinde: -1, odak: -1, kamera: null, dokular: [], atlas: {}, say: 0,
     fr: new THREE.Frustum(), vur: [], adaylar: [],
     mG: { n: hayaletMalz(RENK.hayalet, yuksek, 0.34), s: hayaletMalz(RENK.hayalet, yuksek, 0.1), v: hayaletMalz(RENK.hayalet, yuksek, 0.6, 0.7) },
     halka: halkaMalzemeleri(), proxyG: new THREE.CylinderGeometry(0.5, 0.5, 2.0, 8).translate(0, 1.0, 0), proxyM: new THREE.MeshBasicMaterial({ visible: false }),
   };
   S.kok.name = "oyuncular"; sahne.add(S.kok);
-  const mGH = S.mGH = hayaletMalz(RENK.hayaletHucum, yuksek, 0.34);
+  const mGH = S.mGH = hayaletMalz(veri.hucumRenk ?? RENK.hayaletHucum, yuksek, 0.34);
   veri.oyuncular.forEach((o, i) => {
-    const kaleci = o.rol === "TW";
-    S.oy.push(oyuncuYap(gercekG, { takim: o.takim, kaleci, no: S.no[i], kit: S.malz[(kaleci ? "gk_" : "") + o.takim], yuva: i >= 11 ? i - 11 : -1,
-      lodG: yuksek ? lodG : null, kaynak: (f, out) => egriOrnek(veri.xy, 2 * i, f, 2, out, (a) => veri.maske[a][i]), maske: (a) => veri.maske[a][i] }));
+    const kaleci = o.rol === "TW" || o.rol === "GK", mk = (a) => veri.maske[a][i], gec = (a) => mk(a) && (veri.surekli || segAyni(a)); // surekli: sürekli izleme (ölü top dahil), segment duvarı yok
+    S.oy.push(oyuncuYap(gercekG, { takim: o.takim, kaleci, no: S.no[i], kit: S.malz[(kaleci ? "gk_" : "") + o.takim], yuva: gercek.indexOf(i),
+      lodG: yuksek ? lodG : null, kaynak: (f, out) => egriOrnek(veri.xy, 2 * i, f, 2, out, gec), maske: mk }));
   });
-  if (veri.hayalet) for (let i = 0; i < 11; i++) {
-    S.hg.push(oyuncuYap(hayG, { hayalet: S.mG.n, no: S.no[11 + i], yuva: i,
-      kaynak: (f, out) => egriOrnek(veri.hayalet, 2 * i, f, 2, out, (a) => veri.maske[a][11 + i]), maske: (a) => veri.maske[a][11 + i] }));
+  if (veri.hayalet) for (let i = 0; i < gercek.length; i++) {
+    const mk = veri.hayaletMaske ? (a) => veri.hayaletMaske[a][i] : (a) => veri.maske[a][gercek[i]], gec = (a) => mk(a) && segAyni(a);
+    S.hg.push(oyuncuYap(hayG, { hayalet: S.mG.n, no: S.no[gercek[i]], yuva: i, kaynak: (f, out) => egriOrnek(veri.hayalet, 2 * i, f, 2, out, gec), maske: mk }));
   }
   // Düşük kalitede hayalet hücum kurulmaz (ek 11 rig'li figür); main.js bu durumda kutuyu devre dışı bırakır.
-  if (yuksek && veri.hayalet_hucum && veri.hayalet_hucum_uretilen) for (let i = 0; i < 11; i++) {
+  // veri.hucumGercek: hayalet hücum j ↔ gerçek oyuncu indeksi (maç modu, P oyuncu; yoksa 0–10)
+  S.hhGercek = veri.hucumGercek ?? Array.from({ length: 11 }, (_, i) => i);
+  if (yuksek && veri.hayalet_hucum && veri.hayalet_hucum_uretilen) for (const i of S.hhGercek) {
     const uretilen = (a) => veri.maske[a][i] && veri.hayalet_hucum_uretilen[a][i]; // üretilmemiş karede komşu için en yakın geçerli kare
-    S.hh.push(oyuncuYap(hayG, { hayalet: mGH, no: S.no[i], etiketRenk: RENK.altin, kaynak: (f, out) => egriOrnek(veri.hayalet_hucum, 2 * i, f, 2, out, uretilen), maske: uretilen }));
+    S.hh.push(oyuncuYap(hayG, { hayalet: mGH, no: S.no[i], etiketRenk: RENK.altin, kaynak: (f, out) => egriOrnek(veri.hayalet_hucum, 2 * i, f, 2, out, (a) => uretilen(a) && segAyni(a)), maske: uretilen }));
   }
   for (const p of [...S.oy, ...S.hg, ...S.hh]) S.kok.add(p.grup);
   S.bag = baglantiYap(); S.kok.add(S.bag.mesh);
@@ -152,7 +160,7 @@ export function savunmaBilgi(s) {
 export function oyuncuBul(raycaster) {
   if (!S) return -1;
   const ad = S.adaylar; ad.length = 0; // yeniden kullanılan dizi (pointermove'da ayırma yok); matrixWorld son çizimden gelir
-  for (let i = 11; i < S.oy.length; i++) if (S.oy[i].grup.visible) ad.push(S.oy[i].proxy);
+  for (const p of S.oy) if (p.yuva >= 0 && p.grup.visible) ad.push(p.proxy);
   if (S.hayalet) for (const p of S.hg) if (p.grup.visible) ad.push(p.proxy);
   S.vur.length = 0;
   const [vurus] = raycaster.intersectObjects(ad, false, S.vur);
@@ -193,7 +201,8 @@ export function egriOrnek(dizi, k, f, c = 2, out = new Array(2 * c), gecerli = n
 }
 // Top [x, y, z] (z ≥ 0 kenetli: eğri yerin altına taşmasın), out[0..2]; türev out[3..5].
 export function topKonum(veri, f, out = new Array(6)) {
-  egriOrnek(veri.top, 0, f, 3, out);
+  _segId = veri.segId ?? null; _seg = _segId ? _segId[kenet(Math.floor(f), 0, veri.t.length - 1)] : -1;
+  egriOrnek(veri.top, 0, f, 3, out, _segId && !veri.surekli ? segAyni : null);
   out[2] = Math.max(out[2], 0);
   return out;
 }
@@ -238,14 +247,15 @@ function halkaMalzemeleri() {
   return { g, n: mk(0.7), s: mk(0.15), v: mk(1) };
 }
 
-// Numara dokuları: tür + renk başına tek atlas (4×4 hücre, hücre = numara); kullanıcılar atlasın klonudur (GPU'ya bir kez yüklenir).
+// Numara dokuları: tür + renk başına tek atlas (10×10 hücre, hücre = numara 0–99); kullanıcılar atlasın klonudur (GPU'ya bir kez yüklenir).
+const ATLAS_G = 10, HUCRE = 100; // 10×10 hücre, 100 px (1000×1000 doku)
 function atlas(tur, renk) {
   const anahtar = tur + renk;
   if (S.atlas[anahtar]) return S.atlas[anahtar];
-  const c = document.createElement("canvas"); c.width = c.height = 512;
-  const g = c.getContext("2d"); g.textAlign = "center"; g.textBaseline = "middle";
-  for (let no = 0; no < 16; no++) {
-    const cx = (no % 4) * 128 + 64, cy = Math.floor(no / 4) * 128 + 64, yazi = String(no);
+  const c = document.createElement("canvas"); c.width = c.height = ATLAS_G * HUCRE;
+  const g = c.getContext("2d"); g.textAlign = "center"; g.textBaseline = "middle"; g.scale(HUCRE / 128, HUCRE / 128); // aşağıdaki çizim 128 px hücreye göre
+  for (let no = 0; no < ATLAS_G * ATLAS_G; no++) {
+    const cx = (no % ATLAS_G) * 128 + 64, cy = Math.floor(no / ATLAS_G) * 128 + 64, yazi = String(no);
     if (tur === "sirt") {
       g.font = "bold 92px system-ui, sans-serif"; g.lineWidth = 8; g.strokeStyle = "rgba(0,0,0,.55)"; g.strokeText(yazi, cx, cy + 6);
       g.fillStyle = renk; g.fillText(yazi, cx, cy + 6);
@@ -260,7 +270,8 @@ function atlas(tur, renk) {
 }
 function numaraDoku(tur, no, renk) {
   const t = atlas(tur, renk).clone();
-  t.repeat.set(0.25, 0.25); t.offset.set((no % 4) / 4, 1 - (Math.floor(no / 4) + 1) / 4); t.needsUpdate = true;
+  no = kenet(no | 0, 0, ATLAS_G * ATLAS_G - 1);
+  t.repeat.set(1 / ATLAS_G, 1 / ATLAS_G); t.offset.set((no % ATLAS_G) / ATLAS_G, 1 - (Math.floor(no / ATLAS_G) + 1) / ATLAS_G); t.needsUpdate = true;
   S.dokular.push(t);
   return t;
 }
@@ -339,7 +350,7 @@ const luminans = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // --- gerçek → hayalet bağı: zeminde 11 şerit, tek geometri, köşe renk/alfa ---
 function baglantiYap() {
-  const n = S.hh.length ? 22 : 11; // 11 savunma + (varsa) 11 hücum şeridi
+  const n = S.gercek.length + S.hh.length; // savunma şeritleri + (varsa) üretilen hücum şeritleri
   const geo = new THREE.BufferGeometry(), poz = new Float32Array(n * 4 * 3), renk = new Float32Array(n * 4 * 4), idx = [];
   for (let i = 0; i < n; i++) { const b = 4 * i; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
   geo.setAttribute("position", new THREE.BufferAttribute(poz, 3).setUsage(THREE.DynamicDrawUsage));
@@ -355,8 +366,8 @@ function baglantiGuncelle() {
   const { poz, renk, mesh } = S.bag;
   let var_ = false;
   for (let i = 0; i < poz.length / 12; i++) {
-    const hc = i >= 11, s = hc ? i - 11 : i; // hc: üretilen hücum şeridi (gerçek hücumcu oy[s] ↔ hh[s])
-    const g = S.oy[hc ? s : 11 + s], h = hc ? S.hh[s] : S.hg[s], b = 12 * i, rb = 16 * i;
+    const ns = S.gercek.length, hc = i >= ns, s = hc ? i - ns : i; // hc: üretilen hücum şeridi (gerçek hücumcu oy[s] ↔ hh[s])
+    const g = S.oy[hc ? S.hhGercek[s] : S.gercek[s]], h = hc ? S.hh[s] : S.hg[s], b = 12 * i, rb = 16 * i;
     if (!h) { renk.fill(0, rb, rb + 16); continue; }
     const gp = g.grup.position, hp = h.grup.position, dx = hp.x - gp.x, dz = hp.z - gp.z, L = Math.hypot(dx, dz);
     // h.grup.visible: üretilmemiş / topa sahip karede hücum hayaleti gizli (maske) → bağ da yok
@@ -388,7 +399,7 @@ function odakUygula(zorla = false) {
     p.etiket.material.opacity = d === "s" ? 0.3 : 1;
     p.etiket.renderOrder = d === "v" ? 7 : 6;
   });
-  S.oy.slice(11).forEach((p, i) => { p.halka.visible = yeni === i; p.halka.material = S.halka.v; });
+  for (const p of S.oy) if (p.yuva >= 0) { p.halka.visible = yeni === p.yuva; p.halka.material = S.halka.v; }
 }
 
 // Hız → seviye (histerezisli): 0 idle, 1 walk, 2 jog, 3 run, 4 sprint

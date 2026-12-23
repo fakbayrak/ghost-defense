@@ -1,0 +1,559 @@
+/* Maç modu: style.css'e ek (yalnız mac.html). "Biçilmiş çim ve tebeşir" kabuk diliyle aynı:
+   koyu çim zemin, tebeşir çizgi (2 px yapı / 1 px ince), yuvarlatma yok, sarı yalnız tıklanabilir ya da seçili öğede,
+   takım renkleri yalnız veride. Üç boyutlu sahneye (renk, ışık, model) dokunmaz. */
+:root {
+  --zemin: #10291b;
+  --cizgi: rgba(243, 240, 230, 0.45);
+  --metin: #f3f0e6;
+  --soluk: rgba(243, 240, 230, 0.72);
+  --vurgu: #f2b632;
+  --kenar: rgba(243, 240, 230, 0.9);
+  --kenar-ince: rgba(243, 240, 230, 0.18);
+  --dok: 150px;
+  --baslik: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --govde: "Source Sans 3", system-ui, "Segoe UI", sans-serif;
+}
+
+body {
+  font: 400 14px/1.4 var(--govde);
+  caret-color: var(--metin);
+}
+
+::selection {
+  background: var(--metin);
+  color: var(--zemin);
+}
+
+:focus-visible {
+  outline: 3px solid var(--metin);
+  outline-offset: 2px;
+}
+
+#perde {
+  background: #10291b;
+}
+
+/* Ortak yüzey: düz çim, tebeşir kenar, yuvarlatma ve bulanıklık yok (3D üstünde geniş alan) */
+.ust,
+.kontrol,
+.lejant,
+.kart {
+  border-radius: 0;
+  backdrop-filter: none;
+  background: rgba(16, 41, 27, 0.94);
+  border: 0;
+}
+
+/* --- Üst şerit --- */
+.ust {
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 5px 24px;
+  border-bottom: 1px solid var(--cizgi);
+}
+
+h1 {
+  font: 700 24px/1 var(--baslik);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+#baslik {
+  margin: 0;
+  font: 400 13px/1.3 var(--govde);
+  color: var(--soluk);
+}
+
+#baslik b {
+  font: 600 16px var(--baslik); /* takım adı: renk veriden (inline) */
+  letter-spacing: 0.03em;
+}
+
+output {
+  font-family: var(--baslik);
+  letter-spacing: 0.02em;
+  color: var(--metin);
+}
+
+#fps {
+  font-size: 15px;
+  color: var(--soluk);
+}
+
+/* --- Alt dok --- */
+.dok {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 24px 14px;
+  gap: 12px;
+  border-top: 2px solid var(--kenar);
+  background: rgba(16, 41, 27, 0.97);
+}
+
+.dok .satir {
+  gap: 10px 16px;
+}
+
+.zaman {
+  flex-wrap: nowrap;
+}
+
+#cizgi {
+  position: relative;
+  flex: 1 1 auto;
+  height: 52px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+#cizgi:focus-visible {
+  outline-offset: 3px;
+}
+
+#izlek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Oynatma başı: tebeşir, koyu çim halkalı */
+#imlec {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--metin);
+  box-shadow: 0 0 0 2px #10291b;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Seçenekler sarmalayıcısı: masaüstünde yerleşimi bozmaz, dar ekranda yatay kayan tek satır */
+.secenekler {
+  display: contents;
+}
+
+/* --- Dok kontrolleri --- */
+button,
+select {
+  border-radius: 0;
+  background: none;
+  border: 2px solid var(--cizgi);
+  color: var(--metin);
+  font: 600 15px var(--baslik);
+  letter-spacing: 0.04em;
+  min-height: 36px;
+  padding: 4px 12px;
+  transition: border-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+button:hover,
+select:hover {
+  border-color: var(--vurgu);
+}
+
+button[aria-pressed="true"] {
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: #10291b;
+  font-weight: 600;
+}
+
+#oynat {
+  width: 46px;
+  height: 46px;
+  min-height: 46px;
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: #10291b;
+}
+
+#oynat:hover {
+  background: var(--metin);
+  border-color: var(--metin);
+}
+
+#oynat svg {
+  width: 18px;
+  height: 18px;
+}
+
+#onceki,
+#sonraki {
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+#onceki svg,
+#sonraki svg {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+#saat {
+  min-width: 17ch;
+  white-space: nowrap;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ayrac {
+  width: 1px;
+  align-self: stretch;
+  background: var(--kenar-ince);
+}
+
+.grup {
+  align-items: center;
+  gap: 6px;
+}
+
+.grup > b,
+.secim b {
+  font: 600 12px var(--baslik);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--soluk);
+  margin-right: 2px;
+}
+
+.secim {
+  gap: 8px;
+}
+
+select {
+  max-width: 200px;
+  padding-right: 6px;
+}
+
+.cipler {
+  margin-left: 0;
+  flex-wrap: wrap;
+}
+
+.cip {
+  position: relative;
+  border-radius: 0;
+  background: none;
+  border: 2px solid var(--cizgi);
+  color: var(--metin);
+  font: 600 15px var(--baslik);
+  letter-spacing: 0.04em;
+  min-height: 36px;
+  padding: 0 12px;
+}
+
+.cip:hover {
+  border-color: var(--vurgu);
+}
+
+.cip:has(input:checked) {
+  background: var(--vurgu);
+  border-color: var(--vurgu);
+  color: #10291b;
+}
+
+.cip:has(input:disabled) {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+.cip input {
+  /* yerel onay kutusu görünmez ama klavyeyle odaklanır; durum rengi düğme gibi okunur */
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.cip:has(input:focus-visible) {
+  outline: 3px solid var(--metin);
+  outline-offset: 2px;
+}
+
+/* --- Lejant (sol alt, dokun üstünde) ve seçili oyuncu kartı (sağ alt) --- */
+.lejant {
+  right: auto;
+  top: auto;
+  left: 20px;
+  bottom: calc(var(--dok) + 14px);
+  max-width: min(300px, calc(100vw - 24px));
+  padding: 0;
+  background: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--soluk);
+}
+
+.lejant-dugme {
+  background: rgba(16, 41, 27, 0.94);
+}
+
+.lejant-dugme[aria-expanded="true"] {
+  border-color: var(--metin);
+}
+
+/* Açılan içerik düğmenin üstünde büyür; sahnenin geri kalanını kapatmaz */
+.lejant-gov {
+  order: -1;
+  width: 100%;
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: 11px 14px;
+  border: 1px solid var(--cizgi);
+  background: rgba(16, 41, 27, 0.94);
+}
+
+.lejant li {
+  color: var(--metin);
+  gap: 9px;
+}
+
+.lejant i {
+  width: 20px;
+  height: 10px;
+  border-radius: 0;
+  margin-right: 0;
+  box-shadow: none;
+}
+
+.lejant i.h {
+  background: #e0546a;
+}
+
+.lejant i.s {
+  background: #1fa5b8;
+}
+
+.lejant i.g {
+  background: none;
+  border: 2px dashed #8fe0ea;
+  height: 12px;
+  box-shadow: none;
+}
+
+.lejant i.hh {
+  background: none;
+  border: 2px dashed #d9a441;
+  height: 12px;
+  box-shadow: none;
+}
+
+.lejant i.bag {
+  height: 5px;
+  margin-right: 0;
+  background: linear-gradient(90deg, #8fd3e0, #ffa24a);
+}
+
+.lejant li:has(i.hh) {
+  align-items: flex-start;
+}
+
+.lejant li:has(i.hh) i {
+  margin-top: 2px;
+}
+
+.lejant small {
+  font-size: 12px;
+}
+
+.lejant .not {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--soluk);
+}
+
+.kisayol {
+  border-top: 1px solid var(--kenar-ince);
+}
+
+.kisayol summary {
+  color: var(--soluk);
+  font: 600 13px var(--baslik);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.kisayol summary:hover {
+  color: var(--vurgu);
+}
+
+.kisayol dt {
+  font-family: var(--baslik);
+  letter-spacing: 0.04em;
+}
+
+.kart {
+  left: auto;
+  right: 20px;
+  bottom: calc(var(--dok) + 14px);
+  border: 1px solid var(--cizgi);
+  background: rgba(16, 41, 27, 0.88);
+}
+
+.kart b {
+  font: 600 20px var(--baslik);
+  letter-spacing: 0.04em;
+}
+
+.kart span {
+  color: var(--soluk);
+}
+
+.olu-rozet {
+  position: fixed;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 3px 16px;
+  border: 2px dashed var(--metin);
+  background: rgba(16, 41, 27, 0.94);
+  color: var(--metin);
+  font: 600 16px var(--baslik);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+}
+
+#durum {
+  border-radius: 0;
+  border: 1px solid var(--cizgi);
+  background: rgba(16, 41, 27, 0.94);
+  color: var(--metin);
+}
+
+@media (max-width: 900px) {
+  #saat {
+    min-width: 0;
+  }
+
+  .ust {
+    padding: 6px 12px;
+  }
+
+  h1 {
+    font-size: 20px;
+  }
+
+  #baslik {
+    font-size: 12px;
+  }
+
+  .dok {
+    padding: 8px 12px 10px;
+    gap: 8px;
+  }
+
+  .ayrac {
+    display: none;
+  }
+
+  .dok .satir {
+    gap: 8px 12px;
+  }
+
+  /* dar ekranda kumanda tek satır, yatay kayar: sahne alanı büyük kalsın */
+  .secenekler {
+    display: flex;
+    flex: 1 1 100%;
+    gap: 8px 12px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .secenekler > *,
+  .cipler,
+  .grup {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+
+  #saat {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .grup > b,
+  .secim b {
+    display: none;
+  }
+
+  .ust h1,
+  #fps {
+    display: none;
+  }
+
+  #baslik {
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kimlik {
+    min-width: 0;
+  }
+
+  .kart {
+    padding: 4px 10px;
+  }
+
+  .kart b {
+    font-size: 16px;
+  }
+
+  button,
+  select,
+  .cip {
+    min-height: 44px;
+  }
+
+  #onceki,
+  #sonraki {
+    width: 44px;
+  }
+
+  #oynat {
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+  }
+
+  .kart {
+    right: 12px;
+  }
+
+  .olu-rozet {
+    top: 40px;
+  }
+
+  .lejant {
+    display: flex; /* style.css bu genişlikte gizliyordu */
+    left: 12px;
+  }
+}

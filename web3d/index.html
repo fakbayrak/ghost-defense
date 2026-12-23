@@ -5,7 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hayalet savunma · 3D maç görünümü</title>
 <style>[hidden]{display:none!important}</style>
+<link rel="stylesheet" href="/static/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="mac.css">
+<link rel="stylesheet" href="index.css">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -18,15 +21,11 @@
 
 <header class="ust bant">
   <div class="kimlik">
-    <h1>Hayalet savunma</h1>
+    <h1 class="sr">Hayalet savunma</h1>
     <p id="baslik">Veri yüklenmedi</p>
   </div>
   <div class="sag">
     <output id="fps" title="Çizim hızı">– fps</output>
-    <div class="grup" role="group" aria-label="Görüntü kalitesi" id="kalite">
-      <button type="button" data-kalite="yuksek" aria-pressed="true" title="Yüksek kalite (Q)">Yüksek</button>
-      <button type="button" data-kalite="dusuk" aria-pressed="false" title="Düşük kalite (Q)">Düşük</button>
-    </div>
     <label class="dosya" title="Başka bir sahne JSON'u aç">
       <span>JSON aç…</span>
       <input id="dosya" type="file" accept=".json,application/json" aria-label="JSON dosyası aç">
@@ -34,7 +33,9 @@
   </div>
 </header>
 
-<aside class="lejant" aria-label="Renk açıklaması">
+<aside class="lejant" aria-label="Lejant">
+  <button id="lejantDugme" type="button" class="lejant-dugme" aria-expanded="false" aria-controls="lejantGov" title="Renk açıklaması ve klavye kısayolları">Lejant</button>
+  <div id="lejantGov" class="lejant-gov" hidden>
   <ul>
     <li><i class="h"></i>Hücum takımı</li>
     <li><i class="s"></i>Savunma · gerçek konum</li>
@@ -55,6 +56,7 @@
       <dt>Esc</dt><dd>seçimi kaldır</dd>
     </dl>
   </details>
+  </div>
 </aside>
 
 <div id="kart" class="kart" hidden>
@@ -64,37 +66,53 @@
 <div id="duyuru" class="sr" role="status" aria-live="polite"></div>
 <div id="durum" role="status" aria-live="polite"></div>
 
-<section class="kontrol panel" aria-label="Oynatma ve kamera kontrolleri">
-  <div class="satir">
-    <button id="oynat" type="button" aria-label="Oynat" title="Oynat / durdur (Boşluk)"></button>
+<section class="kontrol panel dok" aria-label="Oynatma ve kamera kontrolleri">
+  <div class="satir zaman">
     <input id="zaman" type="range" min="0" max="1" value="0" step="1" aria-label="Zaman çubuğu">
-    <output id="saat">0,0 / 0,0 sn</output>
   </div>
-  <div class="satir">
-    <div class="grup" role="group" aria-label="Oynatma hızı" id="hizlar">
-      <button type="button" data-hiz="0.5" aria-pressed="false" title="Yarım hız (1)">0,5×</button>
-      <button type="button" data-hiz="1" aria-pressed="true" title="Normal hız (2)">1×</button>
-      <button type="button" data-hiz="2" aria-pressed="false" title="Çift hız (3)">2×</button>
-    </div>
-    <div class="grup" role="group" aria-label="Kamera" id="kameralar">
-      <button type="button" data-mod="yayin" aria-pressed="true" title="Yayın kamerası (Y)">Yayın</button>
-      <button type="button" data-mod="goz" aria-pressed="false" title="Oyuncu gözü (G)">Oyuncu gözü</button>
-      <button type="button" data-mod="serbest" aria-pressed="false" title="Serbest kamera (S)">Serbest</button>
-    </div>
-    <label class="secim">Oyuncu
-      <select id="oyuncu" aria-label="Oyuncu seç"></select>
-    </label>
-    <div class="cipler" role="group" aria-label="Katmanlar">
-      <label class="cip" title="Hayalet savunma (H)"><input id="hayaletAc" type="checkbox" checked disabled>Hayalet</label>
-      <label class="cip" title="Gerçek–hayalet bağı (B)"><input id="bagAc" type="checkbox" checked disabled>Bağ</label>
-      <label class="cip" title="Hayalet numara etiketi (T)"><input id="etiketAc" type="checkbox" checked disabled>Etiket</label>
-      <label class="cip" title="Hayalet hücum (tepki veren hücum çıktısı olan dosyalarda)"><input id="hucumAc" type="checkbox" checked disabled>Hayalet hücum</label>
-      <label class="cip" title="Üretilen hücum numara etiketi" style="display:none"><input id="hucumEtiketAc" type="checkbox" checked disabled>Hücum etiketleri</label>
-      <label class="cip" title="Gerçek–üretilen hücum bağı" style="display:none"><input id="hucumBagAc" type="checkbox" checked disabled>Hücum bağı</label>
+  <div class="satir kumanda">
+    <button id="oynat" type="button" aria-label="Oynat" title="Oynat / durdur (Boşluk)"></button>
+    <output id="saat">0,0 / 0,0 sn</output>
+    <div class="secenekler">
+      <span class="ayrac" aria-hidden="true"></span>
+      <div class="grup" role="group" aria-label="Oynatma hızı" id="hizlar">
+        <b aria-hidden="true">Hız</b>
+        <button type="button" data-hiz="0.5" aria-pressed="false" title="Yarım hız (1)">0,5×</button>
+        <button type="button" data-hiz="1" aria-pressed="true" title="Normal hız (2)">1×</button>
+        <button type="button" data-hiz="2" aria-pressed="false" title="Çift hız (3)">2×</button>
+      </div>
+      <span class="ayrac" aria-hidden="true"></span>
+      <div class="grup" role="group" aria-label="Kamera" id="kameralar">
+        <b aria-hidden="true">Kamera</b>
+        <button type="button" data-mod="yayin" aria-pressed="true" title="Yayın kamerası (Y)">Yayın</button>
+        <button type="button" data-mod="goz" aria-pressed="false" title="Oyuncu gözü (G)">Oyuncu gözü</button>
+        <button type="button" data-mod="serbest" aria-pressed="false" title="Serbest kamera (S)">Serbest</button>
+      </div>
+      <label class="secim"><b>Oyuncu</b>
+        <select id="oyuncu" aria-label="Oyuncu seç"></select>
+      </label>
+      <span class="ayrac" aria-hidden="true"></span>
+      <div class="cipler grup" role="group" aria-label="Katmanlar">
+        <b aria-hidden="true">Katman</b>
+        <label class="cip" title="Hayalet savunma (H)"><input id="hayaletAc" type="checkbox" checked disabled>Hayalet</label>
+        <label class="cip" title="Gerçek–hayalet bağı (B)"><input id="bagAc" type="checkbox" checked disabled>Bağ</label>
+        <label class="cip" title="Hayalet numara etiketi (T)"><input id="etiketAc" type="checkbox" checked disabled>Etiket</label>
+        <label class="cip" title="Hayalet hücum (tepki veren hücum çıktısı olan dosyalarda)"><input id="hucumAc" type="checkbox" checked disabled>Hayalet hücum</label>
+        <label class="cip" title="Üretilen hücum numara etiketi" style="display:none"><input id="hucumEtiketAc" type="checkbox" checked disabled>Hücum etiketleri</label>
+        <label class="cip" title="Gerçek–üretilen hücum bağı" style="display:none"><input id="hucumBagAc" type="checkbox" checked disabled>Hücum bağı</label>
+        <label class="cip" title="Videodan çıkarılan konumlar görüntü için yumuşatılır (oyuncu hızı ≤10 m/s + 0,2 s); kapatınca ham veri. Ölçümler ham veriyle." style="display:none"><input id="yumusatAc" type="checkbox" checked disabled>Yumuşatma</label>
+      </div>
+      <span class="ayrac" aria-hidden="true"></span>
+      <div class="grup" role="group" aria-label="Görüntü kalitesi" id="kalite">
+        <b aria-hidden="true">Kalite</b>
+        <button type="button" data-kalite="yuksek" aria-pressed="true" title="Yüksek kalite (Q)">Yüksek</button>
+        <button type="button" data-kalite="dusuk" aria-pressed="false" title="Düşük kalite (Q)">Düşük</button>
+      </div>
     </div>
   </div>
 </section>
 
+<script src="lejant.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

@@ -3,11 +3,12 @@
 Kesin API sözleşmesi:
   - GET  /api/saglik
   - GET  /api/sahneler
+  - GET  /api/maclar (outputs/mac3d/*.json meta özeti; maç modu)
   - POST /api/videolar (multipart/form-data)
   - GET  /api/isler/{is_id}
   - GET  /api/isler/{is_id}/olaylar (SSE)
   - GET  / -> src/ghostdef/web/static/index.html
-  - /static, /web3d, /outputs/sahne3d
+  - /static, /web3d, /outputs/sahne3d, /outputs/mac3d (GZip)
 """
 from __future__ import annotations
 
@@ -20,8 +21,10 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -40,6 +43,8 @@ KOK = Path(__file__).resolve().parents[3]
 VARS_YUKLEME_DIZIN = KOK / "data" / "uploads"
 VARS_STATIK_DIZIN = Path(__file__).resolve().parent / "static"
 VARS_WEB3D_DIZIN = KOK / "web3d"
+VARS_MAC_DIZIN = KOK / "outputs" / "mac3d"
+VARS_PAS_DIZIN = KOK / "outputs" / "pas_demo"
 
 _PARCA_BOYUT = 1024 * 1024  # 1 MiB akışlı okuma
 _SSE_HEARTBEAT_S = 15.0
@@ -131,6 +136,8 @@ def uygulama_olustur(
     statik_dizin: str | Path | None = None,
     web3d_dizin: str | Path | None = None,
     maks_boyut_mb: int = 200,
+    mac_dizin: str | Path | None = None,
+    pas_dizin: str | Path | None = None,
 ) -> FastAPI:
     """Yapılandırılabilir FastAPI uygulaması fabrikası."""
     sahne_yol = Path(sahne_dizin) if sahne_dizin is not None else VARS_SAHNE_DIZIN
@@ -138,6 +145,9 @@ def uygulama_olustur(
     statik_yol = Path(statik_dizin) if statik_dizin is not None else VARS_STATIK_DIZIN
     web3d_yol = Path(web3d_dizin) if web3d_dizin is not None else VARS_WEB3D_DIZIN
 
+    mac_yol = Path(mac_dizin) if mac_dizin is not None else VARS_MAC_DIZIN
+    pas_yol = Path(pas_dizin) if pas_dizin is not None else VARS_PAS_DIZIN
+    mac_yol.mkdir(parents=True, exist_ok=True)
     sahne_yol.mkdir(parents=True, exist_ok=True)
     yukleme_yol.mkdir(parents=True, exist_ok=True)
     statik_yol.mkdir(parents=True, exist_ok=True)
@@ -152,6 +162,16 @@ def uygulama_olustur(
     rezerve_is_id: str | None = None
 
     app = FastAPI(title="Hayalet Savunma Yerel Sunucu", version="0.1.0")
+    app.add_middleware(GZipMiddleware, minimum_size=1024)  # mac3d .bin ~15 MB
+
+    @app.middleware("http")
+    async def _kod_onbellek(istek, cagri):
+        # Başlıksız JS modülleri tarayıcıda kestirimle önbelleğe alınıyor → güncellemeden sonra eski modül + yeni import hatası.
+        # no-cache: her seferinde ETag ile yeniden doğrula (değişmediyse 304, ucuz).
+        yanit = await cagri(istek)
+        if istek.url.path == "/" or istek.url.path.startswith(("/static/", "/web3d/", "/outputs/pas_demo/")):
+            yanit.headers.setdefault("Cache-Control", "no-cache")
+        return yanit
     app.state.servis = aktif_servis
     app.state.sahne_dizin = sahne_yol
     app.state.yukleme_dizin = yukleme_yol
@@ -210,6 +230,27 @@ def uygulama_olustur(
     @app.get("/api/sahneler")
     async def sahneler():
         return {"sahneler": sahne_listele(sahne_yol)}
+
+    @app.get("/api/maclar")
+    async def maclar():
+        liste = []
+        for yol in sorted(mac_yol.glob("*.json")):
+            try:
+                v = json.loads(yol.read_text(encoding="utf-8"))
+                hz = float(v["hz"])
+                if not (math.isfinite(hz) and hz > 0):
+                    continue
+                kayit = {
+                    "mac": v["mac"], "takimlar": v["takimlar"], "n": int(v["n"]), "segment_sayisi": len(v["segmentler"]),
+                    "sure_s": round(v["n"] / hz, 2), "veri_url": f"/outputs/mac3d/{yol.name}",
+                    "ikili_url": f"/outputs/mac3d/{yol.stem}.bin",
+                    "izleyici_url": f"/web3d/mac.html?mac={quote(yol.stem)}",  # dosya adı = maç kimliği; metadaki serbest metin URL'ye girmez
+                }
+                json.dumps(kayit, allow_nan=False)  # metada NaN/Inf varsa tüm liste 500 vermesin: bu kayıt atlanır (ValueError)
+                liste.append(kayit)
+            except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError):
+                continue  # bozuk/eksik meta atlanır (sahne_listele gibi)
+        return {"maclar": liste}
 
     @app.post("/api/videolar", status_code=202)
     async def video_yukle(
@@ -460,6 +501,9 @@ def uygulama_olustur(
     if web3d_yol.exists() and web3d_yol.is_dir():
         app.mount("/web3d", StaticFiles(directory=str(web3d_yol)), name="web3d")
     app.mount("/outputs/sahne3d", StaticFiles(directory=str(sahne_yol)), name="sahne3d")
+    app.mount("/outputs/mac3d", StaticFiles(directory=str(mac_yol)), name="mac3d")
+    if pas_yol.is_dir():   # pas demo sayfaları (web3d/pas*.html) veriyi buradan okur; dizin yoksa sessiz geç
+        app.mount("/outputs/pas_demo", StaticFiles(directory=str(pas_yol)), name="pas_demo")
 
     return app
 

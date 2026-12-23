@@ -10,6 +10,7 @@ Kullanım:
 Çıktılar: outputs/sonuclar/saglamlik.csv (model, kurulum, tohum, test_mac, kosul, pencere, ADE, FDE, minSADE, ortADE,
 APD), --ozet ile saglamlik.png.
 """
+from ghostdef.grafik import tr_kaydet
 import argparse
 import csv
 import re
@@ -236,7 +237,7 @@ def sekil(rs, modeller=None):
     fig.text(0.01, 0.005, "* Difüzyon bu koşulda ölçülmedi (süre nedeniyle önceden sabit alt küme: A temiz, G0.5, G1, G2, K_tahmin, KG; "
              "B temiz, G1, KG). Işaret = tohum ortalaması, çubuk = tohumlar arası std (baseline'lar tek tohum).", fontsize=7)
     fig.tight_layout(rect=(0, 0.06, 1, 1))
-    fig.savefig(KOK / "sonuclar" / "saglamlik.png", dpi=150)
+    tr_kaydet(fig, KOK / "sonuclar" / "saglamlik.png", dpi=150)
     print(f"Şekil: {KOK / 'sonuclar' / 'saglamlik.png'}")
 
 

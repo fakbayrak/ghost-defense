@@ -8,6 +8,7 @@ Kullanım:
 uzaklığı (m). Eski: rol grubu sırası, rol ortalaması eğitim maçlarından. Yeni: şablon ataması.
 Her kat için yalnız test maçı ölçülür; şablon/ortalama o katın eğitim maçlarından.
 """
+from ghostdef.grafik import tr_kaydet
 from pathlib import Path
 
 import matplotlib
@@ -64,7 +65,7 @@ def main():
         for r, (x, y) in enumerate(s):
             eksenler[taraf].text(x + 52.5, y + 34 + 2.2, str(r + 1), ha="center", fontsize=9)
         eksenler[taraf].set_title(f"{TARAF_ADI[taraf]} şablonu (7 kat üst üste, merkez = saha ortası)")
-    fig.savefig(cikis / "sablonlar.png", dpi=130, bbox_inches="tight")
+    tr_kaydet(fig, cikis / "sablonlar.png", dpi=130, bbox_inches="tight")
 
     print("Şekil hatası (m): eski sıra → şablon\n")
     print("| Test maçı | Hücum eski | Hücum şablon | Savunma eski | Savunma şablon |")

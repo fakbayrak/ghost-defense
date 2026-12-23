@@ -4,22 +4,44 @@
 <meta charset="utf-8">
 <title>Canlı pas ihtimali</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/static/fonts/fonts.css">
 <style>
-  :root { --bg:#0b0f14; --panel:#131a22; --kenar:#243040; --yazi:#f2f5f8; --soluk:#8796a8; --cam:#33e0f0; }
+  :root { --g0:#10291b; --g1:#1b4a2f; --ch:#f3f0e6; --y:#f2b632; --hata:#ff9d8f; --mut:rgba(243,240,230,.72); --l1:rgba(243,240,230,.9); --l2:rgba(243,240,230,.45); --l3:rgba(243,240,230,.18); --hay:#8fe0ea;
+    --baslik:"Barlow Condensed","Arial Narrow",sans-serif; --govde:"Source Sans 3",system-ui,"Segoe UI",sans-serif; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--yazi); font:18px/1.45 "Segoe UI",system-ui,sans-serif; height:100vh; display:flex; flex-direction:column; }
-  header { padding:16px 36px 6px; display:flex; align-items:baseline; gap:24px; flex-wrap:wrap; }
-  h1 { margin:0; font-size:28px; }
-  header span { color:var(--soluk); font-size:19px; }
-  #kontrol { display:flex; gap:12px; align-items:center; padding:8px 36px; flex-wrap:wrap; }
-  button, select { font:600 19px "Segoe UI",system-ui,sans-serif; color:var(--yazi); background:var(--panel); border:2px solid var(--kenar); border-radius:10px; padding:9px 18px; cursor:pointer; }
-  button:hover, select:hover { border-color:var(--cam); }
-  a { color:var(--cam); text-decoration:none; font-weight:600; margin-left:auto; }
+  body { margin:0; color:var(--ch); font:400 18px/1.45 var(--govde); background:repeating-linear-gradient(90deg,#10291b 0 160px,#122e1e 160px 320px); caret-color:var(--ch); }
+  ::selection { background:var(--ch); color:var(--g0); }
+  :focus-visible { outline:3px solid var(--ch); outline-offset:2px; }
+  h1, h2 { font-family:var(--baslik); text-transform:uppercase; letter-spacing:.06em; }
+  button, select { font:600 19px/1.1 var(--baslik); letter-spacing:.05em; text-transform:uppercase; color:var(--ch); background:none; border:2px solid var(--l2); border-radius:0; padding:9px 18px; cursor:pointer; min-height:42px; transition:border-color 140ms cubic-bezier(.16,1,.3,1); }
+  button:hover, select:hover { border-color:var(--y); }
+  select { text-transform:none; letter-spacing:.02em; font-family:var(--govde); font-weight:600; background:var(--g0); }
+  a { color:var(--ch); font:600 19px var(--baslik); letter-spacing:.06em; text-transform:uppercase; text-underline-offset:4px; }
+  a:hover { color:var(--y); }
+  canvas { width:100%; height:100%; display:block; border:1px solid var(--l1); border-radius:0; }
+  * { scrollbar-width:thin; scrollbar-color:var(--l2) transparent; }
+  body { height:100vh; display:flex; flex-direction:column; }
+  header { padding:14px 36px 10px; display:flex; align-items:baseline; gap:6px 24px; flex-wrap:wrap; border-bottom:2px solid var(--l1); background:rgba(16,41,27,.94); }
+  h1 { margin:0; font-size:32px; font-weight:700; line-height:1; }
+  header span { color:var(--mut); font-size:19px; }
+  #kontrol { display:flex; gap:12px; align-items:center; padding:10px 36px; flex-wrap:wrap; }
+  #kontrol a { margin-left:auto; }
   #kapsayici { flex:1; min-height:0; padding:0 36px; }
   #kapsayici div { width:100%; height:100%; position:relative; }
-  canvas { width:100%; height:100%; display:block; border-radius:10px; }
-  footer { padding:8px 36px 14px; color:#6b7a8c; font-size:15px; }
-  #hata { color:#ff5a4d; padding:0 36px; }
+  footer { padding:8px 36px 14px; color:var(--mut); font-size:15px; }
+  #hata { color:var(--hata); padding:0 36px; }
+  #hata:empty { display:none; }
+  @media (max-width:900px) {
+    header { padding:10px 16px 8px; } header span { font-size:15px; } #kontrol { padding:8px 16px; } #kontrol a { margin-left:0; }
+    #kapsayici { padding:0 16px; min-height:260px; } footer { padding:8px 16px 12px; } #hata { padding:0 16px; } button, select { min-height:44px; }
+  }
+  /* gömülü (web paneli iframe'i) / alçak pencere: başlığı sıkıştır, harita büyük kalsın */
+  @media (max-height:820px) and (min-width:901px) {
+    header { padding:8px 24px 6px; gap:4px 16px; } h1 { font-size:24px; } header span { font-size:15px; }
+    #kontrol { padding:6px 24px; gap:8px; } button, select { font-size:16px; padding:5px 14px; } a { font-size:16px; }
+    #kapsayici { padding:0 24px; } footer { padding:6px 24px 8px; font-size:13px; }
+  }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; animation:none !important; } }
 </style>
 </head>
 <body>

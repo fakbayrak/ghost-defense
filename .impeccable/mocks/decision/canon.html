@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Hayalet Savunma — Kategori standardı</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0e1116;--p:#151a21;--p2:#1b212a;--bd:#262d38;--tx:#e6e8eb;--mu:#98a2b0;--ac:#3b82f6;--gr:#22c55e}
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font:400 13.5px/1.4 Geist,system-ui,sans-serif;background:var(--bg);color:var(--tx);position:relative}
+.m{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.rail{position:absolute;left:0;top:0;bottom:0;width:64px;background:var(--p);border-right:1px solid var(--bd);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:14px}
+.rail b{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--mu);font-size:11px;font-weight:500;cursor:pointer}
+.rail b.on{background:rgba(59,130,246,.16);color:var(--ac)}.rail .logo{background:var(--ac);color:#fff;font-weight:600;font-size:15px;margin-bottom:12px}
+.top{position:absolute;left:64px;right:0;top:0;height:56px;border-bottom:1px solid var(--bd);display:flex;align-items:center;padding:0 24px;gap:28px}
+.top h1{font:600 16px Geist;line-height:1.1}.top h1 small{display:block;font:400 12px Geist;color:var(--mu);margin-top:2px}
+.tabs{display:flex;gap:4px;margin-left:12px}
+.tab{padding:7px 14px;border-radius:8px;border:0;background:none;color:var(--mu);font:500 13.5px Geist;cursor:pointer;text-align:left}
+.tab small{display:block;font-size:11px;font-weight:400;max-width:290px;line-height:1.25;margin-top:1px}
+.tab.on{background:var(--p2);color:var(--tx);box-shadow:inset 0 -2px 0 var(--ac)}
+.scene{position:absolute;left:64px;right:0;top:56px;height:688px;background:radial-gradient(ellipse at 50% 45%,#161c25,#0e1116 75%)}
+.scene>svg{position:absolute;left:250px;top:50px}
+.pnl{position:absolute;background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:12px}
+.pnl h2{font:500 11px Geist;text-transform:uppercase;letter-spacing:.08em;color:var(--mu);margin:10px 0 4px}.pnl h2:first-child{margin-top:0}
+.pnl a{display:block;padding:7px 9px;border-radius:7px;color:var(--tx);cursor:pointer}.pnl a small{display:block;color:var(--mu);font-size:12px}
+.pnl a.on{background:rgba(59,130,246,.16);box-shadow:inset 2px 0 var(--ac)}
+.cards{position:absolute;right:16px;top:16px;width:236px;display:grid;gap:10px}
+.card{background:var(--p);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}
+.card span{font-size:12px;color:var(--mu)}.card b{display:block;font:500 28px "Geist Mono";margin-top:2px}.card em{font-style:normal;font-size:12px;color:var(--gr)}
+.bar{height:5px;border-radius:3px;background:var(--bd);margin-top:8px}.bar i{display:block;height:100%;width:34%;background:var(--ac);border-radius:3px}
+.pill{display:inline-block;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,.14);color:var(--gr);font-size:12px;font-weight:500}
+.sub{position:absolute;left:236px;right:272px;top:8px;display:flex;gap:14px;align-items:center;font-size:12.5px;color:var(--mu)}
+.leg{position:absolute;left:236px;bottom:12px;display:flex;gap:18px;font-size:12px;color:var(--mu)}.leg i{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:-1px}
+.dock{position:absolute;left:64px;right:0;top:744px;height:156px;border-top:1px solid var(--bd);background:var(--p);padding:12px 24px}
+.tl{position:relative;height:26px;border-radius:6px;background:linear-gradient(var(--p2),var(--p2));overflow:hidden;display:flex;gap:2px}
+.tl i{position:absolute;top:0;bottom:0;background:var(--ac);opacity:.55}.tl i.d{background:#4b5563;opacity:.9}.tl u{position:absolute;left:41.5%;top:0;bottom:0;width:2px;background:var(--tx)}.tl s{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--bg)}
+.lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:16px;margin-top:14px}
+.play{width:38px;height:38px;border-radius:19px;border:0;background:var(--ac);color:#fff;cursor:pointer;font-size:14px}
+.ic{width:32px;height:32px;border-radius:8px;border:1px solid var(--bd);background:none;color:var(--tx);cursor:pointer}
+.seg{display:flex;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:2px}.seg b{padding:5px 11px;border-radius:6px;color:var(--mu);font-weight:500;cursor:pointer;white-space:nowrap}.seg b.on{background:var(--p2);color:var(--tx)}
+.tg{display:flex;gap:6px}.tg b{padding:6px 11px;border:1px solid var(--bd);border-radius:8px;color:var(--mu);font-weight:500;white-space:nowrap}.tg b.on{border-color:var(--ac);color:var(--tx);background:rgba(59,130,246,.14)}
+.cap{font-size:11px;color:var(--mu);margin-right:-6px}
+</style></head><body>
+<div class="rail"><b class="logo">HS</b><b class="on">Sahne</b><b>Maç</b><b>Pas</b><b>Video</b><b>Ayar</b></div>
+<div class="top"><h1>Hayalet Savunma<small>Tipik savunma, gerçekle karşılaştırmalı</small></h1>
+<div class="tabs"><button class="tab on">Tracking verisi<small>Resmi çok kameralı DFL tracking · 25 Hz · tüm oyuncular ölçülü</small></button><button class="tab">Video girişi<small>Yayın görüntüsünden çıkarıldı · eşleşme %80,5 · konum hatası medyan 0,60 m · kadraj dışı tahminle doldurulur</small></button></div></div>
+<div class="scene">
+<div class="sub"><span class="pill">Tracking · IDSSE</span><span class="m">1. yarı 29:27 · segment 101 / 295</span><span>Gerçek–hayalet ort. sapma <b class="m" style="color:var(--tx)">4,3 m</b></span></div>
+<svg width="850" height="550" viewBox="0 0 105 68" role="img" aria-label="Saha: gerçek ve hayalet savunma konumları">
+<g>
+<rect width="105" height="68" fill="#161b22"/>
+<path fill="#141920" d="M13.1 0h13.1v68H13.1zM39.4 0h13.1v68H39.4zM65.6 0h13.1v68H65.6zM91.9 0H105v68H91.9z"/>
+<g fill="none" stroke="#8b949e" stroke-width=".22"><rect x=".1" y=".1" width="104.8" height="67.8"/><path d="M52.5 0v68M0 13.84h16.5v40.32H0M0 24.84h5.5v18.32H0M105 13.84H88.5v40.32H105M105 24.84h-5.5v18.32H105"/><circle cx="52.5" cy="34" r="9.15"/></g></g>
+<g stroke="#f59e0b" stroke-width=".4" stroke-dasharray=".8 .6" fill="none"><circle cx="77" cy="18" r="1.3"/><circle cx="86" cy="42" r="1.3"/><circle cx="92" cy="26" r="1.3"/></g>
+<g stroke="#60a5fa" stroke-opacity=".85" fill="none"><path d="M88 10L90.5 14M87 24L89.5 27M88 40L86 36M89 57L91 54M78 18L81 21M77 34L80 31M79 50L81.5 46M66 26L69 28M65 42L68 40M67 58L69.5 55" stroke-width=".45" stroke-linecap="round"/>
+<g stroke-width=".3" stroke-dasharray=".7.5"><circle cx="90.5" cy="14" r="1.5"/><circle cx="89.5" cy="27" r="1.5"/><circle cx="86" cy="36" r="1.5"/><circle cx="91" cy="54" r="1.5"/><circle cx="81" cy="21" r="1.5"/><circle cx="80" cy="31" r="1.5"/><circle cx="81.5" cy="46" r="1.5"/><circle cx="69" cy="28" r="1.5"/><circle cx="68" cy="40" r="1.5"/><circle cx="69.5" cy="55" r="1.5"/></g></g>
+<g fill="#1fa5b8" stroke="#0e1116" stroke-width=".25"><circle cx="102" cy="34" r="1.2"/><circle cx="88" cy="10" r="1.2"/><circle cx="87" cy="24" r="1.2"/><circle cx="88" cy="40" r="1.2"/><circle cx="89" cy="57" r="1.2"/><circle cx="78" cy="18" r="1.2"/><circle cx="77" cy="34" r="1.2"/><circle cx="79" cy="50" r="1.2"/><circle cx="66" cy="26" r="1.2"/><circle cx="65" cy="42" r="1.2"/><circle cx="67" cy="58" r="1.2"/></g>
+<g fill="#e0546a" stroke="#0e1116" stroke-width=".25"><circle cx="82" cy="30" r="1.2"/><circle cx="74" cy="16" r="1.2"/><circle cx="85" cy="45" r="1.2"/><circle cx="70" cy="38" r="1.2"/><circle cx="90" cy="22" r="1.2"/><circle cx="60" cy="30" r="1.2"/><circle cx="55" cy="50" r="1.2"/><circle cx="50" cy="20" r="1.2"/><circle cx="45" cy="35" r="1.2"/><circle cx="35" cy="34" r="1.2"/><circle cx="3" cy="34" r="1.2"/></g>
+<circle cx="83.3" cy="30.6" r=".65" fill="#8b949e" stroke="#0e1116" stroke-width=".15"/>
+</svg>
+<div class="pnl" style="left:16px;top:16px;width:204px;height:410px"><h2>Maçlar</h2><a class="on">Fortuna Düsseldorf – SSV Jahn Regensburg<small>95 dk · 295 canlı segment</small></a><h2>Sahneler</h2><a>J03WOH · segment 101</a><a>Tepki veren hücum · J03WPY 77</a><a>Korner · IDSSE</a><h2>Pas</h2><a>İsabet haritası</a><a>Simülasyon</a></div>
+<div class="cards"><div class="card"><span>Gerçek–hayalet ort. sapma</span><b>4,3 m</b><em>tipik savunmadan sapma</em></div><div class="card"><span>Kol</span><b style="font:500 15px Geist;margin-top:4px">Tracking<span class="pill" style="margin-left:6px">eşleşme yok</span></b><span style="display:block;margin-top:6px">Tüm oyuncular ölçülü; eşleşme yalnız video girişinde.</span></div><div class="card"><span>Segment</span><b>101 / 295</b><div class="bar"><i></i></div></div></div>
+<div class="leg"><span><i style="background:#e0546a"></i>Ev · Fortuna Düsseldorf</span><span><i style="background:#1fa5b8"></i>Deplasman · SSV Jahn Regensburg</span><span><i style="border:1.5px dashed #60a5fa;background:none"></i>Hayalet savunma · tipik konum</span><span><i style="border:1.5px dashed #f59e0b;background:none"></i>Hayalet hücum · Kademe 1b</span></div>
+</div>
+<div class="dock"><div class="lbl"><span>1. yarı</span><span>2. yarı</span></div>
+<div class="tl"><i style="left:6%;width:12%"></i><i style="left:20%;width:14%"></i><i style="left:36%;width:12%"></i><i style="left:52%;width:16%"></i><i style="left:70%;width:12%"></i><i style="left:84%;width:14%"></i><i class="d" style="left:18%;width:2%"></i><i class="d" style="left:34%;width:2%"></i><i class="d" style="left:68%;width:2%"></i><i class="d" style="left:82%;width:2%"></i><s></s><u></u></div>
+<div class="row"><button class="play" aria-label="Oynat">▶</button><button class="ic" aria-label="Önceki segment">⏮</button><button class="ic" aria-label="Sonraki segment">⏭</button>
+<div class="seg"><b>0,5×</b><b class="on">1×</b><b>2×</b><b>4×</b><b>8×</b></div><span class="cap">Kamera</span><div class="seg"><b class="on">Yayın</b><b>Oyuncu gözü</b><b>Serbest</b></div>
+<div class="tg"><b class="on">Hayalet</b><b class="on">Bağ</b><b class="on">Hayalet hücum</b><b>Ölü topları atla</b></div><span class="cap">Kalite</span><div class="seg"><b class="on">Yüksek</b><b>Düşük</b></div></div></div>
+</body></html>

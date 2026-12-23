@@ -1,0 +1,54 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Hayalet Savunma · Stadyum tabelası</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--k:#121212;--w:#f4f4f0;--s:#8a8f94;--a:#f2a900;--r:#c8372d;--ln:#2b2d2f}
+*{box-sizing:border-box;margin:0}
+html,body{width:1440px;height:900px;overflow:hidden;background:#0a0a0a;color:var(--w);font:400 14px/1.35 Barlow,sans-serif}
+.app{position:absolute;inset:12px;border:6px solid #565a5e;border-image:linear-gradient(135deg,#b4b9bd,#6c7176 40%,#a3a8ac 70%,#5b6065) 1;background:#0e0e0e;display:grid;grid-template:70px 78px minmax(0,1fr) 88px/310px 1fr}
+header{grid-column:1/3;display:flex;align-items:center;gap:30px;padding:0 24px;border-bottom:1px solid var(--ln)}
+h1{font:700 30px 'Barlow Condensed';letter-spacing:.06em;text-transform:uppercase}h1 small{display:block;font:500 13px Barlow;letter-spacing:.02em;text-transform:none;color:var(--s);margin-top:-2px}
+.seg{display:flex;margin-left:auto;border:1px solid var(--s)}.seg button{all:unset;cursor:pointer;padding:9px 22px;font:600 16px 'Barlow Condensed';letter-spacing:.08em;text-transform:uppercase;color:var(--s)}.seg .on{background:var(--w);color:var(--k)}
+.note{font-size:12.5px;color:var(--s);max-width:330px}
+.strip{grid-column:1/3;display:flex;align-items:center;justify-content:center;gap:3px;background:#070707;border-bottom:3px solid #3a3d40}
+.strip b,.strip s,.strip u{font:700 40px/1 'Barlow Condensed'}
+.strip b{display:inline-block;position:relative;width:34px;height:54px;background:var(--k);border-radius:3px;text-align:center;font:700 40px/54px 'Barlow Condensed';color:var(--w);box-shadow:inset 0 0 0 1px #2a2a2a}
+.strip b::after{content:"";position:absolute;left:0;right:0;top:26px;height:2px;background:#000;box-shadow:0 1px 0 #333}
+i.gap{width:14px}
+.strip b.mid{overflow:hidden}b.mid u{position:absolute;inset:0;text-decoration:none;font:700 40px/54px 'Barlow Condensed';clip-path:inset(0 0 50% 0)}
+.strip b.mid s{position:absolute;inset:0;text-decoration:none;font:700 40px/54px 'Barlow Condensed';clip-path:inset(50% 0 0 0);color:var(--s)}
+.strip b.mid::before{content:"";position:absolute;left:0;right:0;top:27px;height:14px;background:linear-gradient(#232323,#111);transform:skewX(-8deg) scaleY(.6);transform-origin:top;z-index:2;border-bottom:1px solid #555}
+.am{color:var(--a)}
+aside{border-right:1px solid var(--ln);padding:14px 0;overflow:hidden}
+aside h2{font:600 13px 'Barlow Condensed';letter-spacing:.16em;color:var(--s);text-transform:uppercase;padding:0 18px;margin:10px 0 6px}
+.r{display:flex;gap:12px;align-items:center;margin:0 12px 4px;padding:9px 10px;background:var(--k);border:1px solid #232323;border-radius:3px}
+.r b{all:unset;display:block;font:700 18px 'Barlow Condensed';letter-spacing:.05em}.r small{font-size:12px;color:var(--s)}
+.lamp{width:9px;height:9px;border-radius:50%;background:#2a2a2a;flex:none}.r.on{border-color:var(--a)}.r.on .lamp{background:var(--a);box-shadow:0 0 10px 2px #f2a90088}
+main{padding:12px 20px 0;display:flex;flex-direction:column;min-width:0}
+.meta{display:flex;gap:14px;align-items:center;margin-bottom:8px;font-size:13px;color:var(--s)}.chip{font:700 13px 'Barlow Condensed';letter-spacing:.1em;background:var(--a);color:var(--k);padding:1px 8px;text-transform:uppercase}
+svg{flex:1;min-height:0;width:100%;border:1px solid #3a3d40;background:#101512}
+.leg{display:flex;gap:20px;padding:8px 0;font-size:12.5px;color:#cfd2d4}.leg i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+footer{grid-column:1/3;border-top:1px solid var(--ln);display:flex;align-items:center;gap:24px;padding:0 24px;background:#0a0a0a}
+.play{all:unset;cursor:pointer;background:var(--a);color:var(--k);width:48px;height:48px;text-align:center;line-height:48px;font-size:18px;border-radius:3px}
+.tl{flex:1}.bar{height:12px;position:relative;background:linear-gradient(90deg,var(--w) 0 41%,#3b3d3f 41% 44%,var(--w) 44% 63%,#3b3d3f 63% 68%,var(--w) 68%)}
+.bar::after{content:"";position:absolute;left:30%;top:-6px;width:3px;height:24px;background:var(--a)}.bar::before{content:"";position:absolute;left:49.5%;top:-5px;bottom:-5px;border-left:2px solid var(--r)}
+.tl p{display:flex;justify-content:space-between;font-size:11.5px;color:var(--s);margin-top:7px}
+.g{font:600 12px 'Barlow Condensed';letter-spacing:.12em;text-transform:uppercase;color:var(--s)}.g .seg{margin:5px 0 0}.g .seg button{padding:5px 13px;font-size:15px}
+.k{height:4px;background:#3b3d3f;margin-top:15px;width:130px;position:relative}.k::after{content:"";position:absolute;left:42%;top:-6px;width:8px;height:16px;background:var(--w)}
+.tg{display:flex;gap:6px;margin-top:5px}.tg span{border:1px solid var(--s);padding:5px 11px;font:600 15px 'Barlow Condensed';letter-spacing:.06em;color:var(--s)}.tg .on{border-color:var(--a);color:var(--a)}
+</style></head><body><div class="app">
+<header><h1>Hayalet Savunma<small>Tipik savunma, gerçekle karşılaştırmalı</small></h1>
+<p class="note">Resmi çok kameralı DFL tracking · 25 Hz · tüm oyuncular ölçülü</p>
+<div class="seg" role="tablist"><button class="on">Tracking verisi</button><button>Video girişi</button></div></header>
+<div class="strip" aria-label="1. yarı 29:27, segment 101 / 295, sapma 4,3 m"><b>1</b><b class="mid"><u>.</u><s>-</s></b><i class="gap"></i><b>Y</b><b>A</b><b>R</b><b>I</b><i class="gap"></i><b>2</b><b>9</b><b>:</b><b>2</b><b>7</b><i class="gap"></i><b class="mid"><u>·</u><s>+</s></b><i class="gap"></i><b>S</b><b>E</b><b>G</b><i class="gap"></i><b>1</b><b>0</b><b>1</b><b>/</b><b>2</b><b>9</b><b>5</b><i class="gap"></i><b>·</b><i class="gap"></i><b>S</b><b>A</b><b>P</b><b>M</b><b>A</b><i class="gap"></i><b>4</b><b>,</b><b>3</b><i class="gap"></i><b class="mid"><u>M</u><s>N</s></b></div>
+<aside><h2>Tracking · Fortuna Düsseldorf – SSV Jahn Regensburg</h2><div class="r on"><span class="lamp"></span><div><b>J03WOH · SEGMENT 101</b><small>Normal oyun</small></div></div><div class="r"><span class="lamp"></span><div><b>TEPKİ VEREN HÜCUM</b><small>J03WPY 77</small></div></div><div class="r"><span class="lamp"></span><div><b>KORNER</b><small>IDSSE</small></div></div><div class="r"><span class="lamp"></span><div><b>PAS · İSABET HARİTASI</b><small>Pas modeli</small></div></div><div class="r"><span class="lamp"></span><div><b>PAS · SİMÜLASYON</b><small>Pas modeli</small></div></div><h2>Video girişi</h2><div class="r"><span class="lamp"></span><div><b>GSR TEST</b><small>54 klip</small></div></div><div class="r"><span class="lamp"></span><div><b>TRT</b><small>Trabzonspor U19 – Barcelona U19 · 4 bölüm</small></div></div></aside>
+<main><div class="meta"><span class="chip">Tracking · IDSSE</span><span>95 dk · 295 canlı segment</span><span style="margin-left:auto">Gerçek–hayalet ort. sapma <span style="color:var(--a);font:700 18px 'Barlow Condensed'">4,3 m</span></span></div>
+<svg viewBox="0 0 105 68" font-family="Barlow Condensed"><g fill="none" stroke="#f4f4f0" stroke-opacity=".4" stroke-width=".3"><rect x="1" y="1" width="103" height="66"/><path d="M52.5 1v66"/><circle cx="52.5" cy="34" r="9.15"/><rect x="1" y="13.84" width="16.5" height="40.3"/><rect x="87.5" y="13.84" width="16.5" height="40.3"/></g>
+<g fill="none" stroke="#9fe8f2" stroke-width=".45" stroke-dasharray="1.4 1"><circle cx="79" cy="18" r="2.3"/><circle cx="80.5" cy="30" r="2.3"/><circle cx="85" cy="38" r="2.3"/><circle cx="83" cy="50" r="2.3"/><circle cx="88" cy="35" r="2.3"/></g>
+<path d="M82 16L79 18M84 28L80.5 30M83 40L85 38M81 53L83 50M90 35L88 35" stroke="#c8372d" stroke-width=".5"/>
+<g fill="none" stroke="#f2a900" stroke-width=".45" stroke-dasharray="1.2 .9"><circle cx="70" cy="22" r="2"/><circle cx="72" cy="47" r="2"/></g>
+<g fill="#e0546a"><circle cx="30" cy="34" r="1.7"/><circle cx="44" cy="18" r="1.7"/><circle cx="48" cy="50" r="1.7"/><circle cx="58" cy="26" r="1.7"/><circle cx="63" cy="42" r="1.7"/><circle cx="68" cy="30" r="1.7"/><circle cx="38" cy="34" r="1.7"/><circle cx="72" cy="20" r="1.7"/><circle cx="73" cy="46" r="1.7"/></g>
+<g fill="#1fa5b8"><circle cx="82" cy="16" r="1.7"/><circle cx="84" cy="28" r="1.7"/><circle cx="83" cy="40" r="1.7"/><circle cx="81" cy="53" r="1.7"/><circle cx="90" cy="35" r="1.7"/><circle cx="62" cy="22" r="1.7"/><circle cx="66" cy="38" r="1.7"/><circle cx="55" cy="34" r="1.7"/><circle cx="100" cy="34" r="1.7"/></g><circle cx="69" cy="31" r="1" fill="#fff"/></svg>
+<div class="leg"><span><i style="background:#e0546a"></i>Ev · Fortuna Düsseldorf</span><span><i style="background:#1fa5b8"></i>Deplasman · SSV Jahn Regensburg</span><span><i style="border:1.5px dashed #9fe8f2"></i>Hayalet savunma · tipik konum</span><span><i style="border:1.5px dashed #f2a900"></i>Hayalet hücum · Kademe 1b</span></div></main>
+<footer><button class="play" aria-label="Oynat">▶</button><div class="tl"><div class="bar"></div><p><span>1. yarı</span><span>devre ayracı</span><span>2. yarı · gri: ölü top</span></p></div>
+<div class="g">Hız 0,5–8×<div class="k"></div></div><div class="g">Kamera<div class="seg"><button class="on">Yayın</button><button>Oyuncu gözü</button><button>Serbest</button></div></div>
+<div class="g">Katmanlar<div class="tg"><span class="on">Hayalet</span><span class="on">Bağ</span><span>Hayalet hücum</span></div></div></footer></div></body></html>

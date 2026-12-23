@@ -14,8 +14,16 @@ const KAYNAK_ETIKET = {
   gsr: "GSR",
   idsse: "IDSSE",
   korner: "Korner",
+  pas: "Pas",
   diger: "Diğer",
 };
+
+// İki eşit veri kolu: kaynak etiketi hangi kola ait (pas ve bilinmeyenler tracking).
+const KOL_AD = { tracking: "Tracking", video: "Video" };
+const KOL_KAYNAK = { video: ["web", "trt", "gsr"] };
+const KOL_VARSAYILAN_SEKME = { tracking: "maclar", video: "yukle" };
+const kolOf = (kaynak) => (KOL_KAYNAK.video.includes(kaynakNormal(kaynak)) ? "video" : "tracking");
+const DAR_EKRAN = window.matchMedia("(max-width: 820px)");
 
 const ASAMALAR = [
   { id: "dogrulama", ad: "Doğrulama", anahtarlar: ["dogrulama", "yukleme", "hazirlik", "kontrol", "validat", "upload"] },
@@ -30,6 +38,7 @@ const sayiBicim1 = new Intl.NumberFormat("tr-TR", { minimumFractionDigits: 1, ma
 const sayiBicim0 = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 0 });
 
 const durum = {
+  kol: "tracking",
   sahneler: [],
   kaynakFiltre: "tumu",
   aramaMetni: "",
@@ -54,6 +63,10 @@ const $ = (id) => document.getElementById(id);
 
 const ui = {
   panelAnahtar: $("panelAnahtar"),
+  kolTracking: $("kolTracking"),
+  kolVideo: $("kolVideo"),
+  bosMacDugme: $("bosMacDugme"),
+  bosMacMetin: $("bosMacMetin"),
   calismaAlani: $("calismaAlani"),
   gpuRozet: $("gpuRozet"),
   gpuMetin: $("gpuMetin"),
@@ -66,6 +79,15 @@ const ui = {
   panelYukle: $("panelYukle"),
   panelSahneler: $("panelSahneler"),
   sahneSayiRozet: $("sahneSayiRozet"),
+  sekmeMaclar: $("sekmeMaclar"),
+  panelMaclar: $("panelMaclar"),
+  macSayiRozet: $("macSayiRozet"),
+  sekmePas: $("sekmePas"),
+  panelPas: $("panelPas"),
+  pasListesi: $("pasListesi"),
+  macListesi: $("macListesi"),
+  macListeDurum: $("macListeDurum"),
+  maclarYenile: $("maclarYenile"),
 
   yuklemeFormu: $("yuklemeFormu"),
   birakAlani: $("birakAlani"),
@@ -185,8 +207,10 @@ function izleyiciUrlOlustur(sahne, otomatikOynat = true) {
   try {
     const u = new URL(temel, window.location.origin);
     if (u.origin !== window.location.origin) return null;
-    if (otomatikOynat && !u.searchParams.has("oynat")) u.searchParams.set("oynat", "1");
-    if (!u.searchParams.has("kamera")) u.searchParams.set("kamera", "yayin");
+    if (!sahne.temizUrl) { // pas sayfaları 3D oynatıcı parametresi almaz
+      if (otomatikOynat && !u.searchParams.has("oynat")) u.searchParams.set("oynat", "1");
+      if (!u.searchParams.has("kamera")) u.searchParams.set("kamera", "yayin");
+    }
     return `${u.pathname}${u.search}`;
   } catch {
     return null;
@@ -268,22 +292,53 @@ function zamanDamgasiSayi(deger) {
   return Number.isFinite(t) ? t / 1000 : 0;
 }
 
-// --- Arayüz paneli ve sekmeler ---
+// --- Arayüz paneli, kollar ve sekmeler ---
+function sekmeler() {
+  return [
+    ["yukle", ui.sekmeYukle, ui.panelYukle],
+    ["sahneler", ui.sekmeSahneler, ui.panelSahneler],
+    ["maclar", ui.sekmeMaclar, ui.panelMaclar],
+    ["pas", ui.sekmePas, ui.panelPas],
+  ];
+}
+
+const gorunenSekmeler = () => sekmeler().filter(([, sekme]) => !sekme.hidden);
+
 function sekmeSec(hedef, odakla = false) {
-  const yukleAcik = hedef === "yukle";
-  ui.sekmeYukle.setAttribute("aria-selected", String(yukleAcik));
-  ui.sekmeYukle.tabIndex = yukleAcik ? 0 : -1;
-  ui.sekmeSahneler.setAttribute("aria-selected", String(!yukleAcik));
-  ui.sekmeSahneler.tabIndex = yukleAcik ? -1 : 0;
-  ui.panelYukle.hidden = !yukleAcik;
-  ui.panelSahneler.hidden = yukleAcik;
-  if (odakla) (yukleAcik ? ui.sekmeYukle : ui.sekmeSahneler).focus();
+  for (const [ad, sekme, panel] of sekmeler()) {
+    const acik = ad === hedef;
+    sekme.setAttribute("aria-selected", String(acik));
+    sekme.tabIndex = acik ? 0 : -1;
+    panel.hidden = !acik;
+    if (acik && odakla) sekme.focus();
+  }
+  if (hedef === "maclar") maclariYukle(true); // sekme açılınca liste tazelenir (yeni aktarılan maç görünsün)
+}
+
+function kolSahneleri() {
+  return durum.sahneler.filter((s) => kolOf(s.kaynak) === durum.kol);
+}
+
+// Kol seçimi: sol liste, kaynak süzgeçleri ve boş durum kola göre değişir; açık sahne bozulmaz.
+function kolSec(kol, sekmeAdi = null) {
+  durum.kol = kol;
+  document.body.dataset.kol = kol;
+  for (const dugme of [ui.kolTracking, ui.kolVideo]) dugme.setAttribute("aria-pressed", String(dugme.dataset.kol === kol));
+  for (const [, sekme] of sekmeler()) sekme.hidden = !!sekme.dataset.kol && sekme.dataset.kol !== kol;
+  for (const hap of ui.kaynakFiltreleri.querySelectorAll("[data-kol]")) hap.hidden = hap.dataset.kol !== kol;
+  durum.kaynakFiltre = "tumu";
+  ui.kaynakFiltreleri.querySelectorAll("button[data-kaynak]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kaynak === "tumu")));
+  const acik = gorunenSekmeler().find(([, , panel]) => !panel.hidden);
+  sekmeSec(sekmeAdi || (acik ? acik[0] : KOL_VARSAYILAN_SEKME[kol]));
+  ui.sahneSayiRozet.textContent = sayiBicim0.format(kolSahneleri().length);
+  bosDurumGuncelle();
+  sahneleriCiz();
 }
 
 function panelDurumDegistir() {
   const kapali = ui.calismaAlani.classList.toggle("panel-kapali");
   ui.panelAnahtar.setAttribute("aria-expanded", String(!kapali));
-  ui.panelAnahtar.setAttribute("aria-label", kapali ? "Kontrol panelini göster" : "Kontrol panelini gizle");
+  ui.panelAnahtar.setAttribute("aria-label", kapali ? "Listeyi göster" : "Listeyi gizle");
 }
 
 function tamEkranGec() {
@@ -340,18 +395,20 @@ function ornekSahneSec(sahneler) {
 }
 
 function bosDurumGuncelle() {
-  const ornek = ornekSahneSec(durum.sahneler);
+  const ornek = ornekSahneSec(durum.sahneler.filter((x) => kolOf(x.kaynak) === "video"));
   durum.ornekSahne = ornek;
   if (ornek) {
     ui.ornekSahneDugme.hidden = false;
-    ui.ornekSahneMetin.textContent = "Örnek Sahneyi Oynat";
+    ui.ornekSahneMetin.textContent = "Örnek sahneyi oynat";
     const meta = [ornek.ad || ornek.dosya, sureBicim(ornek.sure_s), kaynakEtiketi(ornek.kaynak)].filter((x) => x && x !== "—");
     ui.ornekSahneAlt.textContent = meta.join(" · ");
-    ui.ornekSahneAlt.hidden = false;
   } else {
     ui.ornekSahneDugme.hidden = true;
-    ui.ornekSahneAlt.hidden = true;
   }
+  const mac = (durum.maclar || [])[0];
+  ui.bosMacDugme.hidden = !mac;
+  if (mac) ui.bosMacMetin.textContent = `Maçı oynat · ${macBaslik(mac)}`;
+  ui.ornekSahneAlt.hidden = !(durum.kol === "video" && ornek);
 }
 
 async function sahneleriYukle(sessiz = false) {
@@ -365,7 +422,7 @@ async function sahneleriYukle(sessiz = false) {
     const veri = await yanit.json();
     const liste = Array.isArray(veri.sahneler) ? veri.sahneler : [];
     durum.sahneler = liste;
-    ui.sahneSayiRozet.textContent = sayiBicim0.format(liste.length);
+    ui.sahneSayiRozet.textContent = sayiBicim0.format(kolSahneleri().length);
     bosDurumGuncelle();
     sahneleriCiz();
 
@@ -382,7 +439,7 @@ async function sahneleriYukle(sessiz = false) {
 
 function filtrelenmisSahneler() {
   const aranan = trKucuk(durum.aramaMetni.trim());
-  return durum.sahneler.filter((s) => {
+  return kolSahneleri().filter((s) => {
     const k = kaynakNormal(s.kaynak);
     if (durum.kaynakFiltre !== "tumu" && k !== durum.kaynakFiltre) return false;
     if (!aranan) return true;
@@ -397,8 +454,10 @@ function filtrelenmisSahneler() {
 function sahneleriCiz() {
   const liste = filtrelenmisSahneler();
   ui.sahneListesi.replaceChildren();
-  if (!durum.sahneler.length) {
-    ui.sahneListeDurum.textContent = "Henüz kayıtlı 3D sahne bulunmuyor. Video Yükle sekmesinden ilk kesiti işleyebilirsiniz.";
+  if (!kolSahneleri().length) {
+    ui.sahneListeDurum.textContent = durum.kol === "video"
+      ? "Henüz kayıtlı video sahnesi yok. Video yükle sekmesinden ilk kesiti işleyebilirsiniz."
+      : "Bu kolda kayıtlı 3D sahne bulunmuyor.";
     ui.sahneListeDurum.hidden = false;
     return;
   }
@@ -443,6 +502,94 @@ function sahneleriCiz() {
   }
 }
 
+// --- Maçlar (maç modu) ---
+// /api/maclar kayıtları: mac, takimlar [{takim, ad}], n, segment_sayisi, sure_s, veri_url, izleyici_url. Eksik alan gösterilmeden geçilir.
+function macBaslik(m) {
+  const ad = (t) => (Array.isArray(m.takimlar) ? m.takimlar.find((x) => x.takim === t)?.ad : "") || (t ? "Deplasman" : "Ev");
+  return `${ad(0)} – ${ad(1)}`;
+}
+
+async function maclariYukle(sessiz = false) {
+  if (!sessiz) {
+    ui.macListeDurum.textContent = "Maçlar yükleniyor…";
+    ui.macListeDurum.hidden = false;
+  }
+  try {
+    const yanit = await fetch("/api/maclar", { cache: "no-store" });
+    if (!yanit.ok) throw new Error(`HTTP ${yanit.status}`);
+    const veri = await yanit.json();
+    durum.maclar = Array.isArray(veri.maclar) ? veri.maclar : [];
+    durum.macHata = false;
+  } catch {
+    durum.macHata = true; // eski liste (varsa) kalır
+  }
+  ui.macSayiRozet.textContent = sayiBicim0.format((durum.maclar || []).length);
+  bosDurumGuncelle();
+  maclariCiz();
+}
+
+function maclariCiz() {
+  ui.macListesi.replaceChildren();
+  const liste = durum.maclar || [];
+  if (durum.macHata && !liste.length) {
+    ui.macListeDurum.textContent = "Maç listesi alınamadı. Sunucunun çalıştığını kontrol edip yenileyin.";
+    ui.macListeDurum.hidden = false;
+    return;
+  }
+  if (!liste.length) {
+    ui.macListeDurum.textContent = "Henüz aktarılmış maç yok. Bir maçı aktarmak için scripts/mac_aktar.py <maç> komutunu çalıştırın.";
+    ui.macListeDurum.hidden = false;
+    return;
+  }
+  ui.macListeDurum.hidden = true;
+  for (const m of liste) {
+    const aktif = !!(durum.aktifSahne && durum.aktifSahne.dosya === `mac:${m.mac}`);
+    const metalar = [];
+    if (Number.isFinite(Number(m.sure_s))) metalar.push(el("span", { text: `${sayiBicim0.format(Math.round(Number(m.sure_s) / 60))} dk maç` }));
+    if (Number.isFinite(Number(m.segment_sayisi))) metalar.push(el("span", { text: `${sayiBicim0.format(Number(m.segment_sayisi))} segment` }));
+    const kart = el("button", {
+      type: "button",
+      className: "sahne-oge",
+      "aria-current": aktif ? "true" : null,
+      onClick: () => macAc(m),
+    }, [
+      el("div", { className: "sahne-oge-ust" }, [
+        el("span", { className: "sahne-oge-ad", text: macBaslik(m), title: m.mac }),
+        el("span", { className: "kaynak-etiket", dataset: { kaynak: "idsse" }, text: m.mac }),
+      ]),
+      el("div", { className: "sahne-oge-alt" }, [
+        el("div", { className: "sahne-oge-metalar" }, metalar),
+        aktif ? el("span", { className: "aktif-yazi", text: "Oynatılıyor" }) : null,
+      ]),
+    ]);
+    ui.macListesi.append(el("li", {}, [kart]));
+  }
+}
+
+// Maç, sahne gibi açılır (üst şerit, yeni sekmede aç, JSON indir hazır); izleyici /web3d/mac.html.
+function macAc(m) {
+  sahneAc({ ad: macBaslik(m), dosya: `mac:${m.mac}`, kaynak: "idsse", sure_s: m.sure_s, n_kare: m.n, izleyici_url: m.izleyici_url, veri_url: m.veri_url });
+}
+
+// --- Pas (isabet haritası + simülasyon): web3d/pas*.html, seçilen sayfa aynı iframe'de açılır ---
+const PAS_SAYFALARI = {
+  harita: { ad: "Pas · İsabet haritası", dosya: "paslar.json", izleyici_url: "/web3d/pas.html", veri_url: "/outputs/pas_demo/paslar.json" },
+  sim: { ad: "Pas · Simülasyon", dosya: "sim_liste.json", izleyici_url: "/web3d/pas_sim.html", veri_url: "/outputs/pas_demo/sim_liste.json" },
+};
+
+function pasAc(id) {
+  sahneAc({ ...PAS_SAYFALARI[id], pasId: id, kaynak: "pas", temizUrl: true });
+}
+
+function pasiCiz() {
+  for (const dugme of ui.pasListesi.querySelectorAll("[data-pas]")) {
+    const aktif = durum.aktifSahne?.pasId === dugme.dataset.pas;
+    if (aktif) dugme.setAttribute("aria-current", "true");
+    else dugme.removeAttribute("aria-current");
+    dugme.querySelector(".aktif-yazi").hidden = !aktif;
+  }
+}
+
 // --- 3D sahne açma / kapatma ---
 function sahneAc(sahne) {
   const izleyiciUrl = izleyiciUrlOlustur(sahne, true);
@@ -451,8 +598,11 @@ function sahneAc(sahne) {
 
   durum.aktifSahne = { ...sahne };
   const k = kaynakNormal(sahne.kaynak);
+  if (kolOf(k) !== durum.kol) kolSec(kolOf(k));
+  if (DAR_EKRAN.matches && !ui.calismaAlani.classList.contains("panel-kapali")) panelDurumDegistir(); // dar ekranda liste çekmece: sahne görünsün
   ui.aktifSahneKaynak.dataset.kaynak = k;
-  ui.aktifSahneKaynak.textContent = kaynakEtiketi(k);
+  ui.aktifSahneKaynak.lang = "en"; // Türkçe büyük harf dönüşümü "TRACKİNG" yazmasın
+  ui.aktifSahneKaynak.textContent = `${KOL_AD[kolOf(k)]} · ${kaynakEtiketi(k)}`;
   ui.aktifSahneAdi.textContent = sahne.ad || sahne.dosya;
   ui.aktifSahneAdi.title = sahne.dosya || "";
   const metaParcalar = [];
@@ -488,6 +638,8 @@ function sahneAc(sahne) {
   }
 
   sahneleriCiz();
+  maclariCiz();
+  pasiCiz();
   bolumListesiniIsaretle();
 }
 
@@ -504,6 +656,8 @@ function sahneKapat() {
   temizBaglantiAyarla(ui.jsonIndirBaglanti, null);
   ui.tamEkranDugme.disabled = true;
   sahneleriCiz();
+  maclariCiz();
+  pasiCiz();
   bolumListesiniIsaretle();
 }
 
@@ -970,7 +1124,7 @@ function isiIzle(isId) {
   ui.isHataKutusu.hidden = true;
   formUyariTemizle();
   isBaslatDurumGuncelle();
-  sekmeSec("yukle");
+  kolSec("video", "yukle");
 
   // İlk anlık durumu hemen çek.
   fetch(`/api/isler/${encodeURIComponent(isId)}`, { cache: "no-store" })
@@ -1095,16 +1249,29 @@ function olaylariBagla() {
     if (id) isiIzle(id);
   });
 
-  // Sekmeler + klavye ok navigasyonu
-  ui.sekmeYukle.addEventListener("click", () => sekmeSec("yukle"));
-  ui.sekmeSahneler.addEventListener("click", () => sekmeSec("sahneler"));
-  [ui.sekmeYukle, ui.sekmeSahneler].forEach((s) => {
-    s.addEventListener("keydown", (e) => {
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-        e.preventDefault();
-        sekmeSec(s === ui.sekmeYukle ? "sahneler" : "yukle", true);
-      }
+  // Kollar
+  for (const dugme of [ui.kolTracking, ui.kolVideo]) dugme.addEventListener("click", () => kolSec(dugme.dataset.kol));
+  ui.bosMacDugme.addEventListener("click", () => {
+    const m = (durum.maclar || [])[0];
+    if (m) macAc(m);
+  });
+
+  // Sekmeler + klavye ok navigasyonu (yalnız görünen sekmeler arasında)
+  sekmeler().forEach(([ad, sekme]) => {
+    sekme.addEventListener("click", () => sekmeSec(ad));
+    sekme.addEventListener("keydown", (e) => {
+      const tum = gorunenSekmeler();
+      const i = tum.findIndex(([, s]) => s === sekme);
+      const yeni = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tum.length - 1 }[e.key];
+      if (yeni === undefined) return;
+      e.preventDefault();
+      sekmeSec(tum[(yeni + tum.length) % tum.length][0], true);
     });
+  });
+  ui.maclarYenile.addEventListener("click", () => maclariYukle(false));
+  ui.pasListesi.addEventListener("click", (e) => {
+    const dugme = e.target.closest("[data-pas]");
+    if (dugme) pasAc(dugme.dataset.pas);
   });
 
   // Dosya seçimi & sürükle-bırak
@@ -1181,7 +1348,7 @@ function olaylariBagla() {
   });
   ui.bosYukleDugme.addEventListener("click", () => {
     if (ui.calismaAlani.classList.contains("panel-kapali")) panelDurumDegistir();
-    sekmeSec("yukle");
+    kolSec("video", "yukle");
     ui.videoGirdisi.focus();
   });
   ui.sahneKapatDugme.addEventListener("click", sahneKapat);
@@ -1193,8 +1360,11 @@ function olaylariBagla() {
 
 // --- Başlatma ---
 olaylariBagla();
+kolSec("tracking");
+if (DAR_EKRAN.matches) panelDurumDegistir(); // dar ekranda liste çekmece, kapalı başlar
 asamalariCiz(0, "bekliyor");
 isBaslatDurumGuncelle();
 saglikGuncelle();
 sahneleriYukle(false);
+maclariYukle(true);
 window.setInterval(saglikGuncelle, SAGLIK_ARALIK_MS);

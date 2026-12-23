@@ -50,7 +50,7 @@ select{max-width:210px}
 .lejant small{color:var(--soluk);font-size:11px}
 .lejant i{flex:none;width:12px;height:12px;border-radius:50%}
 .lejant i.h{background:var(--hucum)}.lejant i.s{background:var(--savunma)}
-.lejant i.g{background:rgba(143,211,224,.28);border:1.5px solid var(--hayalet);box-shadow:0 0 6px rgba(143,211,224,.6)}
+.lejant i.g{background:rgba(143,211,224,.28);border:1.5px solid var(--hayalet)}
 .lejant i.bag{width:22px;height:5px;border-radius:3px;margin-right:-4px;background:linear-gradient(90deg,var(--yakin),var(--uzak))}
 .kisayol{margin-top:8px;border-top:1px solid var(--cizgi);padding-top:6px}
 .kisayol summary{cursor:pointer;color:var(--soluk)}

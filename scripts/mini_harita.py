@@ -21,6 +21,8 @@ from matplotlib.animation import FFMpegWriter, FuncAnimation, PillowWriter
 from matplotlib.collections import LineCollection
 from mplsoccer import Pitch
 
+from ghostdef.grafik import tr_kaydet
+
 KOK = Path(__file__).resolve().parents[1]
 HUCUM, SAVUNMA, TOP_R, HAYALET, URETILEN = "#d1495b", "#00798c", "#f2f2f2", "#8fd3e0", "#f2c14e"
 
@@ -36,9 +38,10 @@ def segment_sec(d, min_s=15.0, maks_s=25.0) -> int:
     return en_iyi
 
 
-def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=None) -> list:
+def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=None, kare_no=None, figsize=(10, 6.8), olcek=1.0, dpi=300, font=None) -> list:
     """`ortak` = (h [N,22,2], uretilen [N,22] bool) (tepki veren hücum): üretilen hücumcunun gerçek konumu soluk, üretimi altın renk;
-    `nokta` [2]: işaretlenecek boşluk noktası (E4)."""
+    `nokta` [2]: işaretlenecek boşluk noktası (E4).
+    `kare_no` verilirse animasyon yerine tek kare `cikis`.png (olarak, `figsize` inç, `dpi`) çizilir; `olcek` işaret boyutlarını ölçekler, `font` yazı boyutu (tek karede başlık çizilmez)."""
     k = d["segment_id"] == s
     pos, mask, z = d["pos"][k], d["mask"][k], d["top_z"][k]
     # Görünür = dolu daire; tahmin (PFF ESTIMATED) = takım renginde içi boş daire.
@@ -47,27 +50,27 @@ def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=N
     t, hz = d["t"][k], float(d["hz"])
     pitch = Pitch(pitch_type="custom", pitch_length=105, pitch_width=68,
                   pitch_color="#22312b", line_color="#c7d5cc")
-    fig, ax = pitch.draw(figsize=(10, 6.8))
-    h = ax.scatter([], [], s=140, c=HUCUM, edgecolors="white", zorder=3, label="Hücum")
-    v = ax.scatter([], [], s=140, c=SAVUNMA, edgecolors="white", zorder=3, label="Savunma")
-    th = ax.scatter([], [], s=140, facecolors="none", edgecolors=HUCUM, linewidths=2, zorder=3)
-    tv = ax.scatter([], [], s=140, facecolors="none", edgecolors=SAVUNMA, linewidths=2, zorder=3)
+    fig, ax = pitch.draw(figsize=figsize)
+    h = ax.scatter([], [], s=140 * olcek, c=HUCUM, edgecolors="white", zorder=3, label="Hücum")
+    v = ax.scatter([], [], s=140 * olcek, c=SAVUNMA, edgecolors="white", zorder=3, label="Savunma")
+    th = ax.scatter([], [], s=140 * olcek, facecolors="none", edgecolors=HUCUM, linewidths=2 * olcek, zorder=3)
+    tv = ax.scatter([], [], s=140 * olcek, facecolors="none", edgecolors=SAVUNMA, linewidths=2 * olcek, zorder=3)
     if tahmin[:, :22].any():
-        ax.scatter([], [], s=140, facecolors="none", edgecolors="#888888", linewidths=2, label="Tahmin")
+        ax.scatter([], [], s=140 * olcek, facecolors="none", edgecolors="#888888", linewidths=2 * olcek, label="Tahmin")
     if ortak is not None:
-        hf = ax.scatter([], [], s=140, c=HUCUM, alpha=0.25, edgecolors="white", zorder=2, label="Gerçek hücum (üretilen)")
-        hu = ax.scatter([], [], s=140, c=URETILEN, edgecolors="white", zorder=3, label="Üretilen hücum")
+        hf = ax.scatter([], [], s=140 * olcek, c=HUCUM, alpha=0.25, edgecolors="white", zorder=2, label="Gerçek hücum (üretilen)")
+        hu = ax.scatter([], [], s=140 * olcek, c=URETILEN, edgecolors="white", zorder=3, label="Üretilen hücum")
     if nokta is not None:
-        ax.scatter([nokta[0]], [nokta[1]], s=220, marker="X", c="yellow", edgecolors="black", zorder=4, label="Boşluk noktası")
-    g = ax.scatter([], [], s=140, facecolors="none", edgecolors=HAYALET, linestyles="--",
+        ax.scatter([nokta[0]], [nokta[1]], s=220 * olcek, marker="X", c="yellow", edgecolors="black", zorder=4, label="Boşluk noktası")
+    g = ax.scatter([], [], s=140 * olcek, facecolors="none", edgecolors=HAYALET, linestyles="--",
                    zorder=2, label="Hayalet") if hayalet is not None else None
-    og = ax.scatter([], [], s=14, c=HAYALET, alpha=0.5, zorder=2, label="Örnekler") if ornekler is not None else None
+    og = ax.scatter([], [], s=14 * olcek, c=HAYALET, alpha=0.5, zorder=2, label="Örnekler") if ornekler is not None else None
     fark = LineCollection([], colors=HAYALET, linewidths=1, alpha=0.7, zorder=1)
     ax.add_collection(fark)
-    sapma = ax.text(1, 1, "", color="white", fontsize=11, ha="left", va="bottom", zorder=5)
-    b = ax.scatter([], [], s=50, c=TOP_R, edgecolors="black", zorder=4)
+    sapma = ax.text(1, 1, "", color="white", fontsize=font or 11, ha="left", va="bottom", zorder=5)
+    b = ax.scatter([], [], s=50 * olcek, c=TOP_R, edgecolors="black", zorder=4)
     baslik = ax.set_title("", color="black")
-    ax.legend(loc="upper left", bbox_to_anchor=(0, 1.08), ncol=4, frameon=False)
+    ax.legend(loc="upper left", bbox_to_anchor=(0, 1.08 if font is None else 1.07), ncol=4, frameon=False, fontsize=font)
 
     def kare(i):
         if ortak is not None:
@@ -81,7 +84,7 @@ def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=N
         th.set_offsets(pos[i, :11][tahmin[i, :11]])
         tv.set_offsets(pos[i, 11:22][tahmin[i, 11:22]])
         b.set_offsets(pos[i, 22:23])
-        b.set_sizes([50 + 12 * z[i]])  # top yüksekliği boyutla
+        b.set_sizes([(50 + 12 * z[i]) * olcek])  # top yüksekliği boyutla
         if g is not None:
             var = mask[i, 11:22]
             g.set_offsets(hayalet[i][var])
@@ -90,10 +93,17 @@ def ciz(d, s: int, cikis: Path, hayalet=None, ornekler=None, ortak=None, nokta=N
             fark.set_segments(np.stack([pos[i, 11:22][var], hayalet[i][var]], axis=1))
             uz = np.linalg.norm(pos[i, 11:22][var] - hayalet[i][var], axis=-1)
             sapma.set_text(f"Gerçek–hayalet ort. sapma: {uz.mean():.1f} m")
-        baslik.set_text(f"{d['mac_id']} · segment {s} · {int(d['period'][k][0])}. yarı "
+        if kare_no is None:
+            baslik.set_text(f"{d['mac_id']} · segment {s} · {int(d['period'][k][0])}. yarı "
                         f"{int(t[i] // 60):02d}:{t[i] % 60:04.1f} · top z={z[i]:.1f} m")
         return h, v, th, tv, b
 
+    if kare_no is not None:
+        kare(kare_no)
+        cikis.parent.mkdir(parents=True, exist_ok=True)
+        tr_kaydet(fig, cikis.with_suffix(".png"), dpi=dpi)
+        plt.close(fig)
+        return [cikis.with_suffix(".png")]
     anim = FuncAnimation(fig, kare, frames=len(pos), interval=1000 / hz)
     cikis.parent.mkdir(parents=True, exist_ok=True)
     yazilan = [cikis.with_suffix(".gif")]

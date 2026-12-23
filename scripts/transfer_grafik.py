@@ -8,6 +8,7 @@ B (yalnız PFF) ve D (PFF + IDSSE birlikte, 5 maç) yatay referans çizgisi. Her
 Kullanım: .venv/Scripts/python scripts/transfer_grafik.py
 Çıktı: outputs/sonuclar/transfer_grafik.png + konsola Markdown tablo (C − A eşleştirilmiş fark dahil).
 """
+from ghostdef.grafik import tr_kaydet
 from pathlib import Path
 
 import matplotlib
@@ -95,7 +96,7 @@ def main():
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.16), ncol=2, frameon=False, fontsize=9)
     fig.tight_layout()
     yol = KLASOR / "transfer_grafik.png"
-    fig.savefig(yol, dpi=150, facecolor=ZEMIN)
+    tr_kaydet(fig, yol, dpi=150, facecolor=ZEMIN)
     print(f"\nŞekil: {yol}")
 
 
